@@ -11,7 +11,7 @@ export interface SyncOutcome {
   notification?: AppNotification;
 }
 
-function notify(data: AppData, n: Omit<AppNotification, 'id' | 'at' | 'read'>): AppNotification {
+export function notify(data: AppData, n: Omit<AppNotification, 'id' | 'at' | 'read'>): AppNotification {
   const full: AppNotification = { id: uid(), at: new Date().toISOString(), read: false, ...n };
   data.notifications.unshift(full);
   if (data.notifications.length > 150) data.notifications.length = 150;

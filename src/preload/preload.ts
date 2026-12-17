@@ -26,6 +26,7 @@ const api = {
   statsApiSetup: (dir?: string) => ipcRenderer.invoke('statsapi:setup', dir),
   statsApiChooseDir: () => ipcRenderer.invoke('statsapi:choose-dir'),
   statsApiReveal: (file: string) => ipcRenderer.invoke('statsapi:reveal', file),
+  onStatsApiReenabled: on('statsapi:reenabled'),
   notify: (n: { title: string; body: string }) => ipcRenderer.invoke('notify', n),
   applySettings: (s: unknown) => ipcRenderer.invoke('app:settings', s),
   version: () => ipcRenderer.invoke('app:version'),

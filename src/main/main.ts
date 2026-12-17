@@ -3,7 +3,7 @@ import { promises as fs, readFileSync, unlinkSync, writeFileSync } from 'node:fs
 import path from 'node:path';
 import { getDataFolder, loadData, saveData } from './storage';
 import { LiveGameClient } from './liveGame';
-import { getStatsApiStatus, setupStatsApi } from './statsApiConfig';
+import { ensureStatsApiOn, getStatsApiStatus, resolveInstallDir, setupStatsApi } from './statsApiConfig';
 import { Updater } from './updater';
 import { integrateAppImage, onWayland, relaunchUnderXWayland, setLinuxAutostart } from './linux';
 import { log } from './log';
@@ -11,7 +11,7 @@ import { scheduleRelaunchAfterWindowsUpdate } from './relaunch';
 import type { LiveMatchResult, MainSettings } from '../shared/model';
 import { isCount, isEnded, isReady, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
-import { OverlayManager } from './overlay';
+import { OverlayManager, rocketLeagueRunning } from './overlay';
 import { playlistInfo } from '../shared/playlists';
 import { validSeasons } from '../shared/rlSeasons';
 import { clearCustomIcon, customIconDataUrl, hasCustomIcon, iconImage, iconPath, setCustomIcon, syncShortcutIcons } from './appIcon';
@@ -92,6 +92,26 @@ const live = new LiveGameClient({
     else pendingMatches.push(m);
   },
 });
+
+// Rocket League's updates put the Stats API ini back to "off" (a new season did), and then no game is
+// logged. For the install the user set up (settings.rlInstallDir, while auto-logging is on), check it
+// now and then and turn it back on.
+let statsApiDir = '';
+let statsApiState = '';
+let statsApiChecking = false;
+async function keepStatsApiOn(reason: string) {
+  if (!statsApiDir || statsApiChecking || live.getStatus().state === 'connected') return;
+  statsApiChecking = true;
+  try {
+    const r = await ensureStatsApiOn(statsApiDir).catch((err: any) => ({ state: 'failed' as const, message: String(err?.message ?? err) }));
+    if (r.state !== statsApiState) log('stats api', { state: r.state, reason, message: 'message' in r ? r.message : undefined });
+    statsApiState = r.state === 'reenabled' ? 'on' : r.state;
+    if (r.state === 'reenabled') send('statsapi:reenabled', { rlRunning: await rocketLeagueRunning() });
+  } finally {
+    statsApiChecking = false;
+  }
+}
+setInterval(() => void keepStatsApiOn('check'), 3 * 60_000).unref();
 
 // Pause / resume hotkey: registered only while a timer exists, so it works in game (where the
 // game captures the mouse and clicks can't reach the overlay) without blocking the keys otherwise.
@@ -383,7 +403,8 @@ function registerIpc() {
       title: 'Select your Rocket League install folder (the one containing "TAGame")',
       properties: ['openDirectory'],
     });
-    return res.canceled ? null : res.filePaths[0];
+    const picked = res.canceled ? undefined : res.filePaths[0];
+    return picked ? { picked, dir: resolveInstallDir(picked) } : null;
   });
   ipcMain.handle('statsapi:reveal', (_e, file: string) => {
     if (typeof file === 'string' && /StatsAPI\.ini$/i.test(file)) shell.showItemInFolder(file);
@@ -404,6 +425,12 @@ function registerIpc() {
     finishHotkey = typeof s.timerFinishHotkey === 'string' ? s.timerFinishHotkey : 'Control+Alt+O';
     syncHotkey();
     overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center');
+    const dir = typeof s.statsApiDir === 'string' ? s.statsApiDir : '';
+    if (dir !== statsApiDir) {
+      statsApiDir = dir;
+      statsApiState = '';
+      void keepStatsApiOn('start');
+    }
     if (!app.isPackaged) return;
     if (isWin) app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] });
     else void setLinuxAutostart(!!s.startWithWindows);

@@ -273,6 +273,11 @@ export interface Settings {
   lastLocalPlayer?: LocalPlayer;
   /** App version that last opened this file (used for the "updated" message). */
   lastRunVersion?: string;
+  /**
+   * The Rocket League install folder (picked by the user or found), remembered so the Stats API can
+   * be turned back on after a game update resets it.
+   */
+  rlInstallDir?: string;
   /** Rocket League season dates downloaded from the project's GitHub (newer than the ones built in). */
   rlSeasons?: RlSeasonInfo[];
   /** The app's look: 'aurora' (1.7, default) or 'classic' (the original look). */
@@ -317,6 +322,8 @@ export interface MainSettings {
   overlayPosition: OverlayPosition;
   timerHotkey: string;
   timerFinishHotkey: string;
+  /** The install whose Stats API is kept on after game updates ('' = none: auto-logging off or no folder known). */
+  statsApiDir?: string;
 }
 
 export interface AppData {
@@ -363,6 +370,8 @@ export type LiveStatus =
 
 export interface StatsApiSetupResult {
   ok: boolean;
+  /** The install folder that was used. */
+  installDir?: string;
   path?: string;
   message: string;
   needsRestart?: boolean;

@@ -1,26 +1,58 @@
 // Finds the Rocket League install and enables the official Stats API in its ini file.
-import { promises as fs, existsSync } from 'node:fs';
+import { promises as fs, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import type { StatsApiSetupResult } from '../shared/model';
 import { linuxRocketLeagueCandidates } from './rlInstallLinux';
 
 const SECTION = '[TAGame.MatchStatsExporter_TA]';
+/** Epic's internal name for Rocket League. */
+const EPIC_APP_NAME = 'Sugar';
+const RL_NAME = /rocket\s*league/i;
+
+/** True when `dir` is a Rocket League install folder (it has TAGame\Config). */
+export function isRocketLeagueDir(dir: string | undefined | null): dir is string {
+  return !!dir && existsSync(path.join(dir, 'TAGame', 'Config'));
+}
+
+const programData = () => process.env.ProgramData || process.env.PROGRAMDATA || 'C:\\ProgramData';
+const readJson = async (file: string) => JSON.parse((await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
+
+/** Rocket League install folders in Epic's list of installed apps (LauncherInstalled.dat). */
+export function epicInstalledList(json: any): string[] {
+  const list: any[] = Array.isArray(json?.InstallationList) ? json.InstallationList : [];
+  return list
+    .filter(
+      (it) =>
+        typeof it?.InstallLocation === 'string' &&
+        it.InstallLocation &&
+        (it.AppName === EPIC_APP_NAME || RL_NAME.test(path.win32.basename(it.InstallLocation))),
+    )
+    .map((it) => it.InstallLocation as string);
+}
 
 async function epicInstalls(): Promise<string[]> {
-  const dir = 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests';
   const out: string[] = [];
+  // Epic's list of installed apps. Newer launchers (installed per user) can leave the Manifests
+  // folder below empty, but keep this list.
+  try {
+    out.push(...epicInstalledList(await readJson(path.join(programData(), 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat'))));
+  } catch {
+    /* no Epic */
+  }
+  // One manifest per installed game.
+  const dir = path.join(programData(), 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
   try {
     for (const f of await fs.readdir(dir)) {
       if (!f.endsWith('.item')) continue;
       try {
-        const j = JSON.parse(await fs.readFile(path.join(dir, f), 'utf8'));
-        if (/rocket\s*league/i.test(j.DisplayName ?? '') && j.InstallLocation) out.push(j.InstallLocation);
+        const j = await readJson(path.join(dir, f));
+        if ((j.AppName === EPIC_APP_NAME || RL_NAME.test(j.DisplayName ?? '')) && j.InstallLocation) out.push(j.InstallLocation);
       } catch {
         /* skip */
       }
     }
   } catch {
-    /* no Epic */
+    /* no manifests */
   }
   return out;
 }
@@ -39,24 +71,82 @@ async function steamInstalls(): Promise<string[]> {
   return [...libs].map((l) => path.join(l, 'steamapps', 'common', 'rocketleague'));
 }
 
+/** Usual install folders, checked on every drive. */
+const COMMON_FOLDERS = [
+  'Program Files\\Epic Games\\rocketleague',
+  'Epic Games\\rocketleague',
+  'Games\\rocketleague',
+  'Games\\Rocket League',
+  'Games\\Epic Games\\rocketleague',
+  'rocketleague',
+  'Rocket League',
+  'SteamLibrary\\steamapps\\common\\rocketleague',
+  'Steam\\steamapps\\common\\rocketleague',
+  'Games\\SteamLibrary\\steamapps\\common\\rocketleague',
+  'Games\\Steam\\steamapps\\common\\rocketleague',
+];
+
+function commonInstalls(): string[] {
+  const out: string[] = [];
+  for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
+    const root = `${letter}:\\`;
+    if (!existsSync(root)) continue;
+    for (const f of COMMON_FOLDERS) out.push(root + f);
+  }
+  return out;
+}
+
 export async function findRocketLeagueInstall(): Promise<string | null> {
   if (process.platform === 'linux') {
-    const found = (await linuxRocketLeagueCandidates()).find((c) => existsSync(path.join(c, 'TAGame', 'Config')));
-    return found ?? null;
+    return (await linuxRocketLeagueCandidates()).find((c) => isRocketLeagueDir(c)) ?? null;
   }
-  const candidates = [
-    ...(await epicInstalls()),
-    ...(await steamInstalls()),
-    'C:\\Program Files\\Epic Games\\rocketleague',
-    'D:\\Epic Games\\rocketleague',
-    'D:\\Program Files\\Epic Games\\rocketleague',
-    'D:\\SteamLibrary\\steamapps\\common\\rocketleague',
-    'E:\\Epic Games\\rocketleague',
-  ];
-  for (const c of candidates) {
-    if (existsSync(path.join(c, 'TAGame', 'Config'))) return c;
+  const candidates = [...(await epicInstalls()), ...(await steamInstalls()), ...commonInstalls()];
+  return candidates.find((c) => isRocketLeagueDir(c)) ?? null;
+}
+
+function subfolders(dir: string): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => path.join(dir, e.name));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The install folder for a folder the user picked: the folder itself, one it's inside (TAGame,
+ * TAGame\Config, Binaries\Win64…) or one that holds it (E:\Games, …\Epic Games, a Steam library).
+ * Null when there's no Rocket League install there.
+ */
+export function resolveInstallDir(picked: string | undefined | null): string | null {
+  if (!picked) return null;
+  const start = path.resolve(picked);
+  let dir = start;
+  for (let i = 0; i < 4; i++) {
+    if (isRocketLeagueDir(dir)) return dir;
+    const up = path.dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  const inside = ['rocketleague', 'Rocket League', path.join('Epic Games', 'rocketleague'), path.join('steamapps', 'common', 'rocketleague'), path.join('common', 'rocketleague')];
+  for (const sub of inside) {
+    const p = path.join(start, sub);
+    if (isRocketLeagueDir(p)) return p;
+  }
+  const level1 = subfolders(start);
+  const hit = level1.find((d) => isRocketLeagueDir(d));
+  if (hit) return hit;
+  for (const sub of level1) {
+    const deeper = subfolders(sub).find((d) => RL_NAME.test(path.basename(d)) && isRocketLeagueDir(d));
+    if (deeper) return deeper;
   }
   return null;
+}
+
+/** The install to use: the remembered or picked folder when it's (near) an install, else auto-detect. */
+async function installFor(dir?: string): Promise<string | null> {
+  return resolveInstallDir(dir) ?? (await findRocketLeagueInstall());
 }
 
 function configFile(installDir: string): string | null {
@@ -113,7 +203,7 @@ export function applyStatsApiSettings(ini: string, wanted: { PacketSendRate: num
 }
 
 export async function getStatsApiStatus(installDir?: string) {
-  const dir = installDir || (await findRocketLeagueInstall());
+  const dir = await installFor(installDir);
   if (!dir) return { found: false as const };
   const file = configFile(dir);
   if (!file) return { found: true as const, installDir: dir, file: null, enabled: false };
@@ -130,7 +220,7 @@ export async function getStatsApiStatus(installDir?: string) {
 }
 
 export async function setupStatsApi(installDir?: string): Promise<StatsApiSetupResult & { webPort?: number }> {
-  const dir = installDir || (await findRocketLeagueInstall());
+  const dir = await installFor(installDir);
   if (!dir) {
     return { ok: false, message: 'Rocket League install folder not found. Choose it manually (the folder that contains "TAGame").' };
   }
@@ -138,6 +228,7 @@ export async function setupStatsApi(installDir?: string): Promise<StatsApiSetupR
   if (!file) {
     return {
       ok: false,
+      installDir: dir,
       path: path.join(dir, 'TAGame', 'Config'),
       message: 'No TAStatsAPI.ini or DefaultStatsAPI.ini found in TAGame\\Config. Update Rocket League, then try again.',
     };
@@ -145,7 +236,7 @@ export async function setupStatsApi(installDir?: string): Promise<StatsApiSetupR
   const text = await fs.readFile(file, 'utf8');
   const { text: updated, final, changed } = applyStatsApiSettings(text, { PacketSendRate: 2, Port: 49123, WebPort: 49124 });
   if (!changed) {
-    return { ok: true, path: file, webPort: final.WebPort, message: `Stats API is already enabled (WebSocket port ${final.WebPort}).` };
+    return { ok: true, installDir: dir, path: file, webPort: final.WebPort, message: `Stats API is already enabled (WebSocket port ${final.WebPort}).` };
   }
   try {
     const backup = file + '.rljournal.bak';
@@ -155,6 +246,7 @@ export async function setupStatsApi(installDir?: string): Promise<StatsApiSetupR
     const denied = err?.code === 'EPERM' || err?.code === 'EACCES';
     return {
       ok: false,
+      installDir: dir,
       path: file,
       message: denied
         ? process.platform === 'win32'
@@ -165,9 +257,27 @@ export async function setupStatsApi(installDir?: string): Promise<StatsApiSetupR
   }
   return {
     ok: true,
+    installDir: dir,
     path: file,
     webPort: final.WebPort,
     needsRestart: true,
     message: `Stats API enabled (WebSocket port ${final.WebPort}). Restart Rocket League for it to take effect.`,
   };
+}
+
+/**
+ * Rocket League's updates put its Stats API ini back to "off" (a new season did, Dec 2026), and
+ * then no game is logged. For an install the user set up in RL Journal, turn it back on.
+ */
+export async function ensureStatsApiOn(
+  installDir: string,
+): Promise<{ state: 'on' | 'reenabled' | 'missing' | 'failed'; message?: string; file?: string }> {
+  // Only that install: never one found some other way.
+  const dir = resolveInstallDir(installDir);
+  const file = dir && configFile(dir);
+  if (!dir || !file) return { state: 'missing' };
+  const st = await getStatsApiStatus(dir);
+  if (st.found && st.enabled) return { state: 'on', file };
+  const r = await setupStatsApi(dir);
+  return r.ok ? { state: 'reenabled', file } : { state: 'failed', message: r.message, file };
 }

@@ -1,7 +1,7 @@
 // Wires the live game connection and app updates into the store.
 import type { AppNotification, LocalPlayer, MainSettings } from '../shared/model';
 import { fmtCount, fullMinutes, isCount, isEnded, type TimerCompletion, type TimerState } from '../shared/timer';
-import { applyLiveMatch } from './lib/sync';
+import { applyLiveMatch, notify } from './lib/sync';
 import {
   activityById,
   addToDay,
@@ -65,6 +65,20 @@ export function startSyncRuntime() {
     }
   });
   window.rlj.onLivePlayers((p) => useStore.setState({ livePlayers: p }));
+  // A Rocket League update turned the Stats API off and the main process turned it back on.
+  window.rlj.onStatsApiReenabled(({ rlRunning }) => {
+    let note: AppNotification | undefined;
+    useStore.getState().mutate((d) => {
+      note = notify(d, {
+        kind: rlRunning ? 'error' : 'info',
+        title: rlRunning ? 'Restart Rocket League to log games' : 'Stats API turned back on',
+        body: rlRunning
+          ? "A Rocket League update turned off the game's Stats API, so games weren't logged. RL Journal turned it back on: restart Rocket League and your games are logged again."
+          : "A Rocket League update turned off the game's Stats API. RL Journal turned it back on, so your next games are logged.",
+      });
+    });
+    announce(note);
+  });
   window.rlj.onLiveMatch((m) => {
     let note: AppNotification | undefined;
     useStore.getState().mutate((d) => {
@@ -86,6 +100,7 @@ export function startSyncRuntime() {
       overlayPosition: s.overlayPosition,
       timerHotkey: s.timerHotkey,
       timerFinishHotkey: s.timerFinishHotkey,
+      statsApiDir: s.liveGameEnabled ? s.rlInstallDir ?? '' : '',
     };
     const key = JSON.stringify([s.liveGameEnabled, s.liveGamePort, main]);
     if (key === lastKey) return;

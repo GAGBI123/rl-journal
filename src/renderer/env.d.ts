@@ -28,7 +28,9 @@ declare global {
       onLivePlayers(cb: (p: LocalPlayer[]) => void): () => void;
       statsApiStatus(dir?: string): Promise<StatsApiStatus>;
       statsApiSetup(dir?: string): Promise<StatsApiSetupResult & { webPort?: number }>;
-      statsApiChooseDir(): Promise<string | null>;
+      /** Null when cancelled; dir is null when the picked folder isn't (near) a Rocket League install. */
+      statsApiChooseDir(): Promise<{ picked: string; dir: string | null } | null>;
+      onStatsApiReenabled(cb: (p: { rlRunning: boolean }) => void): () => void;
       statsApiReveal(file: string): Promise<void>;
       notify(n: { title: string; body: string }): Promise<void>;
       applySettings(s: MainSettings): Promise<void>;

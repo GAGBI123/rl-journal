@@ -20,33 +20,50 @@ function LiveGameSection() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string; path?: string } | null>(null);
 
-  const refresh = (dir?: string) => window.rlj.statsApiStatus(dir).then(setIni);
+  // The remembered install first (auto-detection can miss it, e.g. after an Epic launcher update).
+  const refresh = async (dir?: string) => {
+    const remembered = useStore.getState().data.settings.rlInstallDir;
+    const st = await window.rlj.statsApiStatus(dir ?? remembered);
+    setIni(st);
+    // Remember an install that's set up, so the app can turn the Stats API back on after a game update.
+    if (st.found && st.enabled && st.installDir && st.installDir !== remembered) {
+      mutate((d) => {
+        d.settings.rlInstallDir = st.installDir;
+      });
+    }
+  };
   useEffect(() => {
-    refresh();
+    void refresh();
   }, []);
 
   const setup = async (dir?: string) => {
     setBusy(true);
     try {
-      const r = await window.rlj.statsApiSetup(dir ?? ini?.installDir);
+      const r = await window.rlj.statsApiSetup(dir ?? ini?.installDir ?? settings.rlInstallDir);
       setResult(r);
-      if (r.ok && r.webPort && r.webPort !== settings.liveGamePort) {
+      if (r.ok) {
         mutate((d) => {
-          d.settings.liveGamePort = r.webPort!;
+          if (r.webPort && r.webPort !== d.settings.liveGamePort) d.settings.liveGamePort = r.webPort;
+          if (r.installDir) d.settings.rlInstallDir = r.installDir;
         });
       }
-      await refresh(dir ?? ini?.installDir);
+      await refresh(r.installDir ?? dir ?? ini?.installDir);
     } finally {
       setBusy(false);
     }
   };
 
   const choose = async () => {
-    const dir = await window.rlj.statsApiChooseDir();
-    if (dir) {
-      await refresh(dir);
-      await setup(dir);
+    const pick = await window.rlj.statsApiChooseDir();
+    if (!pick) return;
+    if (!pick.dir) {
+      setResult({
+        ok: false,
+        message: `There's no Rocket League install in "${pick.picked}". Choose the folder that contains "TAGame" (Epic: usually …\\Epic Games\\rocketleague, Steam: …\\steamapps\\common\\rocketleague).`,
+      });
+      return;
     }
+    await setup(pick.dir);
   };
 
   const connected = status.state === 'connected';
@@ -112,12 +129,18 @@ function LiveGameSection() {
               <div style={{ flex: 1 }}>
                 {ini.enabled ? (
                   <>
-                    Stats API is enabled in <code>{ini.file?.split('\\').slice(-1)[0]}</code> (port {ini.webPort}, {ini.packetSendRate} updates/sec).
+                    Stats API is enabled in <code>{ini.file?.split(/[\\/]/).slice(-1)[0]}</code> (port {ini.webPort}, {ini.packetSendRate} updates/sec).
+                    RL Journal turns it back on if a game update turns it off.
                   </>
                 ) : ini.file ? (
                   <>The Stats API is turned off in your game config. Enable it once, then restart Rocket League.</>
                 ) : (
                   <>Found Rocket League but no Stats API config file. Update the game, then try again.</>
+                )}
+                {ini.installDir && (
+                  <div className="muted small" style={{ marginTop: 4 }}>
+                    Rocket League folder: <code>{ini.installDir}</code>
+                  </div>
                 )}
                 <div className="row wrap" style={{ marginTop: 8 }}>
                   {!ini.enabled && ini.file && (
