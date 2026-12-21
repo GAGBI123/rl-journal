@@ -35,7 +35,7 @@ interface CurrentMatch {
 export interface TrackerEvents {
   onMatchFinished?: (result: LiveMatchResult) => void;
   onPlayers?: (players: { name: string; primaryId?: string }[]) => void;
-  onMatchState?: (inMatch: boolean, playlistId?: number) => void;
+  onMatchState?: (inMatch: boolean, playlistId?: number, arena?: string) => void;
   /** The player controlling the game on this PC, as soon as it is known (also in freeplay). */
   onLocalPlayer?: (player: { name: string; primaryId?: string }) => void;
 }
@@ -104,12 +104,15 @@ export class MatchTracker {
   private lobby: { guid: string; player: { name: string; primaryId?: string } } | null = null;
   private emittedKeys: string[] = [];
   private announcedPlayers = false;
+  /** Playlist and map last reported with onMatchState. */
+  private announcedGame = '';
   private lastLocal = '';
 
   constructor(private events: TrackerEvents = {}) {}
 
   private newMatch(guid?: string): CurrentMatch {
     this.announcedPlayers = false;
+    this.announcedGame = '';
     this.current = {
       guid: guid || undefined,
       players: new Map(),
@@ -252,7 +255,11 @@ export class MatchTracker {
         if (!this.announcedPlayers && m.players.size > 0) {
           this.announcedPlayers = true;
           this.events.onPlayers?.([...m.players.values()].map((p) => ({ name: p.name, primaryId: p.primaryId })));
-          this.events.onMatchState?.(true, m.playlistId);
+        }
+        const where = `${m.playlistId ?? ''}|${m.arena ?? ''}`;
+        if (m.players.size > 0 && where !== this.announcedGame) {
+          this.announcedGame = where;
+          this.events.onMatchState?.(true, m.playlistId, m.arena);
         }
         return null;
       }

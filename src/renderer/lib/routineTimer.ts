@@ -4,7 +4,8 @@ import { activityById, findDayRoutine, findSeason, fmtItemValue, itemKind, nextR
 import { plural } from './format';
 import { confirmDialog } from '../components/ui';
 import { replaceTimerQuestion } from '../components/TimerPill';
-import { isEnded } from '../../shared/timer';
+import { logsBeforeNext } from '../../shared/timer';
+import { prepareTraining } from '../mapsRuntime';
 
 export interface RoutineItemRef {
   seasonId: string;
@@ -31,8 +32,8 @@ export async function startRoutineItemTimer(ref: RoutineItemRef, ask = true, rea
     toast({ kind: 'error', title: 'This activity was deleted', body: 'Tick it off by hand or remove it from the routine.' });
     return false;
   }
-  // A finished timer waiting for done is logged when another one starts, so nothing to ask then.
-  if (ask && timer && !isEnded(timer) && !(timer.routine?.itemId === item.id)) {
+  // A finished timer waiting for done (or tracked Free Play) is logged when another one starts, so nothing to ask then.
+  if (ask && timer && !logsBeforeNext(timer) && !(timer.routine?.itemId === item.id)) {
     const ok = await confirmDialog({ ...replaceTimerQuestion(timer), confirmLabel: 'Start this one' });
     if (!ok) return false;
   }
@@ -53,6 +54,8 @@ export async function startRoutineItemTimer(ref: RoutineItemRef, ask = true, rea
     ...(ready ? { paused: true } : {}),
     routine: { dayRoutineId: dr.id, itemId: item.id },
   });
+  // Its map (or Free Play), if it has one.
+  prepareTraining(act.id);
   return true;
 }
 

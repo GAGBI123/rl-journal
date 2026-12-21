@@ -22,8 +22,8 @@ export class LiveGameClient {
     this.tracker = new MatchTracker({
       onMatchFinished: (r) => this.cb.onMatch(r),
       onPlayers: (p) => this.cb.onPlayers(p),
-      onMatchState: (inMatch, playlistId) => {
-        if (this.status.state === 'connected') this.setStatus({ state: 'connected', inMatch, playlistId, player: this.player });
+      onMatchState: (inMatch, playlistId, arena) => {
+        if (this.status.state === 'connected') this.setStatus({ state: 'connected', inMatch, playlistId, arena, player: this.player });
       },
       onLocalPlayer: (player) => {
         this.player = player;

@@ -24,6 +24,7 @@ import { fmtMinutes } from './lib/format';
 import { todayISO } from './lib/dates';
 import { playChime } from './lib/sound';
 import { flushSave, useStore } from './store';
+import { startMaps } from './mapsRuntime';
 
 function announce(n: AppNotification | undefined) {
   if (!n) return;
@@ -101,6 +102,15 @@ export function startSyncRuntime() {
       timerHotkey: s.timerHotkey,
       timerFinishHotkey: s.timerFinishHotkey,
       statsApiDir: s.liveGameEnabled ? s.rlInstallDir ?? '' : '',
+      maps: {
+        dir: s.mapsDir,
+        installDir: s.mapsInstallDir || s.rlInstallDir || '',
+        hotkey: s.mapHotkey,
+        restoreOnExit: s.mapRestoreOnExit,
+        sort: s.mapSort,
+        favorites: s.mapFavorites,
+        images: s.mapImages,
+      },
     };
     const key = JSON.stringify([s.liveGameEnabled, s.liveGamePort, main]);
     if (key === lastKey) return;
@@ -113,6 +123,7 @@ export function startSyncRuntime() {
   window.rlj.liveReady().then((st) => useStore.setState({ liveStatus: st }));
 
   startUpdates();
+  startMaps();
 }
 
 /** Log a finished timer to the day it was started on. */

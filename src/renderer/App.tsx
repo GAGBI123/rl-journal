@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Moon, RotateCcw, Settings, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Map as MapIcon, Moon, RotateCcw, Settings, TriangleAlert, X } from 'lucide-react';
 import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
@@ -10,6 +10,8 @@ import { StatsPage } from './pages/StatsPage';
 import { AccountsPage } from './pages/AccountsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { RoutinesPage } from './pages/RoutinesPage';
+import { MapsPage } from './pages/MapsPage';
+import { PromptPill } from './components/PromptPill';
 import { AboutPage } from './pages/AboutPage';
 import { applyTheme } from './lib/theme';
 import logo from '../../build/icon.svg';
@@ -31,6 +33,7 @@ function Sidebar() {
   const items: { icon: typeof House; label: string; view: View; match: View['name'][] }[] = [
     { icon: House, label: 'Seasons', view: { name: 'home' }, match: ['home', 'season', 'day'] },
     { icon: ListChecks, label: 'Routines', view: { name: 'routines' }, match: ['routines'] },
+    { icon: MapIcon, label: 'Maps', view: { name: 'maps' }, match: ['maps'] },
     { icon: BarChart3, label: 'Statistics', view: { name: 'stats' }, match: ['stats'] },
     { icon: Link2, label: 'Accounts & Sync', view: { name: 'accounts' }, match: ['accounts'] },
     { icon: Settings, label: 'Settings', view: { name: 'settings' }, match: ['settings'] },
@@ -235,6 +238,7 @@ function TopBar() {
       }
     }
     if (view.name === 'routines') out.push('Routines');
+    if (view.name === 'maps') out.push('Maps');
     if (view.name === 'stats') out.push('Statistics');
     if (view.name === 'accounts') out.push('Accounts & Sync');
     if (view.name === 'settings') out.push('Settings');
@@ -258,6 +262,7 @@ function TopBar() {
       </div>
       <div className="spacer" />
       <UpdatePill />
+      <PromptPill />
       <TimerPill />
       <LivePill />
       <Notifications />
@@ -337,6 +342,8 @@ function CurrentPage() {
       return <SeasonPage key={view.seasonId} seasonId={view.seasonId} />;
     case 'day':
       return <DayPage key={view.dayId} seasonId={view.seasonId} dayId={view.dayId} />;
+    case 'maps':
+      return <MapsPage />;
     case 'stats':
       return <StatsPage initialSeasonId={view.seasonId} />;
     case 'routines':

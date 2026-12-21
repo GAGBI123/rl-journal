@@ -1,7 +1,7 @@
 // Owns the training timer: start / pause / resume / finish / cancel, saved to disk so it survives
 // restarts and updates. The app window and the overlay only display it and send commands.
 import { app } from 'electron';
-import { promises as fs, readFileSync } from 'node:fs';
+import { promises as fs, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   earlyMinutes,
@@ -10,6 +10,7 @@ import {
   isCountUp,
   isEnded,
   isRunning,
+  logsBeforeNext,
   pauseTimer,
   remainingMs,
   resumeTimer,
@@ -54,21 +55,23 @@ export class TimerService {
 
   start(input: TimerStart): TimerState {
     const now = Date.now();
-    // A finished countdown still waiting for done is logged first, so starting another never loses it.
+    // A finished countdown still waiting for done, or Free Play being tracked, is logged first, so starting
+    // another never loses it.
     const waiting = this.timer;
-    if (waiting && isEnded(waiting)) {
-      log('finished timer logged before a new one', { activity: waiting.activityName });
+    if (waiting && logsBeforeNext(waiting)) {
+      const minutes = isEnded(waiting) ? fullMinutes(waiting) : earlyMinutes(waiting, now);
+      log('timer logged before a new one', { activity: waiting.activityName });
       this.timer = null;
-      this.events.onComplete({ timer: waiting, minutes: fullMinutes(waiting), early: false });
+      if (minutes > 0) this.events.onComplete({ timer: waiting, minutes, early: !isEnded(waiting) });
     }
-    const { paused, ...rest } = input;
+    const { paused, elapsedMs, ...rest } = input;
     const ready = !!paused && input.mode !== 'count';
     this.timer = {
       ...rest,
       durationMs: input.mode === 'up' || input.mode === 'count' ? 0 : Math.max(1000, Math.round(input.durationMs)),
       id: `${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       startedAt: ready ? null : now,
-      accumulatedMs: 0,
+      accumulatedMs: input.mode === 'up' ? Math.max(0, Math.round(elapsedMs ?? 0)) : 0,
       createdAt: now,
       ...(ready ? { ready: true } : {}),
     };
@@ -130,6 +133,18 @@ export class TimerService {
     this.schedule();
     this.events.onState(this.timer);
     void this.persist();
+  }
+
+  /** Quitting: a stopwatch that follows Free Play can't see it any more, so it doesn't run on meanwhile. */
+  pauseForQuit() {
+    const t = this.timer;
+    if (!t?.follows || !isRunning(t)) return;
+    this.timer = pauseTimer(t);
+    try {
+      writeFileSync(file(), JSON.stringify(this.timer), 'utf8');
+    } catch (err) {
+      log('timer save failed', String(err));
+    }
   }
 
   private async persist() {

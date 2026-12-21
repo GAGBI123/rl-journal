@@ -45,6 +45,8 @@ import {
 import { relativeTime, todayISO } from '../lib/dates';
 import { ShortcutInput } from '../components/ShortcutInput';
 import { AppearanceSettings } from '../components/Appearance';
+import { FreeplayOfferSettings } from '../components/FreeplayOffer';
+import { PlaceButton } from '../components/TrainingPlace';
 import { fmtMinutes, uid } from '../lib/format';
 import { allSeasonTexts } from '../lib/textExport';
 import type { Measure, Section } from '../../shared/model';
@@ -350,6 +352,7 @@ function SectionsManager() {
                 ]}
               />
             </div>
+            <PlaceButton activity={a} />
             {!a.key && (
               <button
                 className="icon-btn"
@@ -832,6 +835,7 @@ export function SettingsPage() {
               </div>
               <Toggle title="Play a sound when a timer ends" on={settings.timerSound} onChange={(v) => set('timerSound', v)} />
             </div>
+            <FreeplayOfferSettings />
           </>
         )}
 

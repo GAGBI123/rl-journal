@@ -28,6 +28,7 @@ vi.mock('../src/renderer/store', () => ({ useStore: store.useStore, flushSave: (
 
 import { TimerService } from '../src/main/timer';
 import { fmtCount, isCount } from '../src/shared/timer';
+import { EMPTY_MAPS, type MapItem } from '../src/shared/maps';
 import { completeRoutineItem, createDefaultData, createRoutine, createSeason, routineItemState, startRoutineOnDay } from '../src/renderer/lib/journal';
 import { advancesOnEnd, logTimer, timerEnded, watchCountTimer } from '../src/renderer/syncRuntime';
 import { startRoutineItemTimer } from '../src/renderer/lib/routineTimer';
@@ -62,6 +63,23 @@ describe('ready and finished timers in the timer service', () => {
     vi.advanceTimersByTime(61_000);
     const next = svc.start({ ...BASE, label: 'Next', durationMs: 60_000 });
     expect(done.map((c) => [c.minutes, c.early])).toEqual([[1, false]]);
+    expect(svc.get()).toBe(next);
+    vi.useRealTimers();
+  });
+
+  it('tracked Free Play counts from when it began, and is logged when another timer starts (1.11)', () => {
+    vi.useFakeTimers();
+    const done: TimerCompletion[] = [];
+    const svc = new TimerService({ onState: () => undefined, onComplete: (c) => done.push(c) });
+    svc.start({ ...BASE, mode: 'up', durationMs: 0, elapsedMs: 65_000, follows: 'freeplay' });
+    vi.advanceTimersByTime(4 * 60_000);
+    // Quitting the app: it can't tell any more whether they're still in Free Play.
+    svc.pauseForQuit();
+    vi.advanceTimersByTime(60 * 60_000);
+    expect(svc.get()).toMatchObject({ startedAt: null, accumulatedMs: 305_000 });
+    svc.control('resume');
+    const next = svc.start({ ...BASE, label: 'Next', durationMs: 60_000 });
+    expect(done.map((c) => [Math.round(c.minutes), c.early, c.timer.follows])).toEqual([[5, true, 'freeplay']]);
     expect(svc.get()).toBe(next);
     vi.useRealTimers();
   });
@@ -115,6 +133,7 @@ describe('amount items through the overlay', () => {
   let started: TimerStart[];
   let controls: string[];
   let toasts: any[];
+  let loads: string[] = [];
 
   function setup(autoNext = true) {
     const data: AppData = createDefaultData();
@@ -133,6 +152,9 @@ describe('amount items through the overlay', () => {
     store.s.state = {
       data,
       timer: null,
+      maps: EMPTY_MAPS,
+      liveStatus: { state: 'waiting' },
+      prompt: null,
       toast: (t: any) => toasts.push(t),
       mutate: (fn: (d: AppData) => void) => {
         const draft = structuredClone(store.s.state.data);
@@ -151,6 +173,7 @@ describe('amount items through the overlay', () => {
     started = [];
     controls = [];
     toasts = [];
+    loads = [];
     store.s.subs = [];
     (globalThis as any).window = {
       rlj: {
@@ -165,11 +188,32 @@ describe('amount items through the overlay', () => {
           return null;
         },
         notify: () => undefined,
+        setOverlayPrompt: async () => undefined,
+        mapsLoad: async (id: string, source: string) => void loads.push(`${source}:${id}`),
+        mapsCancel: async (source: string) => void loads.push(`cancel ${source}`),
         timerGet: async () => null,
         onTimerState: () => () => undefined,
         onTimerComplete: () => () => undefined,
       },
     };
+  });
+
+  it('loads the map of the next training when the routine moves on (1.11)', async () => {
+    const { ref, dr } = setup();
+    const rings: MapItem = { id: 'rings', path: 'D:/Maps/Rings.upk', file: 'Rings.upk', name: 'Rings', ext: 'UPK', size: 1, modified: 1 };
+    store.s.state.maps = { ...EMPTY_MAPS, dirOk: true, underpass: 'original', maps: [rings] };
+    store.s.state.data.activities.find((a: any) => a.id === 'act-shots').place = { kind: 'map', path: rings.path, file: rings.file, name: rings.name };
+    await startRoutineItemTimer({ ...ref, itemId: dr.items[0].id }, false);
+    expect(loads).toEqual([]);
+    logTimer({ timer: store.s.state.timer, minutes: 10, early: false });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(started[1]).toMatchObject({ mode: 'count' });
+    expect(loads).toEqual(['training:rings']);
+    // Still waiting for the game when the routine moves on to a training without a map: not needed any more.
+    store.s.state.maps = { ...store.s.state.maps, job: { id: 'j', mapId: 'rings', name: 'Rings', source: 'training', phase: 'waiting', progress: 1 } };
+    logTimer({ timer: store.s.state.timer, minutes: 0, early: false });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(loads).toEqual(['training:rings', 'cancel training']);
   });
 
   it('puts an amount item on the overlay as a count', async () => {

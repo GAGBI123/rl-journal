@@ -97,6 +97,8 @@ function commonInstalls(): string[] {
 }
 
 export async function findRocketLeagueInstall(): Promise<string | null> {
+  // Test profiles use a pretend install, never the real game.
+  if (process.env.RLJ_RL_DIR) return isRocketLeagueDir(process.env.RLJ_RL_DIR) ? process.env.RLJ_RL_DIR : null;
   if (process.platform === 'linux') {
     return (await linuxRocketLeagueCandidates()).find((c) => isRocketLeagueDir(c)) ?? null;
   }

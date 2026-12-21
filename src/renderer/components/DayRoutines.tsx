@@ -26,6 +26,8 @@ import { afterRoutineAdded, startRoutineItemTimer } from '../lib/routineTimer';
 import { confirmDialog, Modal, NumberInput } from './ui';
 import { displayMs, fmtClock, isCount, isEnded, isReady, isRunning } from '../../shared/timer';
 import { useTick } from './TimerPill';
+import { PlaceChip } from './TrainingPlace';
+import { prepareTraining } from '../mapsRuntime';
 import type { Day, DayRoutine, DayRoutineItem, Season } from '../../shared/model';
 import type { RoutineItemState } from '../lib/journal';
 
@@ -103,6 +105,17 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
       if (done) undoRoutineItem(d, dr.id, itemId);
       else completeRoutineItem(d, dr.id, itemId);
     });
+    if (!done) prepareNext();
+  };
+
+  /** Ticked off by hand with auto-next on: get the next training's map ready (its timer waits for you). */
+  const prepareNext = () => {
+    const s = useStore.getState();
+    if (!dr.autoNext || s.timer) return;
+    const d = findSeason(s.data, season.id)?.days.find((x) => x.id === day.id);
+    const list = d ? findDayRoutine(d, dr.id) : undefined;
+    const n = d && list ? nextRoutineItem(d, list) : undefined;
+    if (n) prepareTraining(n.activityId);
   };
 
   const logAmount = () => {
@@ -111,6 +124,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
     if (!(v > 0)) return;
     mutateDay((d) => completeRoutineItem(d, dr.id, logging.itemId, v));
     setLogging(null);
+    prepareNext();
   };
 
   const remove = async () => {
@@ -194,6 +208,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                   {st.outside ? <span className="ri-prior"> · {fmtItemValue(item, st.outside)} logged outside the routine</span> : null}
                 </div>
               </div>
+              {act?.place && !st.done && !isLogging && <PlaceChip activity={act} onLoad={() => prepareTraining(act.id, true)} />}
               {isLogging ? (
                 <div className="row" style={{ gap: 4 }}>
                   <div className="input-suffix small-suffix" style={{ width: 92 }}>

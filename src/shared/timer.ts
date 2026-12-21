@@ -23,6 +23,10 @@ export interface TimerStart {
   amount?: number;
   /** Set up the timer without starting it (auto-next): it waits, "ready", until the user starts it. */
   paused?: boolean;
+  /** With mode 'up': time already done when the stopwatch starts (Free Play tracked from when it began). */
+  elapsedMs?: number;
+  /** Tracks Free Play: stops and logs by itself when the player leaves it. */
+  follows?: 'freeplay';
   /** Set when the timer runs an item of a routine started on that day. */
   routine?: { dayRoutineId: string; itemId: string };
 }
@@ -79,6 +83,11 @@ export function fmtCount(n: number | undefined) {
 /** What to show: time left for a timer, time so far for a stopwatch. */
 export function displayMs(t: TimerState, now = Date.now()) {
   return isCountUp(t) ? elapsedMs(t, now) : remainingMs(t, now);
+}
+
+/** Starting another timer logs this one first (nothing is lost, so there's nothing to ask). */
+export function logsBeforeNext(t: TimerState) {
+  return isEnded(t) || t.follows === 'freeplay';
 }
 
 export function isRunning(t: TimerState) {

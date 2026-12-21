@@ -58,7 +58,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Logged something on the wrong day? **Move** it (the arrows next to an entry) to any other day, all of it or just part: some of the minutes, or pick which games go (for example the ones after midnight).
 - Don't want to see your wins and losses on a day? **Hide record** on that day hides them (saved per day).
 - **Sort the tracked matches** of a day: most recent, oldest first, by game mode (Ranked 1s, 2s, 3s, then casual, then Honor Duels and private matches), by account, by result or by most points. Games from different accounts have their account's color.
-- A tracked game that shouldn't be there (not yours, cancelled, …)? Delete it from the day's **Tracked matches** list: the game and its win or loss come off that day's count too. Games with no touches, points or goals are marked *Didn't start?* so they're easy to spot.
+- A tracked game that shouldn't be there (not yours, cancelled, …)? Open the entry and delete it from its list of games: the game and its win or loss come off that day's count too. Games with no touches, points or goals are marked *Didn't start?* so they're easy to spot.
 - While you type, you see how it compares to **yesterday**, **your average**, the **season average** and your **best day**, including when you set a new personal best.
 - Games start with **Ranked 1s / 2s / 3s**, **Casual 1s / 2s / 3s** and **Honor Duel**. Add your own and put them in any order in Settings.
 
@@ -66,13 +66,25 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 ### Training routines
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
-- Start it on any day: it shows as a checklist. Tick items off, or press **Start** to run their timers. With **Auto-next** on, the next item's timer starts by itself when one ends, so you can stay in game.
+- Start it on any day: it shows as a checklist. Tick items off, or press **Start** to run their timers. With **Auto-next** on, the next item is set up as soon as one is done (its [map](#maps) too), so you can stay in game and press start when you're ready.
 - Each completed item adds its time or amount to the day like any other entry.
 - Whatever you log that day for an item's activity counts towards it, before or after you add the routine: items you already did are ticked off, partly done ones show what's left, and if you did more, the item shows what you really did. Ticking an item only adds what's still missing, so nothing is counted twice.
+
+### Maps
+- **Play workshop maps in Free Play**, without another app. Put your maps in one folder (`.upk`, `.udk` or `.zip`) and they show up under **Maps**, with their pictures, search, sorting and favorites. **Add maps** or drop files on the page to copy them in.
+- **Load map** puts a map in place of Underpass. Then open **Training → Free Play → Underpass** in Rocket League. Only you see it, and only offline: it's a file on your computer.
+- If the game has Underpass open, the map waits and loads by itself once you're back in the main menu.
+- The original Underpass is always kept. **Restore the original** puts it back, and it also happens when RL Journal quits (you can turn that off). Game updates are noticed, so an old copy never replaces a newer one.
+- **In-game map picker:** press **F3** (or any shortcut you set) to pick a map over the game, with the mouse or the arrow keys, in Borderless or Windowed mode.
+- **A map for each training:** give a training its own map, or Free Play, from **Settings → Sections & activities**, the entry form or the map's card. When you start it, or a routine moves on to it, the map is loaded and the overlay tells you to open it. Prefer to be asked first? Set **When a training with a map starts** to *Ask me*. Rocket League doesn't let apps start Free Play, so that click stays yours.
+- **Coming from RL Map Loader?** Your maps folder, favorites, pictures and shortcut are taken over the first time RL Journal starts. Quit the old app afterwards, so the two don't share a shortcut.
+
+![Maps](docs/screenshots/maps.png)
 
 ### Training timer and in-game overlay
 - **Timer:** pick what you're training, enter how long, and click **Timer**. When the time is up it's added to the day by itself, with your description.
 - **Stopwatch:** don't know how long you'll train? Click **Stopwatch**. It counts up from 0, and when you stop it the time you trained is added to the day.
+- **Free Play tracking:** after a minute in Free Play, RL Journal offers to track it, in the overlay and in the app. Say yes and a stopwatch runs from when you started. It pauses when you leave, goes on if you come back within a minute, and is logged if you don't. Turn it off, or choose what it's logged as, in **Settings → Timer & overlay**.
 - Pause, resume, stop (logs the time so far) or cancel from the top bar, or from the timer card on the day page.
 - While Rocket League is running, a small **overlay at the top of the screen** shows the time left and what it's for, with a pause button that doesn't take focus away from the game.
 - Press **Ctrl + Alt + P** to pause or resume and **Ctrl + Alt + O** to stop and log, also while you're in game (the game keeps the mouse to itself, so shortcuts are the surest way). Set any key or combination you like in Settings (click and press the keys), or turn them off.
@@ -85,7 +97,7 @@ RL Journal uses Rocket League's official [Stats API](https://www.rocketleague.co
 - Every online match you finish is added to the current day: **ranked or casual**, the **mode**, **win or loss**, the score and your goals, assists, saves and shots.
 - **Honor Duels** are logged separately, with their own wins and losses. Duels you only watch (two others in your lobby) are not logged.
 - It works out which account you're playing on by itself, so it handles **multiple accounts** with no setup. The top bar shows *Game connected · your account*.
-- Freeplay, training, workshop maps and offline games are never logged. **Matches that never got going** (cancelled before kickoff, e.g. because a player didn't join) aren't logged either: no touches, no goals and no time on the clock means no game.
+- Training, workshop maps and offline games are never logged as games, and Free Play only if you say yes to tracking it. **Matches that never got going** (cancelled before kickoff, e.g. because a player didn't join) aren't logged either: no touches, no goals and no time on the clock means no game.
 - Private matches are logged too. In **Settings → Games & logging → Private matches** you can keep them out of your wins, losses and win rates (they still count as games), or not log them at all.
 - Win/loss tracking can be switched off separately for regular games and for Honor Duels.
 - You get a notification for each logged game.
@@ -141,7 +153,7 @@ Bump `version` in `package.json`, commit, and run `npm run release`. It tags the
 
 | Folder | What's in it |
 |---|---|
-| `src/main` | Electron main process: storage, Stats API client, game config setup, updater, Linux integration, tray |
+| `src/main` | Electron main process: storage, Stats API client, game config setup, workshop maps, updater, Linux integration, tray |
 | `src/preload` | The bridge between the app window and the main process |
 | `src/renderer` | The React UI. `lib/` holds the journal, statistics and sync logic |
 | `src/shared` | Data model and Rocket League playlist list |
@@ -166,7 +178,8 @@ This program will not transfer any information to other networked systems unless
 - **Updates:** every few hours the app asks GitHub (github.com) whether a newer version exists, and downloads it from there. Like any download, GitHub sees your IP address ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). Nothing about you or your journal is sent. You can turn automatic checks off in **Settings → App & updates**.
 - **Season dates:** when you add a season (and update checks are on), the app downloads the Rocket League season calendar (`seasons.json`) from this GitHub repository, so it knows about new seasons. Nothing is sent.
 - **App icon:** a picture you pick as the app icon is copied into your data folder. On Windows the app also points its own shortcuts (desktop, Start menu, taskbar pins) at it; *Default icon* undoes that.
-- **Game config:** the app changes Rocket League's `TAStatsAPI.ini` / `DefaultStatsAPI.ini` only when you click **Enable Stats API**, and keeps a backup of the original file.
+- **Game config:** the app changes Rocket League's `TAStatsAPI.ini` / `DefaultStatsAPI.ini` when you click **Enable Stats API**, and keeps a backup of the original file. If a game update turns it off again, the app turns it back on while automatic logging is on.
+- **Maps:** loading a map replaces one file of your Rocket League install, `Labs_Underpass_P.upk`, and only when you load a map or start a training that has one. The original is kept in your data folder. Nothing is downloaded or uploaded.
 
 ## Credits
 

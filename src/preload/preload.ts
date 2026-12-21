@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 const on = (channel: string) => (cb: (payload: any) => void) => {
   const listener = (_e: unknown, payload: any) => cb(payload);
@@ -53,6 +53,29 @@ const api = {
   onTimerState: on('timer:state'),
   onTimerComplete: on('timer:complete'),
   onOverlayHint: on('overlay:hint'),
+  setOverlayPrompt: (p: unknown) => ipcRenderer.invoke('overlay:set-prompt', p),
+  pressOverlayPrompt: (yes: boolean) => ipcRenderer.invoke('overlay:prompt-press', yes),
+  onOverlayPrompt: on('overlay:prompt'),
+  onOverlayAnswer: on('overlay:answer'),
+  mapsGet: () => ipcRenderer.invoke('maps:get'),
+  mapsRefresh: () => ipcRenderer.invoke('maps:refresh'),
+  mapsLoad: (id: string, source: string) => ipcRenderer.invoke('maps:load', id, source),
+  mapsCancel: (source?: string) => ipcRenderer.invoke('maps:cancel', source),
+  mapsRestore: (allowOutdated?: boolean) => ipcRenderer.invoke('maps:restore', allowOutdated),
+  mapsImport: (files: string[], overwrite?: boolean) => ipcRenderer.invoke('maps:import', files, overwrite),
+  mapsPickFiles: () => ipcRenderer.invoke('maps:pick-files'),
+  mapsChooseDir: () => ipcRenderer.invoke('maps:choose-dir'),
+  mapsPickImage: (id: string) => ipcRenderer.invoke('maps:pick-image', id),
+  mapsSetImage: (id: string, file: string) => ipcRenderer.invoke('maps:set-image', id, file),
+  mapsReveal: (id: string) => ipcRenderer.invoke('maps:reveal', id),
+  mapsOpenDir: () => ipcRenderer.invoke('maps:open-dir'),
+  mapsLegacy: () => ipcRenderer.invoke('maps:legacy'),
+  onMapsState: on('maps:state'),
+  pickerToggle: () => ipcRenderer.invoke('picker:toggle'),
+  pickerHide: () => ipcRenderer.invoke('picker:hide'),
+  onPickerShown: on('picker:shown'),
+  /** Where a file dropped on the window is on disk. */
+  pathForFile: (f: File) => webUtils.getPathForFile(f),
 };
 
 contextBridge.exposeInMainWorld('rlj', api);

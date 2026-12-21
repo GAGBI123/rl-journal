@@ -1,14 +1,17 @@
-// Small always-on-top timer overlay shown over Rocket League while a timer runs.
-// Shown only when: the overlay is enabled, a timer exists, Rocket League is running and the
+// Small always-on-top overlay shown over Rocket League: the running timer and, below it, a prompt (a map
+// being loaded, a question like "track this Free Play?").
+// Shown only when: the overlay is enabled, there is something to show, Rocket League is running and the
 // RL Journal window itself is not the active window. It never takes focus away from the game.
 import { BrowserWindow, screen } from 'electron';
 import { execFile } from 'node:child_process';
 import type { OverlayPosition } from '../shared/model';
+import type { OverlayPrompt } from '../shared/prompt';
 import type { TimerState } from '../shared/timer';
 import { log } from './log';
 
 const WIDTH = 372;
 const HEIGHT = 92;
+const PROMPT_HEIGHT = 84;
 
 export interface OverlayHooks {
   preload: string;
@@ -18,6 +21,8 @@ export interface OverlayHooks {
   /** True when the Stats API connection reports the game (cheap, no polling needed). */
   gameConnected: () => boolean;
   getTimer: () => TimerState | null;
+  /** The map picker covers the prompts (it says the same itself). */
+  pickerOpen: () => boolean;
   /** e.g. "Ctrl + Alt + P to pause" */
   hint: () => string;
 }
@@ -42,6 +47,8 @@ export class OverlayManager {
   private rlRunning = false;
   private poll: NodeJS.Timeout | null = null;
   private lastState = '';
+  private prompt: OverlayPrompt | null = null;
+  private shape = '';
 
   constructor(private hooks: OverlayHooks) {}
 
@@ -53,10 +60,20 @@ export class OverlayManager {
     this.update();
   }
 
+  setPrompt(prompt: OverlayPrompt | null) {
+    this.prompt = prompt;
+    this.update();
+  }
+
+  getPrompt() {
+    return this.prompt;
+  }
+
   /** Re-evaluate whether the overlay should be visible. Call on any relevant change. */
   update() {
     const timer = this.hooks.getTimer();
-    const wanted = this.enabled && !!timer;
+    const prompt = this.hooks.pickerOpen() ? null : this.prompt;
+    const wanted = this.enabled && (!!timer || !!prompt);
     if (wanted && !this.poll) {
       void this.checkGame();
       this.poll = setInterval(() => void this.checkGame(), 4000);
@@ -68,14 +85,18 @@ export class OverlayManager {
     const focused = this.hooks.mainWindowFocused();
     const show = wanted && game && !focused;
     // One main.log line per change, to see why the overlay did or didn't show.
-    const state = !wanted ? (this.enabled ? 'no timer' : 'turned off') : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal is focused';
+    const state = !wanted ? (this.enabled ? 'nothing to show' : 'turned off') : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal is focused';
     if (state !== this.lastState) {
-      if (this.lastState || state !== 'no timer') log('overlay', state);
+      if (this.lastState || state !== 'nothing to show') log('overlay', state);
       this.lastState = state;
     }
     if (show) {
       const w = this.ensure();
       w.webContents.send('timer:state', timer);
+      w.webContents.send('overlay:prompt', prompt);
+      const shape = `${!!timer}|${!!prompt}`;
+      if (w.isVisible() && shape !== this.shape) this.place();
+      this.shape = shape;
       if (!w.isVisible()) {
         this.place();
         w.showInactive();
@@ -86,6 +107,7 @@ export class OverlayManager {
     }
     if (this.win && !this.win.isDestroyed()) {
       this.win.webContents.send('timer:state', timer);
+      this.win.webContents.send('overlay:prompt', prompt);
       this.win.webContents.send('overlay:hint', this.hooks.hint());
     }
   }
@@ -133,6 +155,7 @@ export class OverlayManager {
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.once('did-finish-load', () => {
       win.webContents.send('timer:state', this.hooks.getTimer());
+      win.webContents.send('overlay:prompt', this.hooks.pickerOpen() ? null : this.prompt);
       win.webContents.send('overlay:hint', this.hooks.hint());
     });
     win.on('closed', () => {
@@ -149,7 +172,10 @@ export class OverlayManager {
     const { bounds } = screen.getPrimaryDisplay();
     const x =
       this.position === 'top-left' ? bounds.x + 16 : this.position === 'top-right' ? bounds.x + bounds.width - WIDTH - 16 : bounds.x + Math.round((bounds.width - WIDTH) / 2);
-    this.win.setBounds({ x, y: bounds.y + 10, width: WIDTH, height: HEIGHT });
+    // Only as tall as what it shows: the window takes the clicks of everything it covers.
+    const prompt = this.prompt && !this.hooks.pickerOpen() ? PROMPT_HEIGHT : 0;
+    const height = (this.hooks.getTimer() ? HEIGHT : 0) + prompt || HEIGHT;
+    this.win.setBounds({ x, y: bounds.y + 10, width: WIDTH, height });
   }
 
   destroy() {

@@ -2,6 +2,8 @@
 // Usage: node scripts/fake-stats-api.mjs [port] [playerName] [playlistId | "session"]
 //   playlistId  one won match in that playlist (11 = Ranked 2s, 3 = Casual 3s, 53 = Honor Duel …)
 //   session     freeplay (must NOT be logged) → Ranked 3s win → Honor Duel loss in the same lobby
+//   freeplay    Free Play for FAKE_FREEPLAY_SECONDS (90), then back to the menu (for the offer to track it)
+//               FAKE_ARENA=Labs_Underpass_P: on Underpass
 //   cancelled   a Ranked 2s match that's cancelled before kickoff (must NOT be logged)
 import { WebSocketServer } from 'ws';
 
@@ -36,7 +38,7 @@ const state = (guid, playlistId, my, opp, winner = '', replay = false) => ({
       bReplay: replay,
       bHasWinner: !!winner,
       Winner: winner,
-      Arena: 'Stadium_P',
+      Arena: process.env.FAKE_ARENA ?? 'Stadium_P',
       // The camera follows the player on this PC.
       bHasTarget: true,
       Target: replay ? { Name: 'Opp1', Shortcut: 3, TeamNum: 1 } : { Name: me, Shortcut: 1, TeamNum: 0 },
@@ -79,6 +81,10 @@ function cancelled(guid) {
 
 function scenario() {
   const stamp = Date.now();
+  if (mode === 'freeplay') {
+    const frames = Number(process.env.FAKE_FREEPLAY_SECONDS ?? 90) * 4;
+    return [ev('MatchCreated'), ev('RoundStarted'), ...Array.from({ length: frames }, () => state(undefined, 9, 0, 0)), ev('MatchDestroyed')];
+  }
   if (mode === 'cancelled') return cancelled('FAKE' + stamp);
   if (mode !== 'session') {
     const guid = 'FAKE' + stamp;

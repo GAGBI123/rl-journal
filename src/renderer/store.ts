@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type { AppData, LiveStatus, LocalPlayer, UpdateStatus } from '../shared/model';
+import { EMPTY_MAPS, type MapsState } from '../shared/maps';
+import type { OverlayPrompt } from '../shared/prompt';
 import type { TimerState } from '../shared/timer';
 import { createDefaultData, normalizeData } from './lib/journal';
 import { setTimeFormat, uid } from './lib/format';
@@ -13,6 +15,7 @@ export type View =
   | { name: 'day'; seasonId: string; dayId: string }
   | { name: 'stats'; seasonId?: string }
   | { name: 'routines' }
+  | { name: 'maps' }
   | { name: 'accounts' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'about' };
@@ -34,6 +37,10 @@ interface State {
   livePlayers: LocalPlayer[];
   update: UpdateStatus;
   timer: TimerState | null;
+  /** The map loader (kept by the main process). */
+  maps: MapsState;
+  /** What the overlay (and the top bar) shows below the timer: a question, or a map being loaded. */
+  prompt: OverlayPrompt | null;
   toasts: Toast[];
   /** The custom app icon (data URL), or null for the built-in one. */
   appIcon: string | null;
@@ -71,6 +78,8 @@ export const useStore = create<State>((set, get) => ({
   livePlayers: [],
   update: { state: 'idle' },
   timer: null,
+  maps: EMPTY_MAPS,
+  prompt: null,
   toasts: [],
   appIcon: null,
   navigate: (v, opts) =>

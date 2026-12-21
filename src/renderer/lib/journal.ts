@@ -19,7 +19,9 @@ import {
   type Section,
   type SessionSource,
   type Settings,
+  type TrainingPlace,
 } from '../../shared/model';
+import type { MapSort } from '../../shared/maps';
 import { DEFAULT_GAME_MODES, HONOR_DUEL_KEY, keyForLegacyName, playlistInfo, PRACTICE_MODE_NAMES, PRIVATE_KEYS } from '../../shared/playlists';
 import { addDays, diffDays, todayISO } from './dates';
 import { fmtMinutes, fmtNum, uid } from './format';
@@ -45,6 +47,14 @@ export const DEFAULT_SETTINGS: Settings = {
   timerHotkey: 'Control+Alt+P',
   timerFinishHotkey: 'Control+Alt+O',
   timerSound: true,
+  freeplayOffer: true,
+  trainingMaps: 'load',
+  mapsDir: '',
+  mapHotkey: 'F3',
+  mapRestoreOnExit: true,
+  mapSort: 'name',
+  mapFavorites: [],
+  mapImages: {},
   dayMatchesOpen: true,
   dayMatchesSort: 'recent',
   dayGamesSort: 'logged',
@@ -61,6 +71,7 @@ const V170_RELEASED = '2026-11-26T00:20:00.000Z';
 const THEMES = new Set(['aurora', 'classic']);
 const MATCH_SORTS = new Set<MatchSort>(['recent', 'oldest', 'mode', 'account', 'result', 'points']);
 const ENTRY_SORTS = new Set<EntrySort>(['logged', 'mode', 'account', 'games', 'wins']);
+const MAP_SORTS = new Set<MapSort>(['name', 'recent', 'size']);
 const COLOR_KEYS = new Set(['accent', 'accent2', 'background', 'surface', 'text', 'win', 'loss']);
 
 /** Settings keys from older versions that no longer exist. */
@@ -157,6 +168,7 @@ export function normalizeData(raw: any): AppData {
   if (!MATCH_SORTS.has(data.settings.dayMatchesSort)) data.settings.dayMatchesSort = DEFAULT_SETTINGS.dayMatchesSort;
   if (!ENTRY_SORTS.has(data.settings.dayGamesSort)) data.settings.dayGamesSort = DEFAULT_SETTINGS.dayGamesSort;
   if (data.settings.timeFormat !== 'hours') data.settings.timeFormat = 'days';
+  normalizeMapSettings(data.settings);
   const colors = data.settings.customColors;
   if (colors && typeof colors === 'object') {
     const clean = Object.fromEntries(Object.entries(colors).filter(([k, v]) => COLOR_KEYS.has(k) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)));
@@ -223,6 +235,9 @@ export function normalizeData(raw: any): AppData {
   for (const a of data.activities) {
     a.createdAt = a.createdAt ?? new Date().toISOString();
     delete (a as any).defaultUnit;
+    const place = validPlace(a.place);
+    if (place) a.place = place;
+    else delete a.place;
   }
   for (const m of data.matches) {
     if (m && typeof m === 'object' && (typeof m.note !== 'string' || !m.note.trim())) delete m.note;
@@ -231,6 +246,29 @@ export function normalizeData(raw: any): AppData {
   ensureActivityOrder(data);
   markMergedEntries(data);
   return data;
+}
+
+/** 1.11: settings of the map loader. */
+function normalizeMapSettings(s: Settings) {
+  if (typeof s.mapsDir !== 'string') s.mapsDir = '';
+  if (s.mapsInstallDir !== undefined && typeof s.mapsInstallDir !== 'string') delete s.mapsInstallDir;
+  if (typeof s.mapHotkey !== 'string') s.mapHotkey = DEFAULT_SETTINGS.mapHotkey;
+  if (!MAP_SORTS.has(s.mapSort)) s.mapSort = DEFAULT_SETTINGS.mapSort;
+  if (s.trainingMaps !== 'ask' && s.trainingMaps !== 'off') s.trainingMaps = 'load';
+  s.freeplayOffer = s.freeplayOffer !== false;
+  s.mapRestoreOnExit = s.mapRestoreOnExit !== false;
+  s.mapFavorites = Array.isArray(s.mapFavorites) ? s.mapFavorites.filter((f) => typeof f === 'string') : [];
+  const images = s.mapImages && typeof s.mapImages === 'object' && !Array.isArray(s.mapImages) ? s.mapImages : {};
+  s.mapImages = Object.fromEntries(Object.entries(images).filter(([, v]) => typeof v === 'string'));
+}
+
+/** What a training is done in, if it's a valid one. */
+export function validPlace(p: unknown): TrainingPlace | undefined {
+  if (!p || typeof p !== 'object') return undefined;
+  const { kind, path, file, name } = p as Record<string, unknown>;
+  if (kind === 'freeplay') return { kind };
+  if (kind !== 'map' || typeof file !== 'string' || !file) return undefined;
+  return { kind, file, path: typeof path === 'string' ? path : '', name: typeof name === 'string' && name ? name : file };
 }
 
 /**

@@ -1,9 +1,10 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, net, Notification, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, net, Notification, protocol, shell, Tray } from 'electron';
 import { promises as fs, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { getDataFolder, loadData, saveData } from './storage';
 import { LiveGameClient } from './liveGame';
-import { ensureStatsApiOn, getStatsApiStatus, resolveInstallDir, setupStatsApi } from './statsApiConfig';
+import { ensureStatsApiOn, findRocketLeagueInstall, getStatsApiStatus, resolveInstallDir, setupStatsApi } from './statsApiConfig';
 import { Updater } from './updater';
 import { integrateAppImage, onWayland, relaunchUnderXWayland, setLinuxAutostart } from './linux';
 import { log } from './log';
@@ -14,6 +15,11 @@ import { TimerService } from './timer';
 import { OverlayManager, rocketLeagueRunning } from './overlay';
 import { playlistInfo } from '../shared/playlists';
 import { validSeasons } from '../shared/rlSeasons';
+import { MapService } from './maps/mapService';
+import { legacyDirs, readLegacySettings } from './maps/legacy';
+import { MapPicker } from './mapPicker';
+import type { MapLoadSource, MapsConfig } from '../shared/maps';
+import type { OverlayPrompt } from '../shared/prompt';
 import { clearCustomIcon, customIconDataUrl, hasCustomIcon, iconImage, iconPath, setCustomIcon, syncShortcutIcons } from './appIcon';
 
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
@@ -30,6 +36,9 @@ let lastQuiet: boolean | null = null;
 
 // Lets tests and dev runs use a separate profile instead of the real journal.
 if (process.env.RLJ_USER_DATA) app.setPath('userData', process.env.RLJ_USER_DATA);
+
+// Pictures of maps for the app's own pages (served by registerMapImages, only those in the maps list).
+protocol.registerSchemesAsPrivileged([{ scheme: 'rljmap', privileges: { standard: true, secure: true } }]);
 
 if (isWin) app.setAppUserModelId('com.rljournal.app');
 // Native Wayland (RLJ_WAYLAND=1): global shortcuts go through the desktop's shortcut portal. Under XWayland
@@ -135,18 +144,45 @@ function registerKey(want: string, current: string, action: () => void): string 
 }
 function syncHotkey() {
   const t = timer.get();
+  // While the overlay asks something, the pause shortcut answers yes and the done shortcut no.
+  const asking = !!overlay.getPrompt()?.accept && !hotkeysSuspended;
   const active = !!t && !hotkeysSuspended;
   // A count (amount on the overlay) or a finished countdown can't be paused: only the done shortcut is taken.
   const pausable = active && !isCount(t) && !isEnded(t);
-  registeredHotkey = registerKey(pausable ? timerHotkey : '', registeredHotkey, () => timerCommand('toggle', 'hotkey'));
-  const fin = active && (finishHotkey !== timerHotkey || !pausable) ? finishHotkey : '';
-  registeredFinish = registerKey(fin, registeredFinish, () => timerCommand('finish', 'hotkey'));
+  registeredHotkey = registerKey(pausable || asking ? timerHotkey : '', registeredHotkey, () => (overlay.getPrompt()?.accept ? answerPrompt(true, 'hotkey') : timerCommand('toggle', 'hotkey')));
+  const fin = (active || asking) && (finishHotkey !== timerHotkey || !(pausable || asking)) ? finishHotkey : '';
+  registeredFinish = registerKey(fin, registeredFinish, () => (overlay.getPrompt()?.accept ? answerPrompt(false, 'hotkey') : timerCommand('finish', 'hotkey')));
+}
+
+/** The user answered the question on the overlay (the app window acts on it). */
+function answerPrompt(yes: boolean, source: TimerSource) {
+  const p = overlay.getPrompt();
+  if (!p?.accept) return;
+  log('overlay prompt', { kind: p.kind, answer: yes ? 'yes' : 'no', source });
+  setPrompt(null);
+  send('overlay:answer', { id: p.id, yes });
+}
+
+function setPrompt(p: OverlayPrompt | null) {
+  overlay.setPrompt(p);
+  syncHotkey();
+  overlay.update();
+}
+
+// The map loader's shortcut opens the picker over the game. Registered only while a maps folder is set, so
+// the key stays free for everyone who doesn't use maps.
+let mapHotkey = '';
+let registeredMapHotkey = '';
+function syncMapHotkey() {
+  const want = !hotkeysSuspended && maps.getState().dirOk ? mapHotkey : '';
+  registeredMapHotkey = registerKey(want, registeredMapHotkey, () => void picker.toggle());
+  if (!hotkeysSuspended) maps.setHotkey(mapHotkey, !want || registeredMapHotkey === want);
 }
 
 /** Can this shortcut be used? Tries it for a moment (another app may already own it). */
 function checkHotkey(accel: string): 'ok' | 'taken' | 'invalid' {
   if (!accel) return 'ok';
-  if (accel === registeredHotkey || accel === registeredFinish) return 'ok';
+  if (accel === registeredHotkey || accel === registeredFinish || accel === registeredMapHotkey) return 'ok';
   try {
     if (!globalShortcut.register(accel, () => undefined)) return 'taken';
     globalShortcut.unregister(accel);
@@ -190,9 +226,126 @@ const overlay = new OverlayManager({
   mainWindowFocused: () => !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused(),
   gameConnected: () => live.getStatus().state === 'connected',
   getTimer: () => timer.get(),
-  hint: () =>
-    [registeredHotkey && `${keyLabel(registeredHotkey)}: ${isReady(timer.get()) ? 'start' : 'pause'}`, registeredFinish && `${keyLabel(registeredFinish)}: done`].filter(Boolean).join(' · '),
+  pickerOpen: () => picker.isOpen(),
+  hint: () => {
+    // A question on the overlay uses the same shortcuts: say what they do there instead.
+    if (overlay.getPrompt()?.accept) return '';
+    return [registeredHotkey && `${keyLabel(registeredHotkey)}: ${isReady(timer.get()) ? 'start' : 'pause'}`, registeredFinish && `${keyLabel(registeredFinish)}: done`]
+      .filter(Boolean)
+      .join(' · ');
+  },
 });
+
+// ---------------------------------------------------------------- the map loader
+
+const testProfile = !!process.env.RLJ_USER_DATA;
+/** The separate RL Map Loader app's folders (test profiles only use the ones they're given). */
+const legacy = testProfile ? (process.env.RLJ_LEGACY_LOADER ? { config: process.env.RLJ_LEGACY_LOADER, backup: path.join(process.env.RLJ_LEGACY_LOADER, 'Backup') } : null) : legacyDirs();
+
+let trayUnderpass = '';
+const maps = new MapService({
+  dataDir: app.getPath('userData'),
+  legacyBackups: legacy ? [legacy.backup] : [],
+  log: (...args) => log('maps:', ...args),
+  imageUrl: (id, version) => `rljmap://img/${id}?v=${version}`,
+  onState: (s) => {
+    send('maps:state', s);
+    picker.send('maps:state', s);
+    if (s.underpass !== trayUnderpass) {
+      trayUnderpass = s.underpass;
+      updateTrayMenu();
+    }
+  },
+});
+
+const picker = new MapPicker({
+  preload: path.join(__dirname, 'preload.js'),
+  icon: iconPath(),
+  load: (w) => {
+    if (isDev) w.loadURL(new URL('maps.html', process.env.VITE_DEV_SERVER_URL!).toString());
+    else w.loadFile(path.join(__dirname, '..', 'dist', 'maps.html'));
+  },
+  positionFile: path.join(app.getPath('userData'), 'map-picker.json'),
+  onToggle: (open) => {
+    overlay.update();
+    if (open) void maps.refreshStatus();
+  },
+});
+
+let detectedInstall: Promise<string | null> | null = null;
+let configuring: Promise<void> = Promise.resolve();
+/** One after the other, so an older settings change never ends up on top of a newer one. */
+function configureMaps(cfg: MapsConfig | undefined) {
+  if (cfg) configuring = configuring.then(() => applyMapsConfig(cfg)).catch((err) => log('maps setup failed', String(err)));
+}
+async function applyMapsConfig(cfg: MapsConfig) {
+  mapHotkey = typeof cfg.hotkey === 'string' ? cfg.hotkey : '';
+  // The install the user set up, else the one found on this computer (looked for only when maps are used).
+  let installDir = resolveInstallDir(cfg.installDir) ?? '';
+  if (!installDir && cfg.dir) installDir = (await (detectedInstall ??= findRocketLeagueInstall().catch(() => null))) ?? '';
+  await maps.configure({ ...cfg, installDir });
+  syncMapHotkey();
+}
+
+function registerMapImages() {
+  protocol.handle('rljmap', (req) => {
+    const file = maps.imagePath(new URL(req.url).pathname.replace(/^\//, ''));
+    return file ? net.fetch(pathToFileURL(file).toString()) : new Response(null, { status: 404 });
+  });
+}
+
+function registerMapsIpc() {
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  ipcMain.handle('maps:get', () => maps.getState());
+  ipcMain.handle('maps:refresh', async () => {
+    await maps.rescan();
+    syncMapHotkey();
+    return maps.getState();
+  });
+  ipcMain.handle('maps:load', (_e, id: string, source: MapLoadSource) => maps.load(str(id), source === 'picker' || source === 'training' ? source : 'app'));
+  ipcMain.handle('maps:cancel', (_e, source?: MapLoadSource) => maps.cancel(source));
+  ipcMain.handle('maps:restore', (_e, allowOutdated?: boolean) => maps.restore(allowOutdated === true));
+  ipcMain.handle('maps:import', (_e, files: string[], overwrite?: boolean) => maps.import(strings(files), overwrite === true));
+  ipcMain.handle('maps:pick-files', async () => {
+    const res = await dialog.showOpenDialog(win!, {
+      title: 'Add maps to your maps folder',
+      filters: [{ name: 'Rocket League maps', extensions: ['upk', 'udk', 'zip'] }],
+      properties: ['openFile', 'multiSelections'],
+    });
+    return res.canceled ? [] : res.filePaths;
+  });
+  ipcMain.handle('maps:choose-dir', async () => {
+    const res = await dialog.showOpenDialog(win!, {
+      title: 'Choose the folder you keep your maps in',
+      defaultPath: maps.getState().dir || app.getPath('downloads'),
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    return res.canceled ? null : (res.filePaths[0] ?? null);
+  });
+  ipcMain.handle('maps:pick-image', async (_e, id: string) => {
+    const res = await dialog.showOpenDialog(win!, {
+      title: 'Choose a picture for this map',
+      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'jfif', 'webp', 'bmp', 'gif'] }],
+      properties: ['openFile'],
+    });
+    return res.canceled || !res.filePaths[0] ? null : maps.saveImage(str(id), res.filePaths[0]);
+  });
+  ipcMain.handle('maps:set-image', (_e, id: string, file: string) => maps.saveImage(str(id), str(file)));
+  ipcMain.handle('maps:reveal', (_e, id: string) => {
+    const file = maps.mapPath(str(id));
+    if (file) shell.showItemInFolder(file);
+  });
+  ipcMain.handle('maps:open-dir', () => {
+    const { dir, dirOk } = maps.getState();
+    if (dirOk) void shell.openPath(dir);
+  });
+  ipcMain.handle('maps:legacy', () => (legacy ? readLegacySettings(legacy.config) : null));
+  ipcMain.handle('picker:toggle', () => picker.toggle());
+  ipcMain.handle('picker:hide', () => picker.hide());
+  ipcMain.handle('overlay:set-prompt', (_e, p: OverlayPrompt | null) => setPrompt(p && typeof p === 'object' && typeof p.id === 'string' ? p : null));
+  ipcMain.handle('overlay:prompt-press', (_e, yes: boolean) => answerPrompt(yes === true, 'overlay'));
+}
 
 const updater = new Updater({
   onStatus: (s) => {
@@ -212,6 +365,7 @@ const updater = new Updater({
   beforeInstall: () => {
     log('installing update now');
     quitting = true;
+    restarting = true;
     // Note: Electron reports a minimized window as not visible, so check minimized first.
     const mode = !win || win.isDestroyed() ? 'hidden' : win.isMinimized() ? 'minimized' : !win.isVisible() ? 'hidden' : win.isFocused() ? '' : 'inactive';
     try {
@@ -291,12 +445,12 @@ function createWindow(startMode: StartMode = 'show') {
 
 const traySize = isWin ? 16 : 24;
 
-function createTray() {
-  tray = new Tray(iconImage(traySize));
-  tray.setToolTip('RL Journal');
-  tray.setContextMenu(
+/** With a workshop map loaded, the tray menu can put the original back. */
+function updateTrayMenu() {
+  tray?.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Open RL Journal', click: showWindow },
+      ...(maps.getState().underpass === 'custom' ? [{ label: 'Restore original Underpass', click: () => void maps.restore() }] : []),
       { type: 'separator' },
       {
         label: 'Quit',
@@ -307,6 +461,12 @@ function createTray() {
       },
     ]),
   );
+}
+
+function createTray() {
+  tray = new Tray(iconImage(traySize));
+  tray.setToolTip('RL Journal');
+  updateTrayMenu();
   tray.on('click', showWindow);
 }
 
@@ -425,6 +585,7 @@ function registerIpc() {
     finishHotkey = typeof s.timerFinishHotkey === 'string' ? s.timerFinishHotkey : 'Control+Alt+O';
     syncHotkey();
     overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center');
+    configureMaps(s.maps);
     const dir = typeof s.statsApiDir === 'string' ? s.statsApiDir : '';
     if (dir !== statsApiDir) {
       statsApiDir = dir;
@@ -484,6 +645,7 @@ function registerIpc() {
   ipcMain.handle('hotkey:suspend', (_e, on: boolean) => {
     hotkeysSuspended = !!on;
     syncHotkey();
+    syncMapHotkey();
   });
 
   // Newer Rocket League season dates from the project's GitHub (only when update checks are on).
@@ -517,6 +679,8 @@ app.on('second-instance', (_e, argv) => {
 app.whenReady().then(() => {
   if (xwaylandRelaunch) return; // the XWayland instance takes over
   registerIpc();
+  registerMapsIpc();
+  registerMapImages();
   timer.restore();
   syncHotkey();
   const relaunch = takeRelaunchMode();
@@ -533,12 +697,33 @@ app.whenReady().then(() => {
   }
 });
 
-app.on('before-quit', () => {
+// Put the original Underpass back when the app quits (not when it only restarts for an update), and never
+// leave a half-copied map in the game folder.
+let mapsClosed: 'no' | 'closing' | 'yes' = 'no';
+let restarting = false;
+app.on('before-quit', (e) => {
   log('before-quit');
   quitting = true;
   live.stop();
+  timer.pauseForQuit();
   overlay.destroy();
+  picker.destroy();
   globalShortcut.unregisterAll();
+  if (mapsClosed === 'yes') return;
+  if (mapsClosed === 'closing') return e.preventDefault(); // it quits when that's done
+  const restore = !restarting && maps.needsRestore();
+  const job = maps.getState().job;
+  if (!restore && job?.phase !== 'copying' && job?.phase !== 'waiting') return;
+  e.preventDefault();
+  mapsClosed = 'closing';
+  const done = (async () => {
+    await maps.stop();
+    if (restore) await maps.restore();
+  })();
+  void Promise.race([done, new Promise((r) => setTimeout(r, 10_000))]).finally(() => {
+    mapsClosed = 'yes';
+    app.quit();
+  });
 });
 
 app.on('window-all-closed', () => {

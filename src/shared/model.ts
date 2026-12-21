@@ -1,5 +1,7 @@
 // Core data model shared by the main and renderer processes.
 
+import type { MapsConfig, MapSort } from './maps';
+
 export type Measure = 'time' | 'amount';
 export type Platform = 'epic' | 'steam' | 'psn' | 'xbl' | 'switch' | 'other';
 
@@ -20,6 +22,9 @@ export interface Section {
   order: number;
 }
 
+/** What a training is done in: Free Play, or a map from the maps folder (found by its path, else its file name). */
+export type TrainingPlace = { kind: 'freeplay' } | { kind: 'map'; path: string; file: string; name: string };
+
 export interface Activity {
   id: string;
   sectionId: string;
@@ -34,6 +39,8 @@ export interface Activity {
   /** Position inside its section (lower = first). */
   order: number;
   createdAt: string;
+  /** 1.11: where this training is done (optional): opened, or prepared, when it starts. */
+  place?: TrainingPlace;
 }
 
 export interface Entry {
@@ -252,6 +259,27 @@ export interface Settings {
   timerFinishHotkey: string;
   /** Play a short sound when a timer finishes. */
   timerSound: boolean;
+  /** After a minute in Free Play without a timer, offer to track it with a stopwatch. */
+  freeplayOffer: boolean;
+  /** The activity Free Play is tracked as (missing or deleted: "Freeplay" in the training section). */
+  freeplayActivityId?: string;
+  /** What happens when a training with a map starts: its map is loaded, you're asked first, or nothing. */
+  trainingMaps: 'load' | 'ask' | 'off';
+  /** The workshop maps folder ('' = the map loader isn't set up). */
+  mapsDir: string;
+  /** The Rocket League install maps are loaded into, when it isn't rlInstallDir (picked on the Maps page). */
+  mapsInstallDir?: string;
+  /** Global shortcut of the in-game map picker ('' = off). */
+  mapHotkey: string;
+  /** Put the original Underpass back when the app quits. */
+  mapRestoreOnExit: boolean;
+  mapSort: MapSort;
+  /** Paths of favorite maps. */
+  mapFavorites: string[];
+  /** The user's own pictures for maps, by map path. */
+  mapImages: Record<string, string>;
+  /** The separate RL Map Loader app's settings were looked for (they're taken over once). */
+  mapsImported?: boolean;
   /** Day page: the tracked matches card is open (remembered when the user opens or closes it). */
   dayMatchesOpen: boolean;
   /** Day page: how the tracked matches are sorted. */
@@ -324,6 +352,7 @@ export interface MainSettings {
   timerFinishHotkey: string;
   /** The install whose Stats API is kept on after game updates ('' = none: auto-logging off or no folder known). */
   statsApiDir?: string;
+  maps: MapsConfig;
 }
 
 export interface AppData {
@@ -366,7 +395,7 @@ export interface LiveMatchResult {
 export type LiveStatus =
   | { state: 'disabled' }
   | { state: 'waiting'; detail?: string }
-  | { state: 'connected'; inMatch: boolean; playlistId?: number; player?: LocalPlayer };
+  | { state: 'connected'; inMatch: boolean; playlistId?: number; arena?: string; player?: LocalPlayer };
 
 export interface StatsApiSetupResult {
   ok: boolean;

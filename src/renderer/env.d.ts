@@ -1,4 +1,6 @@
 import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonInfo, StatsApiSetupResult, UpdateStatus } from '../shared/model';
+import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState } from '../shared/maps';
+import type { OverlayPrompt } from '../shared/prompt';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
 export interface StatsApiStatus {
@@ -59,6 +61,30 @@ declare global {
       iconReset(): Promise<null>;
       setTitleBar(c: { color: string; symbolColor: string }): Promise<void>;
       onOverlayFlash(cb: (action: TimerAction) => void): () => void;
+      /** What the overlay shows below the timer (null = nothing). */
+      setOverlayPrompt(p: OverlayPrompt | null): Promise<void>;
+      pressOverlayPrompt(yes: boolean): Promise<void>;
+      onOverlayPrompt(cb: (p: OverlayPrompt | null) => void): () => void;
+      onOverlayAnswer(cb: (a: { id: string; yes: boolean }) => void): () => void;
+      mapsGet(): Promise<MapsState>;
+      mapsRefresh(): Promise<MapsState>;
+      mapsLoad(id: string, source: MapLoadSource): Promise<MapJob>;
+      mapsCancel(source?: MapLoadSource): Promise<void>;
+      mapsRestore(allowOutdated?: boolean): Promise<{ ok: boolean; code?: string; message?: string }>;
+      mapsImport(files: string[], overwrite?: boolean): Promise<{ added: string[]; conflicts: { source: string; name: string }[]; skipped: string[] }>;
+      mapsPickFiles(): Promise<string[]>;
+      mapsChooseDir(): Promise<string | null>;
+      mapsPickImage(id: string): Promise<{ map: string; image: string } | null>;
+      mapsSetImage(id: string, file: string): Promise<{ map: string; image: string } | null>;
+      mapsReveal(id: string): Promise<void>;
+      mapsOpenDir(): Promise<void>;
+      /** Settings of the separate RL Map Loader app, if it was used here. */
+      mapsLegacy(): Promise<LegacyLoaderSettings | null>;
+      onMapsState(cb: (s: MapsState) => void): () => void;
+      pickerToggle(): Promise<void>;
+      pickerHide(): Promise<void>;
+      onPickerShown(cb: () => void): () => void;
+      pathForFile(f: File): string;
     };
   }
 }
