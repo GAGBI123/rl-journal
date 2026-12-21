@@ -6,7 +6,7 @@ import { getDataFolder, loadData, saveData } from './storage';
 import { LiveGameClient } from './liveGame';
 import { ensureStatsApiOn, findRocketLeagueInstall, getStatsApiStatus, resolveInstallDir, setupStatsApi } from './statsApiConfig';
 import { Updater } from './updater';
-import { integrateAppImage, onWayland, relaunchUnderXWayland, setLinuxAutostart } from './linux';
+import { integrateAppImage, onWayland, onX11, relaunchUnderXWayland, setLinuxAutostart } from './linux';
 import { log } from './log';
 import { scheduleRelaunchAfterWindowsUpdate } from './relaunch';
 import type { LiveMatchResult, MainSettings } from '../shared/model';
@@ -193,7 +193,18 @@ function checkHotkey(accel: string): 'ok' | 'taken' | 'invalid' {
 }
 
 // A press can arrive twice (mouse down and click, or a click that also reached the window): ignore repeats.
-const lastCommand = new Map<TimerAction, number>();
+const lastCommand = new Map<TimerAction | 'skip', number>();
+
+/** Skip the routine item of the running timer: the app window does it (it has the routine). */
+function skipCommand(source: TimerSource) {
+  const now = Date.now();
+  if (now - (lastCommand.get('skip') ?? 0) < 400) return timer.get();
+  lastCommand.set('skip', now);
+  log('routine skip', { source });
+  overlay.flash('skip');
+  send('routine:skip', null);
+  return timer.get();
+}
 function timerCommand(action: TimerAction, source: TimerSource) {
   const now = Date.now();
   if ((action === 'toggle' || action === 'finish') && now - (lastCommand.get(action) ?? 0) < 400) return timer.get();
@@ -266,6 +277,8 @@ const picker = new MapPicker({
     else w.loadFile(path.join(__dirname, '..', 'dist', 'maps.html'));
   },
   positionFile: path.join(app.getPath('userData'), 'map-picker.json'),
+  keepGameFocus: onX11(),
+  log,
   onToggle: (open) => {
     overlay.update();
     if (open) void maps.refreshStatus();
@@ -343,6 +356,9 @@ function registerMapsIpc() {
   ipcMain.handle('maps:legacy', () => (legacy ? readLegacySettings(legacy.config) : null));
   ipcMain.handle('picker:toggle', () => picker.toggle());
   ipcMain.handle('picker:hide', () => picker.hide());
+  ipcMain.on('picker:drag', (_e, phase: unknown) => {
+    if (phase === 'start' || phase === 'move' || phase === 'end') picker.drag(phase);
+  });
   ipcMain.handle('overlay:set-prompt', (_e, p: OverlayPrompt | null) => setPrompt(p && typeof p === 'object' && typeof p.id === 'string' ? p : null));
   ipcMain.handle('overlay:prompt-press', (_e, yes: boolean) => answerPrompt(yes === true, 'overlay'));
 }
@@ -544,6 +560,11 @@ function registerIpc() {
       const overlayCheck = !!process.env.RLJ_SMOKE_OVERLAY;
       if (overlayCheck) {
         timer.start({ activityId: 'smoke', label: 'Smoke test', activityName: 'Smoke test', seasonId: '', dayId: '', date: '', durationMs: 120000 });
+        // And the map picker, opened as by its shortcut (the check closes it with Esc).
+        setTimeout(() => {
+          log('map picker smoke', { keepGameFocus: onX11() });
+          picker.toggle();
+        }, 6000);
       }
       setTimeout(
         () => {
@@ -640,7 +661,8 @@ function registerIpc() {
   ipcMain.handle('timer:get', () => timer.get());
   ipcMain.handle('timer:start', (_e, t) => timer.start(t));
   ipcMain.handle('timer:control', (_e, action: TimerAction) => timerCommand(action, 'app'));
-  ipcMain.handle('overlay:press', (_e, action: TimerAction) => timerCommand(action, 'overlay'));
+  ipcMain.handle('overlay:press', (_e, action: TimerAction | 'skip') => (action === 'skip' ? skipCommand('overlay') : timerCommand(action, 'overlay')));
+  ipcMain.on('overlay:set-skippable', (_e, on: unknown) => overlay.setSkippable(on === true));
   ipcMain.handle('hotkey:check', (_e, accel: string) => checkHotkey(typeof accel === 'string' ? accel : ''));
   ipcMain.handle('hotkey:suspend', (_e, on: boolean) => {
     hotkeysSuspended = !!on;

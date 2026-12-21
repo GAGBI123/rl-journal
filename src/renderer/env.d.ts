@@ -1,5 +1,5 @@
 import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonInfo, StatsApiSetupResult, UpdateStatus } from '../shared/model';
-import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState } from '../shared/maps';
+import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState, PickerKey } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
@@ -51,7 +51,7 @@ declare global {
       onTimerState(cb: (t: TimerState | null) => void): () => void;
       onTimerComplete(cb: (c: TimerCompletion) => void): () => void;
       onOverlayHint(cb: (hint: string) => void): () => void;
-      overlayPress(action: TimerAction): Promise<TimerState | null>;
+      overlayPress(action: TimerAction | 'skip'): Promise<TimerState | null>;
       hotkeyCheck(accel: string): Promise<'ok' | 'taken' | 'invalid'>;
       hotkeySuspend(on: boolean): Promise<void>;
       fetchSeasons(): Promise<RlSeasonInfo[] | null>;
@@ -60,7 +60,10 @@ declare global {
       iconSet(dataUrl: string): Promise<string | null>;
       iconReset(): Promise<null>;
       setTitleBar(c: { color: string; symbolColor: string }): Promise<void>;
-      onOverlayFlash(cb: (action: TimerAction) => void): () => void;
+      onOverlayFlash(cb: (action: TimerAction | 'skip') => void): () => void;
+      onOverlaySkippable(cb: (on: boolean) => void): () => void;
+      setOverlaySkippable(on: boolean): void;
+      onRoutineSkip(cb: () => void): () => void;
       /** What the overlay shows below the timer (null = nothing). */
       setOverlayPrompt(p: OverlayPrompt | null): Promise<void>;
       pressOverlayPrompt(yes: boolean): Promise<void>;
@@ -83,7 +86,9 @@ declare global {
       onMapsState(cb: (s: MapsState) => void): () => void;
       pickerToggle(): Promise<void>;
       pickerHide(): Promise<void>;
-      onPickerShown(cb: () => void): () => void;
+      onPickerShown(cb: (info: { keepGameFocus: boolean } | null) => void): () => void;
+      onPickerKey(cb: (key: PickerKey) => void): () => void;
+      pickerDrag(phase: 'start' | 'move' | 'end'): void;
       pathForFile(f: File): string;
     };
   }

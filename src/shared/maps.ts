@@ -129,3 +129,6 @@ export function fmtSize(bytes: number) {
 
 /** How to get into a loaded map. */
 export const OPEN_UNDERPASS = 'Training → Free Play → Underpass';
+
+/** A key the map picker got while it's open without the focus (Linux): a move, Enter, Backspace or a character. */
+export type PickerKey = 'Up' | 'Down' | 'PageUp' | 'PageDown' | 'Home' | 'End' | 'Enter' | 'Backspace' | { text: string };

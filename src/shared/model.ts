@@ -137,6 +137,11 @@ export interface DayRoutineItem extends RoutineItem {
    * user unticks an item that work logged outside the routine covered).
    */
   separate?: boolean;
+  /**
+   * Skipped (1.11.2): the routine went on without it and comes back to it once everything else is done.
+   * A rising number, so items skipped again come back after the others, in order.
+   */
+  skips?: number;
 }
 
 /** A routine started on a day. Items are copied so later edits to the routine don't change past days. */

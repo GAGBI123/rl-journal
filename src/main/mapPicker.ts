@@ -1,11 +1,23 @@
 // The in-game map picker: a small window over the game with the maps, opened with a shortcut (F3). Unlike the timer
 // overlay it takes the keyboard, so maps can be searched and picked; closing it gives the game its focus back.
-import { app, BrowserWindow, screen } from 'electron';
+//
+// On Linux (X11 / XWayland) it never takes the focus: a fullscreen game that loses it leaves the screen. There it's
+// an override-redirect window (drawn above fullscreen, ignored by the window manager) and, while it's open, the
+// keys it needs are grabbed as shortcuts, so the game keeps the focus. Like the Linux RL Map Loader did.
+import { app, BrowserWindow, globalShortcut, screen } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { log } from './log';
+import type { PickerKey } from '../shared/maps';
 
 const WIDTH = 420;
 const HEIGHT = 600;
+
+/** The keys the picker takes while it's open without the focus (Linux). */
+const GRAB_KEYS = [
+  'Escape', 'Up', 'Down', 'PageUp', 'PageDown', 'Home', 'End', 'Enter', 'Backspace', 'Space',
+  ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split(''),
+];
+
 
 export interface PickerHooks {
   preload: string;
@@ -14,6 +26,9 @@ export interface PickerHooks {
   /** Remembers where the user moved it. */
   positionFile: string;
   onToggle: (open: boolean) => void;
+  /** Open without taking the focus, with the keys grabbed (Linux on X11). */
+  keepGameFocus?: boolean;
+  log?: (...args: unknown[]) => void;
 }
 
 export class MapPicker {
@@ -21,6 +36,8 @@ export class MapPicker {
   private open = false;
   private ready = false;
   private offset: { x: number; y: number } | null = null;
+  private grabbed: string[] = [];
+  private dragFrom: { cursor: { x: number; y: number }; win: number[] } | null = null;
 
   constructor(private hooks: PickerHooks) {
     try {
@@ -48,13 +65,19 @@ export class MapPicker {
     const win = this.ensure();
     this.open = true;
     this.place(win);
+    const keep = !!this.hooks.keepGameFocus;
     const reveal = () => {
       if (!this.open || win.isDestroyed()) return;
       win.setAlwaysOnTop(true, 'screen-saver');
-      win.show();
-      win.focus();
+      if (keep) {
+        win.showInactive();
+        this.grabKeys();
+      } else {
+        win.show();
+        win.focus();
+      }
       win.moveTop();
-      this.send('picker:shown', null);
+      this.send('picker:shown', { keepGameFocus: keep });
     };
     if (this.ready) reveal();
     else win.webContents.once('did-finish-load', reveal);
@@ -65,6 +88,9 @@ export class MapPicker {
   hide() {
     if (!this.open) return;
     this.open = false;
+    this.releaseKeys();
+    this.dragFrom = null;
+    log('map picker closed');
     if (this.win && !this.win.isDestroyed()) {
       this.remember(this.win);
       // Hiding the active window hands the focus to the one below it: the game.
@@ -87,6 +113,8 @@ export class MapPicker {
       maximizable: false,
       fullscreenable: false,
       skipTaskbar: true,
+      // Override-redirect on X11: never focused, never moved or stacked by the window manager.
+      focusable: !this.hooks.keepGameFocus,
       alwaysOnTop: true,
       hasShadow: false,
       title: 'RL Journal maps',
@@ -111,6 +139,46 @@ export class MapPicker {
     this.hooks.load(win);
     this.win = win;
     return win;
+  }
+
+  private grabKeys() {
+    for (const key of GRAB_KEYS) {
+      if (this.grabbed.includes(key) || globalShortcut.isRegistered(key)) continue;
+      try {
+        if (globalShortcut.register(key, () => this.key(key))) this.grabbed.push(key);
+      } catch {
+        /* not a key this system knows */
+      }
+    }
+    if (this.grabbed.length < GRAB_KEYS.length) this.hooks.log?.('map picker: some keys are taken', GRAB_KEYS.length - this.grabbed.length);
+  }
+
+  private releaseKeys() {
+    for (const key of this.grabbed) globalShortcut.unregister(key);
+    this.grabbed = [];
+  }
+
+  private key(key: string) {
+    if (!this.open) return;
+    if (key === 'Escape') return this.hide();
+    const k: PickerKey =
+      key === 'Space' ? { text: ' ' } : key.length === 1 ? { text: key.toLowerCase() } : (key as Exclude<PickerKey, { text: string }>);
+    this.send('picker:key', k);
+  }
+
+  /** Moving it by its header, by hand: window managers don't move override-redirect windows. */
+  drag(phase: 'start' | 'move' | 'end') {
+    const win = this.win;
+    if (!win || win.isDestroyed() || !this.open) return;
+    if (phase === 'start') this.dragFrom = { cursor: screen.getCursorScreenPoint(), win: win.getPosition() };
+    else if (phase === 'move' && this.dragFrom) {
+      const c = screen.getCursorScreenPoint();
+      const [x, y] = this.dragFrom.win;
+      win.setPosition(x + c.x - this.dragFrom.cursor.x, y + c.y - this.dragFrom.cursor.y);
+    } else if (phase === 'end' && this.dragFrom) {
+      this.dragFrom = null;
+      this.remember(win);
+    }
   }
 
   /** On the screen the mouse is on: while playing, that's the game's. */
@@ -140,6 +208,7 @@ export class MapPicker {
 
   destroy() {
     this.open = false;
+    this.releaseKeys();
     if (this.win && !this.win.isDestroyed()) this.win.destroy();
     this.win = null;
   }

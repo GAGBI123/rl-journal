@@ -10,6 +10,8 @@ const PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" 
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
 
 let timer: TimerState | null = null;
+/** The app says the routine item of this timer can be skipped. */
+let skippable = false;
 
 function render() {
   const pill = $('pill');
@@ -20,6 +22,7 @@ function render() {
   pill.classList.remove('hidden');
   const count = isCount(timer);
   const ended = isEnded(timer);
+  $('skip').classList.toggle('hidden', !skippable || ended);
   const ready = isReady(timer);
   pill.classList.toggle('count', count);
   pill.classList.toggle('ended', ended);
@@ -125,12 +128,17 @@ function onPress(id: string, act: () => void) {
 }
 onPress('toggle', () => void window.rlj.overlayPress('toggle'));
 onPress('done', () => void window.rlj.overlayPress('finish'));
+onPress('skip', () => void window.rlj.overlayPress('skip'));
+window.rlj.onOverlaySkippable((on) => {
+  skippable = !!on;
+  render();
+});
 onPress('p-yes', () => void window.rlj.pressOverlayPrompt(true));
 onPress('p-no', () => void window.rlj.pressOverlayPrompt(false));
 
 // Flash the button when a press arrives (also from the shortcut), so it's clear it was received.
 window.rlj.onOverlayFlash((action) => {
-  const el = $(action === 'finish' ? 'done' : 'toggle');
+  const el = $(action === 'finish' ? 'done' : action === 'skip' ? 'skip' : 'toggle');
   el.classList.remove('flash');
   void el.offsetWidth;
   el.classList.add('flash');

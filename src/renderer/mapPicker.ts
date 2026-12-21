@@ -41,14 +41,15 @@ function row(m: MapItem) {
   const thumb = el('div', 'thumb', m.name);
   thumb.style.setProperty('--h', String(hueOf(m.name)));
   if (m.image) {
+    // In the row from the start: a lazy picture only loads once it's on the page (and near the view).
     const img = document.createElement('img');
     img.alt = '';
     img.loading = 'lazy';
+    img.decoding = 'async';
+    img.onload = () => thumb.classList.add('pic');
+    img.onerror = () => img.remove();
     img.src = m.image;
-    img.onload = () => {
-      thumb.replaceChildren(img);
-      thumb.classList.add('pic');
-    };
+    thumb.append(img);
   }
   const text = el('div', 'text');
   const name = el('div', 'name');
@@ -104,22 +105,60 @@ async function load() {
   if (job.phase === 'done') closing = setTimeout(() => void window.rlj.pickerHide(), 1100);
 }
 
+function move(by: number) {
+  const i = shown.findIndex((m) => m.id === selected);
+  const next = shown[Math.max(0, Math.min(shown.length - 1, i + by))];
+  if (next) select(next.id);
+}
+
 document.addEventListener('keydown', (e) => {
-  const move = (by: number) => {
+  const step = (by: number) => {
     e.preventDefault();
-    const i = shown.findIndex((m) => m.id === selected);
-    const next = shown[Math.max(0, Math.min(shown.length - 1, i + by))];
-    if (next) select(next.id);
+    move(by);
   };
-  if (e.key === 'ArrowDown') move(1);
-  else if (e.key === 'ArrowUp') move(-1);
-  else if (e.key === 'PageDown') move(6);
-  else if (e.key === 'PageUp') move(-6);
+  if (e.key === 'ArrowDown') step(1);
+  else if (e.key === 'ArrowUp') step(-1);
+  else if (e.key === 'PageDown') step(6);
+  else if (e.key === 'PageUp') step(-6);
   else if (e.key === 'Enter') {
     e.preventDefault();
     void load();
   } else if (e.key === 'Escape') void window.rlj.pickerHide();
   else if (document.activeElement !== search) search.focus();
+});
+
+// Open without the focus (Linux): the keys come from the app, and the header is dragged by hand.
+let keepGameFocus = false;
+window.rlj.onPickerKey((k) => {
+  if (typeof k === 'object') {
+    search.value += k.text;
+    render();
+  } else if (k === 'Backspace') {
+    search.value = search.value.slice(0, -1);
+    render();
+  } else if (k === 'Enter') void load();
+  else move({ Up: -1, Down: 1, PageUp: -6, PageDown: 6, Home: -1e6, End: 1e6 }[k]);
+});
+
+let dragging = false;
+let dragFrame = 0;
+document.querySelector('header')!.addEventListener('mousedown', (e) => {
+  if (!keepGameFocus || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+  e.preventDefault();
+  dragging = true;
+  window.rlj.pickerDrag('start');
+});
+window.addEventListener('mousemove', () => {
+  if (!dragging || dragFrame) return;
+  dragFrame = requestAnimationFrame(() => {
+    dragFrame = 0;
+    if (dragging) window.rlj.pickerDrag('move');
+  });
+});
+window.addEventListener('mouseup', () => {
+  if (!dragging) return;
+  dragging = false;
+  window.rlj.pickerDrag('end');
 });
 search.addEventListener('input', render);
 $('load').addEventListener('click', () => void load());
@@ -134,12 +173,16 @@ window.rlj.onMapsState((s) => {
   else renderStatus();
 });
 
-window.rlj.onPickerShown(() => {
+window.rlj.onPickerShown((info) => {
   if (closing) clearTimeout(closing);
   closing = null;
+  keepGameFocus = !!info?.keepGameFocus;
+  document.body.classList.toggle('keep-focus', keepGameFocus);
+  search.readOnly = keepGameFocus;
+  search.placeholder = keepGameFocus ? 'Type to search…' : 'Search maps…';
   search.value = '';
   void refresh(true);
-  search.focus();
+  if (!keepGameFocus) search.focus();
 });
 
 async function refresh(jump: boolean) {

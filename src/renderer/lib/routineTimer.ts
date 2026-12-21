@@ -1,10 +1,22 @@
 // Starts the timer for an item of a routine that was started on a day.
 import { useStore } from '../store';
-import { activityById, findDayRoutine, findSeason, fmtItemValue, itemKind, nextRoutineItem, routineItemState, routineItemStates, sectionById } from './journal';
+import {
+  activityById,
+  canSkipRoutineItem,
+  findDayRoutine,
+  findSeason,
+  fmtItemValue,
+  itemKind,
+  nextRoutineItem,
+  routineItemState,
+  routineItemStates,
+  sectionById,
+  skipRoutineItem,
+} from './journal';
 import { plural } from './format';
 import { confirmDialog } from '../components/ui';
 import { replaceTimerQuestion } from '../components/TimerPill';
-import { logsBeforeNext } from '../../shared/timer';
+import { earlyMinutes, isCount, isEnded, logsBeforeNext, type TimerState } from '../../shared/timer';
 import { prepareTraining } from '../mapsRuntime';
 
 export interface RoutineItemRef {
@@ -56,6 +68,53 @@ export async function startRoutineItemTimer(ref: RoutineItemRef, ask = true, rea
   });
   // Its map (or Free Play), if it has one.
   prepareTraining(act.id);
+  return true;
+}
+
+/** The routine item a timer is for, if it can be skipped now (not finished, and something else is still to do). */
+export function skippableTimer(t: TimerState | null): RoutineItemRef | null {
+  if (!t?.routine || isEnded(t)) return null;
+  const { data } = useStore.getState();
+  const day = findSeason(data, t.seasonId)?.days.find((d) => d.id === t.dayId);
+  const dr = day ? findDayRoutine(day, t.routine.dayRoutineId) : undefined;
+  if (!day || !dr || !canSkipRoutineItem(day, dr, t.routine.itemId)) return null;
+  return { seasonId: t.seasonId, dayId: t.dayId, dayRoutineId: dr.id, itemId: t.routine.itemId };
+}
+
+/**
+ * Skip the item a routine is on and move on to the next one. It stays to do and comes back once the
+ * rest is done. If its timer already ran, that time is logged for it, so only the rest is left then.
+ */
+export async function skipRoutineItemNow(ref: RoutineItemRef): Promise<boolean> {
+  const { data, timer, mutate, toast } = useStore.getState();
+  const day = findSeason(data, ref.seasonId)?.days.find((d) => d.id === ref.dayId);
+  const dr = day ? findDayRoutine(day, ref.dayRoutineId) : undefined;
+  const item = dr?.items.find((i) => i.id === ref.itemId);
+  if (!day || !dr || !item || !canSkipRoutineItem(day, dr, item.id)) return false;
+  const own = timer?.routine?.dayRoutineId === dr.id && timer.routine.itemId === item.id ? timer : null;
+  if (own && isEnded(own)) return false; // its time is up: it's done, not skipped
+  const trained = own && !isCount(own) ? earlyMinutes(own) : 0;
+  if (own) await window.rlj.timerControl('cancel');
+  let next: RoutineItemRef | null = null;
+  let nextName = '';
+  mutate((d) => {
+    const dy = findSeason(d, ref.seasonId)?.days.find((x) => x.id === ref.dayId);
+    if (!dy) return;
+    const n = skipRoutineItem(dy, dr.id, item.id, trained, own?.mode === 'up' ? 'stopwatch' : 'timer', own?.note);
+    if (n) {
+      next = { ...ref, itemId: n.id };
+      nextName = activityById(d, n.activityId)?.name ?? 'next item';
+    }
+  });
+  const name = activityById(data, item.activityId)?.name ?? 'This item';
+  toast({
+    kind: 'info',
+    title: `Skipped ${name}`,
+    body: `${trained ? `Its ${trained}m so far is logged. ` : ''}It comes back when the rest of ${dr.name} is done. Next up: ${nextName}.`,
+  });
+  // Like auto-next: the next item is set up, and starts when you start it.
+  const nextRef = next as RoutineItemRef | null;
+  if (nextRef && (dr.autoNext || own)) await startRoutineItemTimer(nextRef, false, true);
   return true;
 }
 

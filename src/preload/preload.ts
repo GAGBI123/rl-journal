@@ -50,6 +50,9 @@ const api = {
   iconReset: () => ipcRenderer.invoke('icon:reset'),
   setTitleBar: (c: { color: string; symbolColor: string }) => ipcRenderer.invoke('app:titlebar', c),
   onOverlayFlash: on('overlay:flash'),
+  onOverlaySkippable: on('overlay:skippable'),
+  setOverlaySkippable: (on: boolean) => ipcRenderer.send('overlay:set-skippable', on),
+  onRoutineSkip: on('routine:skip'),
   onTimerState: on('timer:state'),
   onTimerComplete: on('timer:complete'),
   onOverlayHint: on('overlay:hint'),
@@ -74,6 +77,8 @@ const api = {
   pickerToggle: () => ipcRenderer.invoke('picker:toggle'),
   pickerHide: () => ipcRenderer.invoke('picker:hide'),
   onPickerShown: on('picker:shown'),
+  onPickerKey: on('picker:key'),
+  pickerDrag: (phase: 'start' | 'move' | 'end') => ipcRenderer.send('picker:drag', phase),
   /** Where a file dropped on the window is on disk. */
   pathForFile: (f: File) => webUtils.getPathForFile(f),
 };

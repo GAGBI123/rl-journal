@@ -4381,3 +4381,18 @@ button.place-chip:hover {
   display: grid;
   gap: 4px;
 }
+
+/* 1.11.2: skipping a routine item */
+.routine-go {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.routine-go > .btn:only-child {
+  flex: 1;
+}
+
+.ri-skipped {
+  color: var(--warn);
+}

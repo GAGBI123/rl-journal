@@ -3,6 +3,7 @@
 # and a stand-in "RocketLeague.exe" process running): start the AppImage as if on a Wayland desktop whose XWayland
 # is the Xvfb display. It must restart itself under X11, and with a timer running its overlay must be an
 # override-redirect window: one the window manager leaves alone, so it's drawn above the game, fullscreen too.
+# The map picker (opened 6 s in) must be one as well, never taking the game's focus, and take Esc while it's open.
 set -u
 appimage="$1"
 log="$RLJ_USER_DATA/logs/main.log"
@@ -27,4 +28,21 @@ grep -q '"restarting":true' "$log" || { echo "FAIL: did not restart under XWayla
 grep -q '"ozone":"x11"' "$log" || { echo "FAIL: the restarted app isn't on X11"; exit 1; }
 grep -q 'overlay shown' "$log" || { echo "FAIL: no 'overlay shown' in main.log"; exit 1; }
 grep -q 'Override Redirect State: yes' overlay-window.txt || { echo "FAIL: the overlay is managed by the window manager"; exit 1; }
+
+picker=""
+for _ in $(seq 1 30); do
+  picker=$(xwininfo -root -tree 2>/dev/null | grep '"RL Journal maps"' | awk '{print $1}' | head -n 1)
+  if [ -n "$picker" ] && xwininfo -id "$picker" | grep -q 'Map State: IsViewable'; then break; fi
+  picker=""
+  sleep 1
+done
+[ -n "$picker" ] || { echo "FAIL: the map picker never showed"; cat "$log"; exit 1; }
+xwininfo -id "$picker" | tee picker-window.txt
+grep -q 'Override Redirect State: yes' picker-window.txt || { echo "FAIL: the map picker is managed by the window manager (it would take the focus)"; exit 1; }
+grep -q '"keepGameFocus":true' "$log" || { echo "FAIL: the map picker doesn't keep the game's focus"; exit 1; }
+# Esc is grabbed while it's open (the picker has no focus): it closes it.
+xdotool key Escape
+sleep 2
+xwininfo -id "$picker" | grep -q 'Map State: IsViewable' && { echo "FAIL: Esc didn't close the map picker"; exit 1; }
+grep -q 'map picker closed' "$log" || { echo "FAIL: no 'map picker closed' in main.log"; exit 1; }
 echo OVERLAY_CHECK_OK

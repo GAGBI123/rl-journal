@@ -1,10 +1,27 @@
 // Running timer in the top bar: always visible while a timer exists, with pause / stop / cancel.
 import { useEffect, useRef, useState } from 'react';
-import { Check, ListChecks, Pause, Play, Square, Timer, Watch, X } from 'lucide-react';
+import { Check, ListChecks, Pause, Play, SkipForward, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store';
 import { displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, type TimerState } from '../../shared/timer';
 import { fmtMinutes } from '../lib/format';
 import { confirmDialog } from './ui';
+import { skippableTimer, skipRoutineItemNow } from '../lib/routineTimer';
+
+/** Skip the routine item this timer is for (when something else in the routine is still to do). */
+function SkipButton({ timer, onDone }: { timer: TimerState; onDone?: () => void }) {
+  useStore((s) => s.data); // follows the routine
+  const ref = skippableTimer(timer);
+  if (!ref) return null;
+  return (
+    <button
+      className="btn small ghost"
+      title="Skip it for now: the routine goes on, and comes back to it at the end"
+      onClick={async () => (await skipRoutineItemNow(ref)) && onDone?.()}
+    >
+      <SkipForward size={14} /> Skip
+    </button>
+  );
+}
 
 export function useTick(active: boolean) {
   const [, setN] = useState(0);
@@ -225,6 +242,7 @@ function CountButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
       <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
         <X size={14} /> Take off the overlay
       </button>
+      <SkipButton timer={timer} onDone={onDone} />
     </div>
   );
 }
@@ -255,6 +273,7 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
         <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
           <X size={14} /> Cancel
         </button>
+        <SkipButton timer={timer} onDone={onDone} />
       </div>
     );
   }
@@ -274,6 +293,7 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
       <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
         <X size={14} /> Cancel
       </button>
+      <SkipButton timer={timer} onDone={onDone} />
     </div>
   );
 }

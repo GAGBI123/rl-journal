@@ -1,9 +1,10 @@
 // Routines started on a day: tick items off, run their timers one after another.
 import { useState } from 'react';
-import { Check, ListChecks, MonitorUp, Pause, PenLine, Play, Plus, Repeat, Timer, Trash2, Watch } from 'lucide-react';
+import { Check, ListChecks, MonitorUp, Pause, PenLine, Play, Plus, Repeat, SkipForward, Timer, Trash2, Watch } from 'lucide-react';
 import { useStore } from '../store';
 import {
   activityById,
+  canSkipRoutineItem,
   completeRoutineItem,
   findDayRoutine,
   findSeason,
@@ -22,7 +23,7 @@ import {
   undoRoutineItem,
 } from '../lib/journal';
 import { fmtMinutes } from '../lib/format';
-import { afterRoutineAdded, startRoutineItemTimer } from '../lib/routineTimer';
+import { afterRoutineAdded, skipRoutineItemNow, startRoutineItemTimer } from '../lib/routineTimer';
 import { confirmDialog, Modal, NumberInput } from './ui';
 import { displayMs, fmtClock, isCount, isEnded, isReady, isRunning } from '../../shared/timer';
 import { useTick } from './TimerPill';
@@ -140,6 +141,11 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
   };
 
   const nextAct = next ? activityById(data, next.activityId) : undefined;
+  // The item the routine is on: the one with a timer, else the next one. It can be skipped while something else is still to do.
+  const onItem = runningHere?.routine && !isEnded(runningHere) ? runningHere.routine.itemId : next?.id;
+  const skippable = onItem && canSkipRoutineItem(day, dr, onItem) ? onItem : null;
+  const skipName = skippable ? activityById(data, dr.items.find((i) => i.id === skippable)?.activityId ?? '')?.name : undefined;
+  const skip = () => skippable && void skipRoutineItemNow(ref(skippable));
   const nextKind = next ? itemKind(next) : 'time';
   const pct = p.total ? (p.done / p.total) * 100 : 0;
   return (
@@ -206,6 +212,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                   {act ? sectionLabel(data, act.sectionId) : ''}
                   {item.note ? ` · ${item.note}` : ''}
                   {st.outside ? <span className="ri-prior"> · {fmtItemValue(item, st.outside)} logged outside the routine</span> : null}
+                  {item.skips && !st.done ? <span className="ri-skipped"> · skipped, comes back at the end</span> : null}
                 </div>
               </div>
               {act?.place && !st.done && !isLogging && <PlaceChip activity={act} onLoad={() => prepareTraining(act.id, true)} />}
@@ -276,10 +283,12 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
           );
         })}
       </div>
-      {next && !runningHere && (
+      {(next && !runningHere) || skippable ? (
+        <div className="routine-go">
+          {next && !runningHere && (
         <button
           className="btn primary"
-          style={{ marginTop: 12, width: '100%' }}
+          style={{ flex: 1 }}
           onClick={() => (nextKind === 'amount' ? toggleItem(next.id, false) : startRoutineItemTimer(ref(next.id)))}
         >
           {nextKind === 'amount' ? (
@@ -296,7 +305,14 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
             </>
           )}
         </button>
-      )}
+          )}
+          {skippable && (
+            <button className="btn" onClick={skip} title={`Skip ${skipName ?? 'this'} for now: the routine goes on, and comes back to it at the end`}>
+              <SkipForward size={15} /> Skip{runningHere ? ` ${skipName ?? ''}` : ''}
+            </button>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

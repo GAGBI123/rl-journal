@@ -1647,9 +1647,41 @@ export function findDayRoutine(day: Day, dayRoutineId: string) {
 }
 
 /** The first item that isn't done yet. */
+/** The item a routine is on: the first one not done yet; skipped items come after the others, in order. */
 export function nextRoutineItem(day: Day, dr: DayRoutine) {
   const states = routineItemStates(day);
-  return dr.items.find((i) => !states.get(i.id)?.done);
+  let next: DayRoutineItem | undefined;
+  for (const i of dr.items) if (!states.get(i.id)?.done && (!next || (i.skips ?? 0) < (next.skips ?? 0))) next = i;
+  return next;
+}
+
+/** An item can be skipped while it isn't done and something else in its routine still is to do. */
+export function canSkipRoutineItem(day: Day, dr: DayRoutine, itemId: string) {
+  const states = routineItemStates(day);
+  const open = dr.items.filter((i) => !states.get(i.id)?.done);
+  return open.some((i) => i.id === itemId) && open.length > 1;
+}
+
+/**
+ * Skip an item: it stays to do and the routine moves on; it comes back once everything else is done
+ * (several skipped items in the order they were skipped). `trained` = minutes its timer already ran:
+ * logged for the item, so only the rest is left when it comes back. Returns the item the routine is on now.
+ */
+export function skipRoutineItem(day: Day, dayRoutineId: string, itemId: string, trained = 0, by: SessionSource = 'timer', note?: string) {
+  const dr = findDayRoutine(day, dayRoutineId);
+  const item = dr?.items.find((i) => i.id === itemId);
+  if (!dr || !item || !canSkipRoutineItem(day, dr, itemId)) return undefined;
+  const states = routineItemStates(day);
+  const last = Math.max(0, ...dr.items.filter((i) => !states.get(i.id)?.done).map((i) => i.skips ?? 0));
+  item.skips = last + 1;
+  const minutes = round2(Math.max(0, trained));
+  if (minutes > 0 && itemMeasure(item) === 'time') {
+    item.loggedMinutes = round2((item.loggedMinutes ?? 0) + minutes);
+    addToDay(day, { activityId: item.activityId, measure: 'time', minutes, note: note ?? item.note }, true, { by, routineItemId: item.id });
+    // A stopwatch item counts as done with any time on it: this one stays to do until its stopwatch is stopped.
+    if (itemKind(item) === 'stopwatch') item.separate = true;
+  }
+  return nextRoutineItem(day, dr);
 }
 
 export function routineProgress(day: Day, dr: DayRoutine) {
@@ -1682,11 +1714,12 @@ export function completeRoutineItem(day: Day, dayRoutineId: string, itemId: stri
   if (st.done) return false;
   const v = round2(Math.max(0, value ?? st.remaining));
   item.done = true;
+  delete item.skips;
   if (itemMeasure(item) === 'amount') {
     item.loggedAmount = v;
     if (v > 0) addToDay(day, { activityId: item.activityId, measure: 'amount', amount: v, note: note ?? item.note }, true, { by, routineItemId: item.id });
   } else {
-    item.loggedMinutes = v;
+    item.loggedMinutes = round2((item.loggedMinutes ?? 0) + v);
     if (v > 0) addToDay(day, { activityId: item.activityId, measure: 'time', minutes: v, note: note ?? item.note }, true, { by, routineItemId: item.id });
   }
   return true;

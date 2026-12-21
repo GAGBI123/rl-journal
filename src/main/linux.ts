@@ -47,6 +47,16 @@ export function xwaylandRelaunchPlan(
   return { file: env.APPIMAGE || execPath, args: [...argv.slice(1), '--ozone-platform=x11'], env: next };
 }
 
+/**
+ * On X11 (XWayland too): there a window that can't be focused is override-redirect, which the window manager
+ * leaves alone, so it's drawn over a fullscreen game without taking its focus; and shortcuts are X key grabs.
+ */
+export function onX11(): boolean {
+  if (process.platform !== 'linux') return false;
+  const ozone = app.commandLine.getSwitchValue('ozone-platform');
+  return ozone ? ozone === 'x11' : !onWayland();
+}
+
 /** Electron picks native Wayland for itself under these conditions (its default since Electron 38). */
 export function onWayland(env = process.env) {
   return env.XDG_SESSION_TYPE === 'wayland' || !!env.WAYLAND_DISPLAY || !!env.WAYLAND_SOCKET;

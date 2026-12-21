@@ -19,7 +19,7 @@ import {
 } from './lib/journal';
 import { shortcutLabel } from './lib/shortcut';
 import type { AppData } from '../shared/model';
-import { startRoutineItemTimer, type RoutineItemRef } from './lib/routineTimer';
+import { skippableTimer, skipRoutineItemNow, startRoutineItemTimer, type RoutineItemRef } from './lib/routineTimer';
 import { fmtMinutes } from './lib/format';
 import { todayISO } from './lib/dates';
 import { playChime } from './lib/sound';
@@ -262,6 +262,25 @@ function startTimers() {
   window.rlj.onTimerState(onTimerState);
   window.rlj.onTimerComplete((c) => logTimer(c));
   watchCountTimer();
+  watchSkippable();
+  // Skip pressed on the overlay.
+  window.rlj.onRoutineSkip(() => {
+    const ref = skippableTimer(useStore.getState().timer);
+    if (ref) void skipRoutineItemNow(ref);
+  });
+}
+
+/** Tells the overlay whether the running routine item can be skipped (something else in the routine is still to do). */
+function watchSkippable() {
+  let last: boolean | null = null;
+  const check = () => {
+    const on = !!skippableTimer(useStore.getState().timer);
+    if (on === last) return;
+    last = on;
+    window.rlj.setOverlaySkippable(on);
+  };
+  check();
+  return useStore.subscribe(check);
 }
 
 /**

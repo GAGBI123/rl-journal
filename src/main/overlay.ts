@@ -48,6 +48,7 @@ export class OverlayManager {
   private poll: NodeJS.Timeout | null = null;
   private lastState = '';
   private prompt: OverlayPrompt | null = null;
+  private skippable = false;
   private shape = '';
 
   constructor(private hooks: OverlayHooks) {}
@@ -63,6 +64,13 @@ export class OverlayManager {
   setPrompt(prompt: OverlayPrompt | null) {
     this.prompt = prompt;
     this.update();
+  }
+
+  /** Whether the timer's routine item can be skipped (the app works it out from the routine). */
+  setSkippable(on: boolean) {
+    if (this.skippable === on) return;
+    this.skippable = on;
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:skippable', on);
   }
 
   getPrompt() {
@@ -157,6 +165,7 @@ export class OverlayManager {
       win.webContents.send('timer:state', this.hooks.getTimer());
       win.webContents.send('overlay:prompt', this.hooks.pickerOpen() ? null : this.prompt);
       win.webContents.send('overlay:hint', this.hooks.hint());
+      win.webContents.send('overlay:skippable', this.skippable);
     });
     win.on('closed', () => {
       if (this.win === win) this.win = null;

@@ -166,6 +166,10 @@
         justify-content: center;
         flex: 0 0 auto;
       }
+      #skip {
+        width: 30px;
+        opacity: 0.85;
+      }
       button.flash {
         animation: flash 0.45s ease-out;
       }
@@ -312,6 +316,7 @@
       </div>
       <button id="toggle" title="Pause / resume" aria-label="Pause or resume the timer"></button>
       <button id="done" title="Done: stop and log the time" aria-label="Stop and log the time"><svg viewBox="0 0 24 24"><path d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z"/></svg></button>
+      <button id="skip" class="hidden" title="Skip it for now: the routine comes back to it at the end" aria-label="Skip this item for now"><svg viewBox="0 0 24 24"><path d="M5 5.6v12.8a.8.8 0 0 0 1.25.66L15 13v5.2a.8.8 0 0 0 .8.8h1.4a.8.8 0 0 0 .8-.8V5.8a.8.8 0 0 0-.8-.8h-1.4a.8.8 0 0 0-.8.8V11L6.25 4.94A.8.8 0 0 0 5 5.6z"/></svg></button>
     </div>
     <div class="prompt hidden" id="prompt">
       <div class="p-icon" id="p-icon"></div>
