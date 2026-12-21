@@ -44,6 +44,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 ### Seasons and days
 - Add a season and its dates are filled in from the **Rocket League season calendar**: the current season first, and if you already have it, the seasons before it (start date and length). Custom dates work too. A season that's already over is added as completed.
+- Set a season's start and end dates when you add it, or later with **Edit** (the pencil on the season); the number of days follows. Moving the start keeps what you logged on the date you logged it, so only the day numbers change. Anything on days before the new start goes to the same day number (day 1 stays day 1).
 - Add days with the **+** after the last day. Only the last day can be removed, and clearing a day empties it without removing it.
 - Close a season when it's over: the remaining days are removed and it's marked as completed. Completed seasons sit right next to the current one on the Seasons page, newest first.
 - A completed season opens with its **season recap**: training time, games and win rate, ranked 1v1 / 2v2 / 3v3 games with wins and losses, casual, Honor Duels and other modes, what you trained most, your best training day, most games in a day, longest streak, goals / assists / saves per game, shooting %, best match and games per account.

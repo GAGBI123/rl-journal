@@ -492,6 +492,115 @@ export function closeSeason(data: AppData, seasonId: string, today = todayISO())
   return before - season.days.length;
 }
 
+// ---------------------------------------------------------------- changing a season's start date
+
+const dayUsed = (d: Day) => dayHasContent(d) || !!d.routines?.length;
+
+export interface StartPlan {
+  start: string;
+  /** The season's new last day. */
+  end: string;
+  /** Days before the new start: what's on them goes to the same day number (`to`), joining what's there. */
+  moved: { day: Day; to: string; joins?: Day }[];
+  /** Days with something on them that keep their date but get a new day number. */
+  renumbered: { day: Day; from: number; to: number }[];
+}
+
+/**
+ * What a new start date does. A day whose date is still in the season keeps it (it happened then), so
+ * only its day number changes. A day before the new start has no place any more, so what's on it goes
+ * to the day with the number it had (old day 1 → the new day 1). An active season keeps its length;
+ * a completed one keeps its last day. Days with something on them are never cut off at the end.
+ */
+export function planSeasonStart(season: Season, start: string): StartPlan {
+  const days = [...season.days].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const oldStart = season.startDate;
+  const oldEnd = days[days.length - 1]?.date ?? oldStart;
+  let end = season.status === 'closed' && oldEnd >= start ? oldEnd : addDays(start, Math.max(1, days.length) - 1);
+  const byDate = new Map(days.filter((d) => d.date >= start).map((d) => [d.date, d]));
+  const moved: StartPlan['moved'] = [];
+  for (const day of days) {
+    if (day.date >= start) {
+      if (dayUsed(day) && day.date > end) end = day.date;
+      continue;
+    }
+    const to = addDays(start, diffDays(oldStart, day.date));
+    moved.push({ day, to, joins: byDate.get(to) });
+    if (dayUsed(day) && to > end) end = to;
+  }
+  const renumbered = days
+    .filter((d) => d.date >= start && dayUsed(d))
+    .map((day) => ({ day, from: diffDays(oldStart, day.date) + 1, to: diffDays(start, day.date) + 1 }))
+    .filter((r) => r.from !== r.to);
+  return { start, end, moved, renumbered };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Change a season's start date (see planSeasonStart). Returns false when there's nothing to change. */
+export function changeSeasonStart(data: AppData, seasonId: string, start: string): boolean {
+  const season = findSeason(data, seasonId);
+  if (!season || !ISO_DATE.test(start) || start === season.startDate) return false;
+  const plan = planSeasonStart(season, start);
+  const slots = new Map(season.days.filter((d) => d.date >= start && d.date <= plan.end).map((d) => [d.date, d]));
+  for (const { day, to } of plan.moved) {
+    const there = slots.get(to);
+    if (!there) {
+      // Nothing there yet: the day itself moves (with its id, so its games and routines stay linked).
+      day.date = to;
+      slots.set(to, day);
+      for (const m of data.matches) if (m.dayId === day.id) m.date = to;
+    } else if (dayUsed(day)) {
+      joinDay(data, season, day, there);
+    }
+  }
+  const days: Day[] = [];
+  for (let d = start; d <= plan.end; d = addDays(d, 1)) days.push(slots.get(d) ?? { id: uid(), date: d, entries: [] });
+  season.days = days;
+  season.startDate = start;
+  return true;
+}
+
+/** The season's last date with something on it; with a plan, where that ends up after the new start date. */
+export function lastUsedDate(season: Season, plan?: StartPlan): string | undefined {
+  let last: string | undefined;
+  const see = (date: string) => {
+    if (!last || date > last) last = date;
+  };
+  for (const d of season.days) if (dayUsed(d) && (!plan || d.date >= plan.start)) see(d.date);
+  if (plan) for (const m of plan.moved) if (dayUsed(m.day)) see(m.to);
+  return last;
+}
+
+/**
+ * Make `end` the season's last day: days are added, or removed from the end. Never before its start,
+ * and never cutting off a day with something on it (returns false then).
+ */
+export function setSeasonEnd(data: AppData, seasonId: string, end: string): boolean {
+  const season = findSeason(data, seasonId);
+  if (!season || !ISO_DATE.test(end) || end < season.startDate) return false;
+  const used = lastUsedDate(season);
+  if (used && end < used) return false;
+  sortDays(season);
+  const current = seasonEndDate(season) ?? addDays(season.startDate, -1);
+  if (end === current) return false;
+  if (end < current) season.days = season.days.filter((d) => d.date <= end);
+  else addDaysToSeason(season, diffDays(current, end));
+  return true;
+}
+
+/** Everything on one day goes to another day of the season: entries (with their games), routines and the note. */
+function joinDay(data: AppData, season: Season, from: Day, to: Day) {
+  if (from.routines?.length) {
+    to.routines = [...(to.routines ?? []), ...from.routines];
+    from.routines = [];
+  }
+  const note = [to.note, from.note].map((n) => n?.trim()).filter(Boolean).join('\n\n');
+  if (note) to.note = note;
+  if (from.hideRecord) to.hideRecord = true;
+  for (const e of [...from.entries]) moveEntry(data, { seasonId: season.id, dayId: from.id }, e.id, { seasonId: season.id, dayId: to.id });
+}
+
 export function seasonLabel(season: Season): string {
   return season.name ? `Season ${season.number} · ${season.name}` : `Season ${season.number}`;
 }

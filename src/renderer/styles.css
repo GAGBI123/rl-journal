@@ -4369,3 +4369,15 @@ button.place-chip:hover {
 .prompt-pill button.yes {
   background: color-mix(in srgb, var(--good) 45%, transparent);
 }
+
+/* 1.11.1: changing a season's start date */
+.start-preview {
+  align-items: flex-start;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.start-preview > div {
+  display: grid;
+  gap: 4px;
+}
