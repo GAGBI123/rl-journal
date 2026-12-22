@@ -12,7 +12,18 @@ const HEX_GLOSS = 'M32 6.3 L54 18.7 V27 C40 23 24 23 10 27 V18.7 Z';
 const SHIELD = 'M32 4 L54 11 V30 C54 44.5 44.5 54.5 32 60 C19.5 54.5 10 44.5 10 30 V11 Z';
 const SHIELD_IN = 'M32 9 L49 14.5 V30 C49 41.5 41.5 49.5 32 54.5 C22.5 49.5 15 41.5 15 30 V14.5 Z';
 const SHIELD_GLOSS = 'M32 6.2 L52 12.5 V24 C40 20 24 20 12 24 V12.5 Z';
-const STAR = 'M32 20 L35.23 28.55 L44.36 28.98 L37.23 34.7 L39.64 43.52 L32 38.5 L24.36 43.52 L26.77 34.7 L19.64 28.98 L28.77 28.55 Z';
+
+/** A round medal with a jagged rim of `points` points. */
+function rosette(points: number, outer: number, inner: number) {
+  let d = '';
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 ? inner : outer;
+    const a = (Math.PI * i) / points - Math.PI / 2;
+    d += `${i ? 'L' : 'M'}${(32 + r * Math.cos(a)).toFixed(2)} ${(32 + r * Math.sin(a)).toFixed(2)} `;
+  }
+  return d + 'Z';
+}
+const ROSETTE = rosette(16, 30, 26.5);
 
 /** A four-pointed sparkle. */
 function sparkle(x: number, y: number, r: number) {
@@ -58,15 +69,31 @@ const ART: Art[] = [
       <rect x="18.5" y="43.5" width="27" height="5" rx="2" fill="#c7471a" />
     </>
   ),
-  // 4 · Enthusiast: a green shield with a star and sparkles.
+  // 4 · Enthusiast (1.18): a green medal with a rocket taking off.
   (id, c) => (
     <>
-      <path d={SHIELD} fill={`url(#${id}f)`} stroke={c[2]} strokeWidth="2" />
-      <path d={SHIELD_IN} fill="none" stroke={c[2]} strokeOpacity="0.4" strokeWidth="1.5" />
-      <path d={SHIELD_GLOSS} fill="#fff" opacity="0.14" />
-      <path d={STAR} fill="#fff" stroke={c[1]} strokeOpacity="0.3" strokeWidth="1" strokeLinejoin="round" />
-      <path d={sparkle(46, 16.5, 4)} fill="#fff" opacity="0.95" />
-      <path d={sparkle(18.5, 18.5, 2.6)} fill="#fff" opacity="0.75" />
+      <defs>
+        {grad(`${id}fire`, '#fff3b0', '#ff7a2e')}
+        {grad(`${id}body`, '#ffffff', '#d3ecdf')}
+      </defs>
+      <path d={ROSETTE} fill={`url(#${id}f)`} stroke={c[2]} strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="32" cy="32" r="22" fill={c[1]} opacity="0.3" />
+      <circle cx="32" cy="32" r="22" fill="none" stroke={c[2]} strokeOpacity="0.5" strokeWidth="1.4" />
+      <path d="M10.8 26 A22 22 0 0 1 53.2 26 C42 21.5 22 21.5 10.8 26 Z" fill="#fff" opacity="0.14" />
+      <path d={sparkle(18.5, 19.5, 2.6)} fill="#fff" opacity="0.9" />
+      <path d={sparkle(46.5, 45, 2)} fill="#fff" opacity="0.75" />
+      <circle cx="44" cy="17" r="1" fill="#fff" opacity="0.7" />
+      <circle cx="16" cy="40" r="0.9" fill="#fff" opacity="0.6" />
+      <g transform="rotate(40 32 32) translate(32 32) scale(0.8) translate(-32 -33)">
+        <path d="M26.5 45 C27 50 29.5 53.5 32 58.5 C34.5 53.5 37 50 37.5 45 Z" fill={`url(#${id}fire)`} />
+        <path d="M29 45 C29.5 48.5 30.8 50.5 32 53.5 C33.2 50.5 34.5 48.5 35 45 Z" fill="#fffbe6" />
+        <path d="M24.5 31 L16.5 41 L17 47.5 L24.5 42.5 Z M39.5 31 L47.5 41 L47 47.5 L39.5 42.5 Z" fill="#ff6b4a" stroke="#b8381f" strokeWidth="0.8" strokeLinejoin="round" />
+        <path d="M32 8.5 C38.8 14.2 40.6 23 40.6 31 V44.5 H23.4 V31 C23.4 23 25.2 14.2 32 8.5 Z" fill={`url(#${id}body)`} stroke={c[1]} strokeOpacity="0.45" strokeWidth="1" />
+        <path d="M32 8.5 C35.6 11.5 37.7 15.2 38.9 19.5 H25.1 C26.3 15.2 28.4 11.5 32 8.5 Z" fill="#ff6b4a" />
+        <circle cx="32" cy="27.5" r="4.8" fill="#7fe3ae" stroke="#0b4d2a" strokeWidth="1.8" />
+        <circle cx="30.5" cy="26" r="1.3" fill="#fff" opacity="0.85" />
+        <rect x="26.5" y="44.2" width="11" height="2.8" rx="0.8" fill="#55625b" />
+      </g>
     </>
   ),
   // 5 · Passionate: a burning shield with flames licking out the top.
@@ -104,33 +131,36 @@ const ART: Art[] = [
       <circle cx="32" cy="33" r="4.2" fill={c[1]} />
     </>
   ),
-  // 7 · Possessed: a horned shield with a glowing eye.
+  // 7 · Possessed (1.18): an anime demon in red and black: a burning aura, horns, glowing slanted
+  // eyes, a mark on the forehead and a fanged grin.
   (id, c) => (
     <>
       <defs>
-        <radialGradient id={`${id}eye`}>
-          <stop offset="0" stopColor="#ffe0e8" />
-          <stop offset="0.45" stopColor={c[2]} />
-          <stop offset="1" stopColor="#8f0d35" />
-        </radialGradient>
-        <filter id={`${id}blur`} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="2.6" />
+        {grad(`${id}mask`, '#2a2a33', '#050507')}
+        {grad(`${id}horn`, '#3a0a10', '#0a0a0f')}
+        <filter id={`${id}glow`} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.8" />
         </filter>
       </defs>
       <path
-        d="M32 3 L38.5 9 L49 3.5 L51 12 L58 15 L54 24 V31 C54 45 44.5 55 32 61 C19.5 55 10 45 10 31 V24 L6 15 L13 12 L15 3.5 L25.5 9 Z"
+        className="rk-pulse"
+        d="M32 0.5 C35 6.5 40 6 42 1.5 C43.5 8 48 9 52.5 4.5 C51.5 12 56 15 60.5 12.5 C57.5 20 60.5 26 58.5 32 C57 44.5 47 55.5 32 62.5 C17 55.5 7 44.5 5.5 32 C3.5 26 6.5 20 3.5 12.5 C8 15 12.5 12 11.5 4.5 C16 9 20.5 8 22 1.5 C24 6 29 6.5 32 0.5 Z"
         fill={`url(#${id}f)`}
-        stroke="#e9d5ff"
-        strokeOpacity="0.8"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
+        opacity="0.85"
       />
-      <path d="M32 12.5 L49 17.5 V31 C49 42 41.5 50 32 55 C22.5 50 15 42 15 31 V17.5 Z" fill="none" stroke={c[2]} strokeOpacity="0.35" strokeWidth="1.2" />
-      <ellipse className="rk-pulse" cx="32" cy="33" rx="15" ry="8.5" fill={c[2]} opacity="0.45" filter={`url(#${id}blur)`} />
-      <path d="M15 33 C21 24.5 43 24.5 49 33 C43 41.5 21 41.5 15 33 Z" fill="#14051f" stroke={c[2]} strokeWidth="1.5" />
-      <circle cx="32" cy="33" r="6.2" fill={`url(#${id}eye)`} />
-      <ellipse cx="32" cy="33" rx="1.7" ry="5" fill="#14051f" />
-      <circle cx="34.6" cy="30.6" r="1.1" fill="#fff" opacity="0.85" />
+      <path d="M19 15.5 C13 11.5 11.5 5.5 13.5 1 C16.5 6 20.5 9 25.5 12 Z M45 15.5 C51 11.5 52.5 5.5 50.5 1 C47.5 6 43.5 9 38.5 12 Z" fill={`url(#${id}horn)`} stroke={c[0]} strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M32 8 L50 14 L53 24 V32 C53 44.5 44 53.5 32 58.5 C20 53.5 11 44.5 11 32 V24 L14 14 Z" fill={`url(#${id}mask)`} stroke={c[0]} strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M32 10.5 L48 15.8 L50 22 C40 19 24 19 14 22 L16 15.8 Z" fill="#fff" opacity="0.07" />
+      <path d="M32 15.5 C33.8 18.8 33.8 22.2 32 25.5 C30.2 22.2 30.2 18.8 32 15.5 Z" fill={c[0]} />
+      <g filter={`url(#${id}glow)`} fill={c[0]} opacity="0.9">
+        <path d="M16 27 L29.5 32.8 C28 36.8 21.5 37.8 18 33.5 Z M48 27 L34.5 32.8 C36 36.8 42.5 37.8 46 33.5 Z" />
+      </g>
+      <path d="M16 27 L29.5 32.8 C28 36.8 21.5 37.8 18 33.5 Z M48 27 L34.5 32.8 C36 36.8 42.5 37.8 46 33.5 Z" fill={c[0]} />
+      <path d="M17.5 28.2 L28 32.8 C26.6 34.2 22 34.6 19.4 32.3 Z M46.5 28.2 L36 32.8 C37.4 34.2 42 34.6 44.6 32.3 Z" fill={c[2]} opacity="0.9" />
+      <ellipse cx="24.3" cy="33.6" rx="0.9" ry="2.3" fill="#140004" />
+      <ellipse cx="39.7" cy="33.6" rx="0.9" ry="2.3" fill="#140004" />
+      <path d="M19.5 41 C24 44 40 44 44.5 41 C42 48.5 37 51.8 32 51.8 C27 51.8 22 48.5 19.5 41 Z" fill={c[0]} />
+      <path d="M21 42.2 L23.2 45.6 L25.4 43.1 L27.6 46.2 L29.8 43.6 L32 46.6 L34.2 43.6 L36.4 46.2 L38.6 43.1 L40.8 45.6 L43 42.2 C38 44.6 26 44.6 21 42.2 Z" fill="#fff4f4" />
     </>
   ),
   // 8 · Ascended: a golden shield with wings and a halo.

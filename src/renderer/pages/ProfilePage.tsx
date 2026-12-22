@@ -1,11 +1,11 @@
 // 1.15: Profile: a name, a picture and how many hours went into each training activity.
-// 1.17: your rank (emblem, name and number) next to the name.
+// 1.17: your rank (emblem and name) next to the name.
 import { useMemo, useRef, useState } from 'react';
 import { CalendarDays, Camera, Clock, Dumbbell, Trash2, Trophy, UserRound } from 'lucide-react';
 import { useStore } from '../store';
 import { currentDate, seasonLabel } from '../lib/journal';
 import { fmtHours, trainingHours } from '../lib/profile';
-import { TOP_LEVEL, fmtAvg, rankDef, rankNow } from '../lib/ranks';
+import { fmtAvg, rankAvg, rankDef, rankNow } from '../lib/ranks';
 import { todayISO } from '../lib/dates';
 import { Segmented, confirmDialog } from '../components/ui';
 import { RankEmblem } from '../components/RankEmblem';
@@ -53,6 +53,7 @@ export function ProfilePage() {
   const today = currentDate(data.settings, todayISO());
   const rank = useMemo(() => rankNow(data, today), [data, today]);
   const rankInfo = rankDef(rank.level);
+  const avg7 = rank.rank ? rankAvg(rank.rank, 7) : undefined;
 
   const setProfile = (fn: (p: NonNullable<typeof data.profile>) => void) =>
     mutate((d) => {
@@ -138,11 +139,9 @@ export function ProfilePage() {
         <button className="profile-rank" style={{ ['--rk' as any]: rankInfo.colors[0] }} onClick={() => navigate({ name: 'ranks' })} title="Open your ranks">
           <RankEmblem level={rank.level} size={80} />
           <div>
-            <div className="pr-num">
-              Rank {rank.level} of {TOP_LEVEL}
-            </div>
+            <div className="pr-num">Your rank</div>
             <div className="pr-name">{rankInfo.name}</div>
-            <div className="muted tiny">{rank.rank?.avg !== undefined ? `7-day average ${fmtAvg(rank.rank.avg)}` : 'See how to climb'}</div>
+            <div className="muted tiny">{avg7 !== undefined ? `7-day average ${fmtAvg(avg7)}` : 'See how to climb'}</div>
           </div>
         </button>
       </div>

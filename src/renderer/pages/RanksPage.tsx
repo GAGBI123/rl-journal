@@ -1,10 +1,11 @@
 // 1.17: Ranks: your rank this season, what the next rank needs, how to keep it, and every rank.
+// 1.18: averages over 3 / 7 days to climb, 7 / 2 / 1 days to keep; no "rank X of 9" numbers.
 import { useMemo } from 'react';
 import { ArrowDown, ArrowUp, CalendarDays, Crown, Flame, Info, Lock, Medal, ShieldCheck, Swords, Target, TriangleAlert } from 'lucide-react';
 import { useStore } from '../store';
 import { currentDate, seasonLabel } from '../lib/journal';
 import { addDays, diffDays, formatDate, todayISO } from '../lib/dates';
-import { AVG_DAYS, RANKS, SAFE_DAYS, SEASON_RESET, TOP_LEVEL, fmtAvg, holdText, rankDef, rankNow, reachText, type RankDef, type RankEvent, type SeasonRank } from '../lib/ranks';
+import { RANKS, SEASON_RESET, TOP_LEVEL, fmtAvg, holdText, rankAvg, rankDef, rankNow, reachText, type RankDef, type RankEvent, type SeasonRank } from '../lib/ranks';
 import { RankEmblem } from '../components/RankEmblem';
 import { EmptyState } from '../components/ui';
 
@@ -23,16 +24,17 @@ function Bar(props: { value: number; max: number; mark?: number }) {
 /** The state of the rank you hold: can't be lost / safe for now / fine / in danger. */
 function holdState(def: RankDef, rank: SeasonRank | undefined, today: string, live: boolean) {
   if (!rank || !live || def.hold.kind === 'locked') return { kind: 'locked' as const };
-  const safeFrom = addDays(rank.since, SAFE_DAYS);
+  const safeFrom = addDays(rank.since, def.hold.days);
   if (today < safeFrom) return { kind: 'safe' as const, safeFrom };
-  if (rank.avg !== undefined && rank.avg < def.hold.min) return { kind: 'warn' as const };
+  const avg = rankAvg(rank, def.hold.days);
+  if (avg !== undefined && avg < def.hold.min) return { kind: 'warn' as const };
   return { kind: 'ok' as const };
 }
 
 function eventText(e: RankEvent) {
   const to = rankDef(e.to).name;
-  if (e.how === 'drop') return { title: `Dropped to ${to}`, how: '7-day average too low' };
-  return { title: `Ranked up to ${to}`, how: e.how === 'avg' ? '7-day average' : 'one big day' };
+  if (e.how === 'drop') return { title: `Dropped to ${to}`, how: 'training fell under the line' };
+  return { title: `Ranked up to ${to}`, how: e.how === 'avg' ? `${rankDef(e.to).avgDays}-day average` : 'one big day' };
 }
 
 export function RanksPage() {
@@ -47,15 +49,19 @@ export function RanksPage() {
   const hold = holdState(def, rank, today, now.live);
   const seasonsById = new Map(data.seasons.map((s) => [s.id, s]));
   const past = [...now.all].reverse();
+  const avg7 = rank ? rankAvg(rank, 7) : undefined;
+  const nextDays = next?.avgDays ?? 7;
+  const nextAvg = rank ? rankAvg(rank, nextDays) : undefined;
+  const holdDays = def.hold.kind === 'below' ? def.hold.days : 0;
+  const holdAvg = rank && holdDays ? rankAvg(rank, holdDays) : undefined;
+  const holdLabel = holdDays === 1 ? 'Timed training today' : holdDays === 2 ? 'Average of yesterday and today' : `${holdDays}-day timed training average`;
 
   return (
     <div className="page ranks-page">
       <div className="card rank-hero" style={rkStyle(def)}>
         <RankEmblem level={now.level} size={136} animated />
         <div style={{ flex: 1, minWidth: 240 }}>
-          <div className="rank-kicker">
-            Rank {now.level} of {TOP_LEVEL}
-          </div>
+          <div className="rank-kicker">Your rank</div>
           <div className="rank-hero-name">{def.name}</div>
           <div className="muted">{def.tagline}</div>
           <div className="small" style={{ marginTop: 8, color: 'var(--text-2)' }}>
@@ -73,7 +79,7 @@ export function RanksPage() {
             )}
             {hold.kind === 'safe' && (
               <span className="rank-chip good">
-                <ShieldCheck size={13} /> Safe until {formatDate(hold.safeFrom)}
+                <ShieldCheck size={13} /> Can't drop before {formatDate(hold.safeFrom)}
               </span>
             )}
             {hold.kind === 'ok' && (
@@ -86,9 +92,9 @@ export function RanksPage() {
                 <TriangleAlert size={13} /> Your rank is in danger
               </span>
             )}
-            {rank?.avg !== undefined && (
+            {avg7 !== undefined && (
               <span className="rank-chip">
-                <CalendarDays size={13} /> 7-day average {fmtAvg(rank.avg)}
+                <CalendarDays size={13} /> 7-day average {fmtAvg(avg7)}
               </span>
             )}
             {rank && rank.peak > rank.level && (
@@ -136,13 +142,15 @@ export function RanksPage() {
                 </div>
                 <div className="rank-progress" style={rkStyle(next)}>
                   <div className="rank-progress-head">
-                    <span>7-day timed training average</span>
-                    <b>{rank?.avg !== undefined ? `${Math.floor(rank.avg)} / ${next.avg} min a day` : `${next.avg} min a day`}</b>
+                    <span>{nextDays}-day timed training average</span>
+                    <b>{nextAvg !== undefined ? `${Math.floor(nextAvg)} / ${next.avg} min a day` : `${next.avg} min a day`}</b>
                   </div>
-                  {rank?.avg !== undefined ? (
-                    <Bar value={Math.floor(rank.avg)} max={next.avg ?? 1} />
+                  {nextAvg !== undefined ? (
+                    <Bar value={Math.floor(nextAvg)} max={next.avg ?? 1} />
                   ) : (
-                    <div className="muted small">Starts counting on day {AVG_DAYS} of the season ({formatDate(rank?.avgFrom ?? today)}).</div>
+                    <div className="muted small">
+                      Starts counting on day {nextDays} of the season ({formatDate(addDays(season.startDate, nextDays - 1))}).
+                    </div>
                   )}
                 </div>
                 <div className="rank-or">or one big day (today)</div>
@@ -187,19 +195,14 @@ export function RanksPage() {
               <>
                 <div className="rank-progress" style={rkStyle(def)}>
                   <div className="rank-progress-head">
-                    <span>7-day training average</span>
-                    <b>{rank?.avg !== undefined ? `${Math.floor(rank.avg)} min (needs ${def.hold.min})` : `needs ${def.hold.min} min`}</b>
+                    <span>{holdLabel}</span>
+                    <b>{holdAvg !== undefined ? `${Math.floor(holdAvg)} min (needs ${def.hold.min})` : `needs ${def.hold.min} min`}</b>
                   </div>
-                  <Bar value={Math.floor(rank?.avg ?? 0)} max={def.avg ?? def.hold.min} mark={def.hold.min} />
+                  <Bar value={Math.floor(holdAvg ?? 0)} max={def.avg ?? def.hold.min} mark={def.hold.min} />
                 </div>
-                {def.hold.kind === 'streak' && (
-                  <div className="muted small" style={{ marginTop: 8 }}>
-                    Days under {def.hold.min} min in a row: <b>{rank?.lowDays ?? 0}</b> (more than {def.hold.days - 1} and you drop)
-                  </div>
-                )}
                 <div className="muted small" style={{ marginTop: 8 }}>
                   {hold.kind === 'safe'
-                    ? `A new rank is safe for its first ${SAFE_DAYS} days: this one can't drop before ${formatDate(hold.safeFrom)}.`
+                    ? `${def.name} is safe for ${def.hold.days === 1 ? 'the first day' : `the first ${def.hold.days} days`} after you reach it: it can't drop before ${formatDate(hold.safeFrom)}.`
                     : hold.kind === 'warn'
                       ? 'Your average is under the line. Train more today to stay where you are (today only counts against you once it is over).'
                       : 'Your average is above the line. Keep it up!'}
@@ -208,7 +211,8 @@ export function RanksPage() {
             )}
             {def.hold.kind === 'locked' && now.live && now.level < 4 && (
               <div className="muted small" style={{ marginTop: 8 }}>
-                Ranks 1 to 4 stay with you until the season ends. From {rankDef(5).name} up, a rank can drop if your training slows down.
+                {rankDef(2).name}, {rankDef(3).name} and {rankDef(4).name} stay with you until the season ends. From {rankDef(5).name} up, a rank can drop if your training slows
+                down.
               </div>
             )}
             {season && rank && (
@@ -245,10 +249,7 @@ export function RanksPage() {
             <div key={r.level} className={`rank-row ${here ? 'current' : ''}`} style={rkStyle(r)}>
               <RankEmblem level={r.level} size={50} dim={r.level > now.level} />
               <div style={{ minWidth: 0 }}>
-                <div className="rank-row-name">
-                  {r.name}
-                  <small>Rank {r.level}</small>
-                </div>
+                <div className="rank-row-name">{r.name}</div>
                 <div className="small rank-row-text">{reachText(r)}</div>
                 <div className="muted tiny">{holdText(r)}</div>
               </div>
@@ -344,14 +345,18 @@ export function RanksPage() {
           </li>
           <li>Time you type in or tick off by hand, and games you add by hand, stay in your journal but don't count toward your rank.</li>
           <li>
-            Climb with your <b>7-day average</b> (the last 7 days in a row; a day with nothing logged counts as 0) or with <b>one big day</b> of training plus ranked games. Reach a higher rank's
-            numbers and you jump straight to it.
+            Climb with your <b>average</b> over the last days in a row ({rankDef(2).name}, {rankDef(3).name} and {rankDef(4).name}: the last <b>3 days</b>; {rankDef(5).name} and up: the
+            last <b>7 days</b>; a day with nothing logged counts as 0) or with <b>one big day</b> of training plus ranked games. Reach a higher rank's numbers and you jump straight to it.
           </li>
           <li>
-            Ranks 1 to 4 can't be lost during a season. From {rankDef(5).name} up, you drop one rank if your 7-day average falls more than 5 min a day under what the rank needs
-            ({rankDef(8).name} and {rankDef(9).name} have their own rules, shown above). You never drop below {rankDef(4).name}.
+            The first four ranks can't be lost during a season. {rankDef(5).name} and {rankDef(6).name} drop one rank if your 7-day average falls more than 5 min a day under what they
+            need. {rankDef(7).name} and {rankDef(8).name} are judged on your <b>last 2 days</b>, and {rankDef(9).name} on <b>every single day</b> (the exact numbers are in the list
+            above). You never drop below {rankDef(4).name}.
           </li>
-          <li>Every new rank is safe for its first {SAFE_DAYS} days, and the day you're on only counts against you once it's over.</li>
+          <li>
+            A rank you just reached is safe for as long as it's judged on: 7 days for {rankDef(5).name} and {rankDef(6).name}, 2 days for {rankDef(7).name} and {rankDef(8).name}, 1 day
+            for {rankDef(9).name}. The day you're on only counts against you once it's over.
+          </li>
           <li>When a new season starts you go {SEASON_RESET} ranks down from where you finished, and climb from there.</li>
           <li>Your rank comes straight from your journal, so adding, editing or moving entries updates it.</li>
         </ul>

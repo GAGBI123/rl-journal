@@ -1,8 +1,10 @@
 // 1.17: Ranks. Every season starts at a rank (3 below where the last season ended) and you climb by
-// training: a 7-day average of training minutes, or one big day of training + ranked games.
-// Everything is worked out from the journal itself, so nothing new is saved in journal.json.
+// training: an average of training minutes over the last days, or one big day of training + ranked
+// games. Everything is worked out from the journal itself, so nothing new is saved in journal.json.
 // Only training timed with the timer or stopwatch, and ranked games the app logged from the game,
 // count: anything typed in (or ticked off) by hand doesn't.
+// 1.18: the first ranks use a 3-day average; Possessed and Ascended are judged on the last 2 days and
+// Kami! on the last day (and are only safe that long after you reach them).
 import type { AppData, Entry, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -11,18 +13,20 @@ import { isTrainingSection } from './profile';
 export type RankHold =
   /** Can't be lost until the season ends. */
   | { kind: 'locked' }
-  /** One rank down when the 7-day average is under `min` minutes a day. */
-  | { kind: 'below'; min: number }
-  /** One rank down when the 7-day average is under `min` for `days` days in a row. */
-  | { kind: 'streak'; min: number; days: number };
+  /**
+   * One rank down when the average of the last `days` days is under `min` minutes a day. A rank
+   * you just reached is safe for `days` days (the days it's judged on all come after reaching it).
+   */
+  | { kind: 'below'; min: number; days: number };
 
 export interface RankDef {
   /** 1 (Not Invested) … 9 (Kami!). */
   level: number;
   name: string;
   tagline: string;
-  /** Training minutes a day, averaged over 7 days in a row, that reach this rank. */
+  /** Training minutes a day, averaged over the last `avgDays` days in a row, that reach this rank. */
   avg?: number;
+  avgDays?: number;
   /** Or one day with at least this much training… */
   dayMinutes?: number;
   /** …and at least this many ranked games. */
@@ -34,26 +38,29 @@ export interface RankDef {
 
 export const RANKS: RankDef[] = [
   { level: 1, name: 'Not Invested', tagline: 'Every journey starts somewhere.', hold: { kind: 'locked' }, colors: ['#9aa3b2', '#3a4150', '#c9ced8'] },
-  { level: 2, name: 'Casual', tagline: 'The ball is rolling.', avg: 15, dayMinutes: 60, dayGames: 10, hold: { kind: 'locked' }, colors: ['#e7a774', '#8a4b22', '#ffd9b8'] },
-  { level: 3, name: 'Rookie Trainer', tagline: 'Cones out. Training has begun.', avg: 25, dayMinutes: 75, dayGames: 12, hold: { kind: 'locked' }, colors: ['#eef2f7', '#7d8899', '#ff8a3d'] },
-  { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5ee08f', '#13723d', '#eafff1'] },
-  { level: 5, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
-  { level: 6, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70 }, colors: ['#6fb4ff', '#1b46b0', '#e3f1ff'] },
-  { level: 7, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85 }, colors: ['#c084fc', '#3f1786', '#ff4d7e'] },
-  { level: 8, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, dayMinutes: 120, dayGames: 20, hold: { kind: 'streak', min: 90, days: 3 }, colors: ['#fff3b8', '#d39200', '#ffffff'] },
-  { level: 9, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100 }, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
+  { level: 2, name: 'Casual', tagline: 'The ball is rolling.', avg: 15, avgDays: 3, dayMinutes: 60, dayGames: 10, hold: { kind: 'locked' }, colors: ['#e7a774', '#8a4b22', '#ffd9b8'] },
+  { level: 3, name: 'Rookie Trainer', tagline: 'Cones out. Training has begun.', avg: 25, avgDays: 3, dayMinutes: 75, dayGames: 12, hold: { kind: 'locked' }, colors: ['#eef2f7', '#7d8899', '#ff8a3d'] },
+  { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, avgDays: 3, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5ee08f', '#13723d', '#eafff1'] },
+  { level: 5, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
+  { level: 6, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#6fb4ff', '#1b46b0', '#e3f1ff'] },
+  { level: 7, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
+  { level: 8, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, colors: ['#fff3b8', '#d39200', '#ffffff'] },
+  { level: 9, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
 ];
 
 export const TOP_LEVEL = RANKS.length;
-/** Days in the average ("7 days in a row"). */
-export const AVG_DAYS = 7;
-/** Days at a new rank before it can be lost. */
-export const SAFE_DAYS = 7;
+/** The most days any average looks back. */
+export const MAX_AVG_DAYS = 7;
 /** Ranks taken off when a new season starts. */
 export const SEASON_RESET = 3;
 
 export function rankDef(level: number): RankDef {
   return RANKS[Math.min(TOP_LEVEL, Math.max(1, Math.round(level) || 1)) - 1];
+}
+
+/** Days a rank you just reached can't be lost (0 for ranks that can't be lost at all). */
+export function safeDays(r: RankDef) {
+  return r.hold.kind === 'below' ? r.hold.days : 0;
 }
 
 export interface DayTotals {
@@ -67,7 +74,7 @@ export interface RankEvent {
   date: string;
   from: number;
   to: number;
-  /** 'avg' = reached with the 7-day average, 'day' = with one big day, 'drop' = the average fell too low. */
+  /** 'avg' = reached with the average, 'day' = with one big day, 'drop' = the average fell too low. */
   how: 'avg' | 'day' | 'drop';
 }
 
@@ -85,16 +92,25 @@ export interface SeasonRank {
   events: RankEvent[];
   /** Last date worked out (the current day for a season that's still going). Unset before the season starts. */
   lastDate?: string;
-  /** 7-day average (minutes a day) up to lastDate; unset during the season's first 6 days. */
-  avg?: number;
+  /** Training minutes of the last (up to 7) days up to lastDate, oldest first. */
+  recent: number[];
   /** Training and ranked games of lastDate. */
   today: DayTotals;
-  /** Days in a row the average has been under the hold line (Ascended). */
-  lowDays: number;
   /** The season is over: closed, or a newer season has started. */
   over: boolean;
-  /** First date the 7-day average counts (the season's 7th day). */
-  avgFrom: string;
+}
+
+/** Average of the last `n` numbers, or undefined when there aren't that many yet. */
+function lastAvg(list: number[], n: number): number | undefined {
+  if (n < 1 || list.length < n) return undefined;
+  let sum = 0;
+  for (let i = list.length - n; i < list.length; i++) sum += list[i];
+  return sum / n;
+}
+
+/** A season's average over its last `days` days up to lastDate (undefined until the season has that many days). */
+export function rankAvg(r: SeasonRank, days: number): number | undefined {
+  return lastAvg(r.recent, days);
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -148,10 +164,6 @@ export function seasonTotals(data: AppData, season: Season, kinds = activityKind
   return out;
 }
 
-export function reachesByAvg(r: RankDef, avg: number | undefined) {
-  return r.avg !== undefined && avg !== undefined && avg >= r.avg;
-}
-
 export function reachesByDay(r: RankDef, t: DayTotals) {
   return r.dayMinutes !== undefined && t.minutes >= r.dayMinutes && t.games >= (r.dayGames ?? 0);
 }
@@ -191,50 +203,40 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
     let level = start;
     let peak = start;
     let since = season.startDate;
-    let lowDays = 0;
-    let avg: number | undefined;
     let lastDate: string | undefined;
     let dayTotals = zero;
     const recent: number[] = [];
-    let sum = 0;
 
     const count = diffDays(season.startDate, end);
     for (let n = 0; n <= count; n++) {
       const date = addDays(season.startDate, n);
       const t = totals.get(date) ?? zero;
       recent.push(t.minutes);
-      sum += t.minutes;
-      if (recent.length > AVG_DAYS) sum -= recent.shift()!;
-      avg = recent.length === AVG_DAYS ? sum / AVG_DAYS : undefined;
+      if (recent.length > MAX_AVG_DAYS) recent.shift();
 
-      // Losing a rank: only on days that are over, and only after a full week at the rank.
-      const finished = closed || date < today;
-      if (finished && avg !== undefined && diffDays(since, date) >= SAFE_DAYS) {
-        const hold = rankDef(level).hold;
-        let drop = false;
-        if (hold.kind === 'below') drop = avg < hold.min;
-        else if (hold.kind === 'streak') {
-          lowDays = avg < hold.min ? lowDays + 1 : 0;
-          drop = lowDays >= hold.days;
-        }
-        if (drop) {
+      // Losing a rank: only on days that are over, judged on the days after you reached it.
+      const hold = rankDef(level).hold;
+      let dropped = false;
+      if (hold.kind === 'below' && (closed || date < today) && diffDays(since, date) >= hold.days) {
+        const avg = lastAvg(recent, hold.days);
+        if (avg !== undefined && avg < hold.min) {
           events.push({ date, from: level, to: level - 1, how: 'drop' });
           level -= 1;
           since = date;
-          lowDays = 0;
+          dropped = true;
         }
       }
 
-      // Climbing: straight to the highest rank this day reaches.
-      for (let r = TOP_LEVEL; r > level; r--) {
+      // Climbing: straight to the highest rank this day reaches (not on a day you dropped).
+      for (let r = TOP_LEVEL; !dropped && r > level; r--) {
         const def = rankDef(r);
-        const byAvg = reachesByAvg(def, avg);
+        const avg = def.avgDays ? lastAvg(recent, def.avgDays) : undefined;
+        const byAvg = def.avg !== undefined && avg !== undefined && avg >= def.avg;
         if (byAvg || reachesByDay(def, t)) {
           events.push({ date, from: level, to: r, how: byAvg ? 'avg' : 'day' });
           level = r;
           peak = Math.max(peak, r);
           since = date;
-          lowDays = 0;
           break;
         }
       }
@@ -243,20 +245,7 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
     }
 
     carry = level;
-    out.push({
-      seasonId: season.id,
-      start,
-      level,
-      peak,
-      since,
-      events,
-      lastDate,
-      avg,
-      today: dayTotals,
-      lowDays,
-      over,
-      avgFrom: addDays(season.startDate, AVG_DAYS - 1),
-    });
+    out.push({ seasonId: season.id, start, level, peak, since, events, lastDate, recent, today: dayTotals, over });
   });
   return out;
 }
@@ -292,21 +281,25 @@ export function fmtAvg(avg: number) {
   return `${Math.floor(avg)} min`;
 }
 
+/** "your 7-day average", "your average over the last 2 days", "your training on the last day". */
+export function avgName(days: number) {
+  if (days === 1) return 'your timed training that day';
+  if (days === 2) return 'your average over the last 2 days';
+  return `your ${days}-day average`;
+}
+
 /** How to reach a rank, in words. */
 export function reachText(r: RankDef): string {
   if (r.avg === undefined) return 'Where every player starts.';
-  return `${r.avg} min of timed training a day on average over 7 days, or one day with ${r.dayMinutes} min of timed training and ${r.dayGames} ranked games.`;
+  return `${r.avg} min of timed training a day on average over ${r.avgDays} days in a row, or one day with ${r.dayMinutes} min of timed training and ${r.dayGames} ranked games.`;
 }
 
 /** How a rank can be lost, in words. */
 export function holdText(r: RankDef): string {
+  if (r.hold.kind === 'locked') return r.level === 1 ? 'The lowest rank.' : "Can't be lost until the season ends.";
   const below = rankDef(r.level - 1).name;
-  switch (r.hold.kind) {
-    case 'locked':
-      return r.level === 1 ? 'The lowest rank.' : "Can't be lost until the season ends.";
-    case 'below':
-      return `Drops to ${below} if your 7-day average falls under ${r.hold.min} min a day.`;
-    case 'streak':
-      return `Drops to ${below} if your 7-day average stays under ${r.hold.min} min a day for more than ${r.hold.days - 1} days in a row.`;
-  }
+  const { min, days } = r.hold;
+  const safe = `Safe for ${days === 1 ? 'the first day' : `the first ${days} days`} after you reach it.`;
+  if (days === 1) return `Drops to ${below} after any day with less than ${min} min of timed training. ${safe}`;
+  return `Drops to ${below} if ${avgName(days)} falls under ${min} min a day. ${safe}`;
 }
