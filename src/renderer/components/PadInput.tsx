@@ -94,7 +94,7 @@ export function PadInput(props: { action: PadAction; value: number[]; onChange: 
       </div>
       {recording && (
         <div className="tiny muted" style={{ marginTop: 6, textAlign: 'right', maxWidth: 300 }}>
-          {live.count === 0 ? 'No controller found yet: press any button on it.' : 'Hold the buttons together, then let go. Esc cancels.'}
+          {live.count === 0 && extra !== 'denied' && extra !== 'other-mode' ? 'No controller found yet: press any button on it.' : 'Hold the buttons together, then let go. Esc cancels.'}
         </div>
       )}
       <ExtraButtonsHint state={extra} />
