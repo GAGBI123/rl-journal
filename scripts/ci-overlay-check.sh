@@ -23,7 +23,7 @@ done
 echo "---- main.log"
 cat "$log" 2>/dev/null || echo "(no main.log)"
 echo "----"
-[ -n "$id" ] || { echo "FAIL: the overlay window never showed"; exit 1; }
+[ -n "$id" ] || { echo "FAIL: the overlay window never showed"; cat first-instance.log; exit 1; }
 xwininfo -id "$id" | tee overlay-window.txt
 grep -q '"restarting":true' "$log" || { echo "FAIL: did not restart under XWayland"; exit 1; }
 grep -q '"ozone":"x11"' "$log" || { echo "FAIL: the restarted app isn't on X11"; exit 1; }

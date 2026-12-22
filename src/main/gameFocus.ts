@@ -77,7 +77,6 @@ function x11Reader(): ForegroundReader | null {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const koffi = require('koffi');
   const xcb = koffi.load('libxcb.so.1');
-  const libc = koffi.load('libc.so.6');
   const Cookie = koffi.struct('rlj_xcb_cookie_t', { sequence: 'uint32' });
   const ScreenIterator = koffi.struct('rlj_xcb_screen_iterator_t', { data: 'void*', rem: 'int', index: 'int' });
   const xcb_connect = xcb.func('void* xcb_connect(const char* display, _Out_ int* screen)');
@@ -90,7 +89,10 @@ function x11Reader(): ForegroundReader | null {
   const xcb_get_property_reply = xcb.func('xcb_get_property_reply', 'void*', ['void*', Cookie, koffi.out(koffi.pointer('void*'))]);
   const xcb_get_property_value = xcb.func('void* xcb_get_property_value(void* r)');
   const xcb_get_property_value_length = xcb.func('int xcb_get_property_value_length(void* r)');
-  const free = libc.func('void free(void* p)');
+  // Replies are malloc'ed by libxcb. Electron replaces malloc / free for the whole process (Chromium's allocator), so
+  // they must be freed through that one: koffi.free calls free from koffi's own code, which resolves to it. (Calling
+  // libc.so.6's free directly crashed the app.)
+  const free = (p: unknown) => koffi.free(p);
 
   const conn = xcb_connect(null, [0]);
   if (!conn || xcb_connection_has_error(conn)) throw new Error('no X server');
