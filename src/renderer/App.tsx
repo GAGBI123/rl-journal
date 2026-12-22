@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Moon, RotateCcw, Settings, TriangleAlert, UserRound, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Medal, Moon, RotateCcw, Settings, TriangleAlert, UserRound, X } from 'lucide-react';
 import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
@@ -12,6 +12,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { RoutinesPage } from './pages/RoutinesPage';
 import { AboutPage } from './pages/AboutPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { RanksPage } from './pages/RanksPage';
+import { rankDef, rankNow } from './lib/ranks';
 import { applyTheme } from './lib/theme';
 import logo from '../../build/icon.svg';
 import { canEndDay, currentDate, dayForDate, dayNumber, findSeason, reopenableDate, seasonLabel } from './lib/journal';
@@ -32,6 +34,7 @@ function Sidebar() {
   const items: { icon: typeof House; label: string; view: View; match: View['name'][] }[] = [
     { icon: House, label: 'Seasons', view: { name: 'home' }, match: ['home', 'season', 'day'] },
     { icon: UserRound, label: 'Profile', view: { name: 'profile' }, match: ['profile'] },
+    { icon: Medal, label: 'Ranks', view: { name: 'ranks' }, match: ['ranks'] },
     { icon: ListChecks, label: 'Routines', view: { name: 'routines' }, match: ['routines'] },
     { icon: BarChart3, label: 'Statistics', view: { name: 'stats' }, match: ['stats'] },
     { icon: Link2, label: 'Accounts & Sync', view: { name: 'accounts' }, match: ['accounts'] },
@@ -250,6 +253,7 @@ function TopBar() {
       }
     }
     if (view.name === 'profile') out.push('Profile');
+    if (view.name === 'ranks') out.push('Ranks');
     if (view.name === 'routines') out.push('Routines');
     if (view.name === 'stats') out.push('Statistics');
     if (view.name === 'accounts') out.push('Accounts & Sync');
@@ -358,6 +362,8 @@ function CurrentPage() {
       return <StatsPage initialSeasonId={view.seasonId} />;
     case 'profile':
       return <ProfilePage />;
+    case 'ranks':
+      return <RanksPage />;
     case 'routines':
       return <RoutinesPage />;
     case 'accounts':
@@ -367,6 +373,28 @@ function CurrentPage() {
     case 'about':
       return <AboutPage />;
   }
+}
+
+/** 1.17: a message when your rank changes while the app is open (and when a new season starts). */
+function RankWatcher() {
+  const data = useStore((s) => s.data);
+  const toast = useStore((s) => s.toast);
+  const now = useMemo(() => rankNow(data, currentDate(data.settings, todayISO())), [data]);
+  const seen = useRef<{ season?: string; level: number } | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { season: now.season?.id, level: now.level };
+    if (!before || (before.season === now.season?.id && before.level === now.level)) return;
+    const r = rankDef(now.level);
+    if (before.season !== now.season?.id) {
+      if (now.live) toast({ kind: 'info', title: `New season: you start as ${r.name}`, body: 'Train to climb back up.', view: { name: 'ranks' } });
+    } else if (now.level > before.level) {
+      toast({ kind: 'success', title: `Rank up! You're now ${r.name}`, body: r.tagline, view: { name: 'ranks' } });
+    } else {
+      toast({ kind: 'info', title: `You dropped to ${r.name}`, body: 'Train a little more to climb back.', view: { name: 'ranks' } });
+    }
+  }, [now, toast]);
+  return null;
 }
 
 export function App() {
@@ -394,6 +422,7 @@ export function App() {
         </main>
       </div>
       <Toasts />
+      <RankWatcher />
       <ConfirmHost />
     </div>
   );

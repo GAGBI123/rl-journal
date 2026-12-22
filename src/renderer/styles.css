@@ -4093,3 +4093,331 @@ button.badge.open-badge:hover {
   object-fit: cover;
   display: block;
 }
+/* 1.17: Ranks. Each rank's own color comes in as --rk. */
+.rank-emblem {
+  flex: none;
+  overflow: visible;
+  filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--rk, #888) 45%, transparent));
+}
+.rank-emblem.dim {
+  filter: grayscale(1) brightness(0.75);
+  opacity: 0.4;
+}
+.rank-emblem.animated .rk-rays {
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+  animation: rk-spin 80s linear infinite;
+}
+.rank-emblem.animated .rk-pulse {
+  animation: rk-pulse 3.2s ease-in-out infinite;
+}
+@keyframes rk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rk-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rank-emblem.animated * {
+    animation: none !important;
+  }
+}
+.page .card.rank-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  gap: 28px;
+  align-items: center;
+  flex-wrap: wrap;
+  border-color: color-mix(in srgb, var(--rk) 35%, var(--border));
+}
+.rank-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle at 90px 50%, color-mix(in srgb, var(--rk) 26%, transparent), transparent 340px);
+}
+.rank-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.rank-hero-name {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.1;
+  margin: 2px 0 4px;
+  color: color-mix(in srgb, var(--rk) 60%, white);
+}
+.rank-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rank-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.rank-chip.good {
+  color: var(--good-text);
+  background: color-mix(in srgb, var(--good) 15%, transparent);
+}
+.rank-chip.warn {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 15%, transparent);
+}
+.rank-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.rank-next-name {
+  font-size: 20px;
+  font-weight: 800;
+  font-family: var(--font-display);
+  color: color-mix(in srgb, var(--rk) 60%, white);
+}
+.rank-progress {
+  margin-top: 14px;
+}
+.rank-progress-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.rank-progress-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+.rank-progress-head b {
+  font-variant-numeric: tabular-nums;
+}
+.rank-bar {
+  position: relative;
+  height: 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.rank-bar > div {
+  height: 100%;
+  min-width: 3px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rk) 55%, transparent), var(--rk));
+  transition: width 0.4s ease;
+}
+.rank-bar.done > div {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--good) 60%, transparent), var(--good));
+}
+.rank-bar-mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--warn);
+}
+.rank-or {
+  margin: 14px 0 -4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rank-or::before,
+.rank-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.rank-mini-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.rank-mini-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rank-mini-stats b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rank-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rank-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+}
+.rank-row.current {
+  border-color: color-mix(in srgb, var(--rk) 50%, transparent);
+  background: color-mix(in srgb, var(--rk) 11%, transparent);
+}
+.rank-row-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--rk) 45%, var(--text));
+}
+.rank-row-name small {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rank-row-text {
+  color: var(--text-2);
+  margin: 2px 0;
+}
+.rank-tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--rk) 55%, white);
+  background: color-mix(in srgb, var(--rk) 22%, transparent);
+}
+.rank-events,
+.rank-seasons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rank-event {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rank-event-icon {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.rank-event-icon.up {
+  color: var(--good-text);
+  background: color-mix(in srgb, var(--good) 15%, transparent);
+}
+.rank-event-icon.down {
+  color: var(--bad-text);
+  background: color-mix(in srgb, var(--bad) 15%, transparent);
+}
+.rank-season-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.rank-season-path {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rank-season-name {
+  min-width: 120px;
+  font-weight: 700;
+}
+.rank-help ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text-2);
+}
+.rank-help b {
+  color: var(--text);
+}
+.profile-rank {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px 10px 10px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--rk) 35%, var(--border));
+  background: radial-gradient(circle at 50px 50%, color-mix(in srgb, var(--rk) 20%, transparent), transparent 160px);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.profile-rank:hover {
+  border-color: var(--rk);
+  transform: translateY(-1px);
+}
+.profile-rank .pr-num {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.profile-rank .pr-name {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--rk) 60%, white);
+}
+@media (max-width: 900px) {
+  .grid.cols-2.rank-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

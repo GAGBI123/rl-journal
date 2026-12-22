@@ -1,10 +1,14 @@
 // 1.15: Profile: a name, a picture and how many hours went into each training activity.
+// 1.17: your rank (emblem, name and number) next to the name.
 import { useMemo, useRef, useState } from 'react';
 import { CalendarDays, Camera, Clock, Dumbbell, Trash2, Trophy, UserRound } from 'lucide-react';
 import { useStore } from '../store';
-import { seasonLabel } from '../lib/journal';
+import { currentDate, seasonLabel } from '../lib/journal';
 import { fmtHours, trainingHours } from '../lib/profile';
+import { TOP_LEVEL, fmtAvg, rankDef, rankNow } from '../lib/ranks';
+import { todayISO } from '../lib/dates';
 import { Segmented, confirmDialog } from '../components/ui';
+import { RankEmblem } from '../components/RankEmblem';
 import { PROFILE_NAME_MAX } from '../../shared/model';
 
 const PICTURE_PX = 256;
@@ -33,6 +37,7 @@ export function ProfilePage() {
   const data = useStore((s) => s.data);
   const mutate = useStore((s) => s.mutate);
   const toast = useStore((s) => s.toast);
+  const navigate = useStore((s) => s.navigate);
   const profile = data.profile ?? {};
   const file = useRef<HTMLInputElement>(null);
   const [scopeId, setScopeId] = useState<string>('all');
@@ -45,6 +50,9 @@ export function ProfilePage() {
   const rows = sortBy === 'name' ? [...summary.rows].sort((a, b) => a.name.localeCompare(b.name)) : summary.rows;
   const top = summary.rows[0];
   const maxMinutes = Math.max(1, ...summary.rows.map((r) => r.minutes));
+  const today = currentDate(data.settings, todayISO());
+  const rank = useMemo(() => rankNow(data, today), [data, today]);
+  const rankInfo = rankDef(rank.level);
 
   const setProfile = (fn: (p: NonNullable<typeof data.profile>) => void) =>
     mutate((d) => {
@@ -127,6 +135,16 @@ export function ProfilePage() {
             )}
           </div>
         </div>
+        <button className="profile-rank" style={{ ['--rk' as any]: rankInfo.colors[0] }} onClick={() => navigate({ name: 'ranks' })} title="Open your ranks">
+          <RankEmblem level={rank.level} size={80} />
+          <div>
+            <div className="pr-num">
+              Rank {rank.level} of {TOP_LEVEL}
+            </div>
+            <div className="pr-name">{rankInfo.name}</div>
+            <div className="muted tiny">{rank.rank?.avg !== undefined ? `7-day average ${fmtAvg(rank.rank.avg)}` : 'See how to climb'}</div>
+          </div>
+        </button>
       </div>
 
       <div className="section-title">

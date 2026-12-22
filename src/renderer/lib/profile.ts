@@ -21,7 +21,7 @@ export interface TrainingSummary {
 }
 
 /** Is this section (or the top section it's in) a Training section? */
-function isTrainingSection(data: AppData, sectionId: string) {
+export function isTrainingSection(data: AppData, sectionId: string) {
   const path = sectionPath(data, sectionId);
   return path.length > 0 && (path[0].kind === 'training' || path[path.length - 1].kind === 'training');
 }

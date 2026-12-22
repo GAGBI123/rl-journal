@@ -14,6 +14,7 @@ export type View =
   | { name: 'stats'; seasonId?: string }
   | { name: 'routines' }
   | { name: 'profile' }
+  | { name: 'ranks' }
   | { name: 'accounts' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'about' };

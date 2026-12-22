@@ -68,6 +68,16 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 - Your **profile picture** and **name**. The picture also shows in the top-right corner; click it to open your profile.
 - **Training hours per activity** (Free play, Dribbling, …), all time or per season, with totals: hours trained, days trained, hours per training day and your most trained activity.
+- Your **rank** (emblem, name and number) next to your name.
+
+### Ranks
+
+- **9 ranks**, each with its own emblem: Not Invested, Casual, Rookie Trainer, Enthusiast, Passionate, Grinder, Possessed, Ascended and Kami!.
+- Climb with your **7-day training average** or with **one big day** of training plus ranked games. Reach a higher rank's numbers and you jump straight to it.
+- Only training timed with the **timer or stopwatch** (routine items run with their timer included) and **ranked games the app logs by itself** count. Time and games typed in by hand don't.
+- Ranks 1–4 can't be lost during a season. From Passionate up you drop one rank if your average falls too far (more than 5 min a day under; Ascended and Kami! have their own rules), never below Enthusiast. A new rank is safe for its first 7 days.
+- Every new season starts **3 ranks below** where you finished.
+- The **Ranks** page shows your rank, what the next rank needs, how to keep yours, every rank and your rank history per season. You get a message when you rank up or drop.
 
 ### Training routines
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
