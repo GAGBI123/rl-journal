@@ -40,7 +40,7 @@ export const RANKS: RankDef[] = [
   { level: 1, name: 'Not Invested', tagline: 'Every journey starts somewhere.', hold: { kind: 'locked' }, colors: ['#9aa3b2', '#3a4150', '#c9ced8'] },
   { level: 2, name: 'Casual', tagline: 'The ball is rolling.', avg: 15, avgDays: 3, dayMinutes: 60, dayGames: 10, hold: { kind: 'locked' }, colors: ['#e7a774', '#8a4b22', '#ffd9b8'] },
   { level: 3, name: 'Rookie Trainer', tagline: 'Cones out. Training has begun.', avg: 25, avgDays: 3, dayMinutes: 75, dayGames: 12, hold: { kind: 'locked' }, colors: ['#eef2f7', '#7d8899', '#ff8a3d'] },
-  { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, avgDays: 3, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5ee08f', '#13723d', '#eafff1'] },
+  { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, avgDays: 3, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5fd4ff', '#0a5e9c', '#e6f8ff'] },
   { level: 5, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
   { level: 6, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#6fb4ff', '#1b46b0', '#e3f1ff'] },
   { level: 7, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
@@ -216,19 +216,18 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
 
       // Losing a rank: only on days that are over, judged on the days after you reached it.
       const hold = rankDef(level).hold;
-      let dropped = false;
       if (hold.kind === 'below' && (closed || date < today) && diffDays(since, date) >= hold.days) {
         const avg = lastAvg(recent, hold.days);
         if (avg !== undefined && avg < hold.min) {
           events.push({ date, from: level, to: level - 1, how: 'drop' });
           level -= 1;
           since = date;
-          dropped = true;
         }
       }
 
-      // Climbing: straight to the highest rank this day reaches (not on a day you dropped).
-      for (let r = TOP_LEVEL; !dropped && r > level; r--) {
+      // Climbing: straight to the highest rank this day reaches (also on a day you dropped: a rank
+      // can be won back the same day).
+      for (let r = TOP_LEVEL; r > level; r--) {
         const def = rankDef(r);
         const avg = def.avgDays ? lastAvg(recent, def.avgDays) : undefined;
         const byAvg = def.avg !== undefined && avg !== undefined && avg >= def.avg;

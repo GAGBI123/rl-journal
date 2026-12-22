@@ -270,18 +270,18 @@ describe('keeping a rank', () => {
     expect(levelOn(data, day(3))).toBe(8);
   });
 
-  it("doesn't climb back on the day you drop", () => {
+  it('can win a rank back on the same day it drops', () => {
     const { data, season } = setup();
     train(season, day(1), 120);
     games(data, season, day(1), 22);
     for (let n = 2; n <= 8; n++) train(season, day(n), 150);
     train(season, day(9), 50);
-    train(season, day(10), 150);
-    // Day 9 drops Kami! even though the 7-day average is still over 120; day 10 climbs back with it.
+    // Day 9 is under 100 min, so Kami! drops; but the 7-day average is still over 120, so it's back.
     const r = seasonRanks(data, day(10))[0];
+    expect(r.level).toBe(9);
     expect(r.events.slice(1)).toEqual([
       { date: day(9), from: 9, to: 8, how: 'drop' },
-      { date: day(10), from: 8, to: 9, how: 'avg' },
+      { date: day(9), from: 8, to: 9, how: 'avg' },
     ]);
   });
 });
