@@ -52,9 +52,10 @@ describe('the ranks', () => {
     expect(reachText(rankDef(6))).not.toContain('ranked games');
     expect(holdText(rankDef(3))).toContain("Can't be lost");
     expect(holdText(rankDef(7))).toContain('7-day average falls under 70 min');
-    expect(holdText(rankDef(9))).toContain('average over the last 2 days falls under 90 min');
-    expect(holdText(rankDef(9))).toContain('first 2 days');
-    expect(holdText(rankDef(10))).toContain('Drops to Ascended after any day with less than 100 min');
+    expect(holdText(rankDef(5))).toContain('3-day average falls under 35 min'); // 1.26: Journeyman can be lost
+    // 1.26 (owner's wish): Possessed, Ascended and Kami! keep their rules secret.
+    expect(reachText(rankDef(9))).toContain('domain of the gods');
+    expect(holdText(rankDef(10))).not.toMatch(/\d/);
   });
 
   it('starts at Not Invested', () => {
@@ -192,20 +193,22 @@ describe('keeping a rank', () => {
     expect(r.events.at(-1)).toEqual({ date: day(14), from: 6, to: 5, how: 'drop' });
   });
 
-  it('drops one rank when the average is more than 5 min under, never below Journeyman', () => {
+  it('drops one rank when the average is more than 5 min under, never below Enthusiast', () => {
     const { data, season } = setup();
     train(season, day(1), 90);
     games(data, season, day(1), 16);
     expect(levelOn(data, day(1))).toBe(7);
     // Nothing after that: Grinder was won with one big day, so it drops the next day (1.22); then
-    // Passionate is safe for a week and drops to Journeyman (1.25), where it stays.
+    // Passionate is safe for a week and drops to Journeyman (1.25), which is safe for 3 days and drops to
+    // Enthusiast (1.26), where it stays.
     const r = seasonRanks(data, day(40))[0];
-    expect(r.level).toBe(5);
+    expect(r.level).toBe(4);
     expect(r.peak).toBe(7);
     expect(r.events.map((e) => [e.date, e.to])).toEqual([
       [day(1), 7],
       [day(2), 6],
       [day(9), 5],
+      [day(12), 4],
     ]);
   });
 
@@ -347,15 +350,16 @@ describe('seasons', () => {
     expect(ra.over).toBe(true);
     expect(ra.lastDate).toBe('2026-01-19');
     // Possessed won with one big day → Grinder the next day (1.22) → Passionate (day 9) → Journeyman
-    // (day 16, 1.25), then the season ended.
+    // (day 16, 1.25) → Enthusiast (day 19, 1.26), the last day of the season.
     expect(ra.events.map((e) => [e.date, e.to])).toEqual([
       ['2026-01-01', 8],
       ['2026-01-02', 7],
       ['2026-01-09', 6],
       ['2026-01-16', 5],
+      ['2026-01-19', 4],
     ]);
-    expect(ra.level).toBe(5);
-    expect(rb.start).toBe(2);
+    expect(ra.level).toBe(4);
+    expect(rb.start).toBe(1);
   });
 
   it('shows the last season after it closes, with the rank the next one starts at', () => {

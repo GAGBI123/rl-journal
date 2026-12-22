@@ -277,17 +277,18 @@ const ART: Art[] = [
       </g>
     </>
   ),
-  // 5 · Journeyman (1.25): an emerald compass medal on a ribbon: a guiding star over mountains and a
-  // winding road, for the journey.
+  // 5 · Journeyman (1.25): a compass medal on a ribbon: a guiding star over mountains and a winding road,
+  // for the journey. 1.26 (owner's wish): diamond coloured (icy white and blue, a rainbow sheen on the ring)
+  // with a cut diamond on top.
   (id, c) => (
     <>
       <defs>
-        {grad(`${id}sky`, '#0f4a3a', '#05201a')}
-        {grad(`${id}mtn`, '#5fe3a6', '#167a55')}
-        {grad(`${id}hill`, '#1b8a5e', '#0b4a33')}
-        {grad(`${id}road`, '#fff6d6', '#e8c062')}
-        {grad(`${id}rib`, '#34c98a', '#0b5a3d')}
-        {grad(`${id}gold`, '#fff6cf', '#e2ae2e')}
+        {grad(`${id}sky`, '#173f66', '#071a30')}
+        {grad(`${id}mtn`, '#f4fdff', '#8fd3f0')}
+        {grad(`${id}hill`, '#4f9fd0', '#1a4a75')}
+        {grad(`${id}road`, '#ffffff', '#c9ecff')}
+        {grad(`${id}rib`, '#a8e8ff', '#2b6c9f')}
+        {grad(`${id}gold`, '#ffffff', '#a6e9ff')}
         <clipPath id={`${id}disc`}>
           <circle cx="32" cy="29" r="20" />
         </clipPath>
@@ -305,6 +306,8 @@ const ART: Art[] = [
       <circle cx="32" cy="29" r="25.6" fill={`url(#${id}f)`} stroke={c[2]} strokeWidth="1.4" />
       <path d={JM_TICKS} stroke={c[2]} strokeOpacity="0.75" strokeWidth="1.1" strokeLinecap="round" />
       <path d="M9.2 23 A23.6 23.6 0 0 1 54.8 23 C42 18.6 22 18.6 9.2 23 Z" fill="#fff" opacity="0.16" />
+      <path d="M14.6 44.6 A23.6 23.6 0 0 0 24 51.4" fill="none" stroke="#f3c8ff" strokeOpacity="0.55" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M52.6 18.2 A23.6 23.6 0 0 1 55 25" fill="none" stroke="#c8fff0" strokeOpacity="0.6" strokeWidth="1.3" strokeLinecap="round" />
       <circle cx="32" cy="29" r="20" fill={`url(#${id}sky)`} stroke={c[1]} strokeWidth="1" />
       <g clipPath={`url(#${id}disc)`}>
         <circle cx="19" cy="18" r="0.7" fill="#fff" opacity="0.8" />
@@ -314,7 +317,7 @@ const ART: Art[] = [
         <path d="M8 44 L20.5 30.5 L25.5 35.5 L33 25.5 L40.5 34 L44.5 30 L57 44 Z" fill={`url(#${id}mtn)`} />
         <path
           d="M33 25.5 L30 29.6 L31.7 29 L33 30.8 L34.5 29.1 L36 29.8 Z M20.5 30.5 L18.6 32.6 L20 32.2 L21 33.5 L22 32.4 L22.8 32.9 Z M44.5 30 L43 31.7 L44.2 31.4 L45 32.4 L45.8 31.5 L46.4 31.9 Z"
-          fill="#f2fff8"
+          fill="#ffffff"
         />
         <path d="M8 44 Q20 36.2 32 39.6 Q44 36.2 57 44 L57 52 L8 52 Z" fill={`url(#${id}hill)`} />
         <path
@@ -322,10 +325,11 @@ const ART: Art[] = [
           fill={`url(#${id}road)`}
         />
       </g>
-      <circle className="rk-pulse" cx="32" cy="16.8" r="4.6" fill="#fff6c8" opacity="0.6" filter={`url(#${id}blur)`} />
-      <path d={star(32, 16.8, 6.4, 1.5, 4)} fill={`url(#${id}gold)`} stroke="#8a6200" strokeWidth="0.5" strokeLinejoin="round" />
+      <circle className="rk-pulse" cx="32" cy="16.8" r="4.6" fill="#e8fbff" opacity="0.6" filter={`url(#${id}blur)`} />
+      <path d={star(32, 16.8, 6.4, 1.5, 4)} fill={`url(#${id}gold)`} stroke="#3f86b8" strokeWidth="0.5" strokeLinejoin="round" />
       <path d={star(32, 16.8, 3.4, 0.9, 4)} transform="rotate(45 32 16.8)" fill="#fff" opacity="0.85" />
-      <path d="M32 1.2 L34.3 5.6 L29.7 5.6 Z" fill={`url(#${id}gold)`} stroke="#8a6200" strokeWidth="0.5" strokeLinejoin="round" />
+      <path d="M28.6 3.6 L30.4 1.2 H33.6 L35.4 3.6 L32 7.6 Z" fill={`url(#${id}gold)`} stroke="#3f86b8" strokeWidth="0.5" strokeLinejoin="round" />
+      <path d="M28.6 3.6 H35.4 M30.4 1.2 L31.2 3.6 L32 7.6 L32.8 3.6 L33.6 1.2" fill="none" stroke="#3f86b8" strokeWidth="0.35" strokeLinejoin="round" />
       <path d="M15 45.5 Q32 51.5 49 45.5 L47.8 51.5 Q32 57 16.2 51.5 Z" fill={`url(#${id}rib)`} stroke={c[2]} strokeWidth="1" strokeLinejoin="round" />
       <path d="M18 48.8 Q32 53.8 46 48.8" fill="none" stroke={c[2]} strokeOpacity="0.45" strokeWidth="0.6" strokeDasharray="1.2 1.2" />
       <path d={sparkle(51, 12, 2.2)} fill="#fff" opacity="0.85" />

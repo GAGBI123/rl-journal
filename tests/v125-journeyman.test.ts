@@ -1,6 +1,8 @@
 // 1.25 (owner's wish): a new rank, Journeyman, between Enthusiast and Passionate: 40 min of timed training a
 // day on a 3-day average (hidden big day: 80 min + 13 ranked games). Like the ranks below it, it can't be
 // lost during a season. The ranks above it moved up one place, and so does what the notifications last said.
+// 1.26 (owner's wish): Journeyman can be lost (under 35 min on the 3-day average) and its emblem is diamond
+// coloured; those tests are in v126-gods.test.ts, the ones here were changed for it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -52,7 +54,7 @@ describe('Journeyman', () => {
     expect(RANKS).toHaveLength(10);
     const j = rankDef(5);
     expect([rankDef(4).name, j.name, rankDef(6).name]).toEqual(['Enthusiast', 'Journeyman', 'Passionate']);
-    expect(j).toMatchObject({ avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'locked' } });
+    expect(j).toMatchObject({ avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'below', min: 35, days: 3 } });
     expect(j.avgGames).toBeUndefined();
   });
 
@@ -79,17 +81,18 @@ describe('Journeyman', () => {
     expect(big(12)).toBe(4);
   });
 
-  it("can't be lost during the season", () => {
+  it('is kept as long as the 3-day average stays at 35 min a day (1.26)', () => {
     const { data, season } = setup();
     for (let n = 1; n <= 3; n++) train(season, day(n), 40);
+    for (let n = 4; n <= 39; n++) train(season, day(n), 35);
     expect(at(data, 40).level).toBe(5);
   });
 
-  it('won with one big day, it gets one check at the end of the next day against its 3-day average', () => {
+  it('won with one big day, it is only safe for 1 day (1.26: like the ranks above it)', () => {
     const lost = setup();
     train(lost.season, day(6), 80);
     games(lost.data, lost.season, day(6), 13);
-    // Days 5–7: (0 + 80 + 0) / 3 = 26.7, under 40.
+    // Days 5–7: (0 + 80 + 0) / 3 = 26.7, under 35.
     const r = at(lost.data, 30);
     expect(r.level).toBe(4);
     expect(r.events.at(-1)).toEqual({ date: day(7), from: 5, to: 4, how: 'drop' });
@@ -97,9 +100,8 @@ describe('Journeyman', () => {
     const kept = setup();
     train(kept.season, day(6), 80);
     games(kept.data, kept.season, day(6), 13);
-    train(kept.season, day(7), 40); // (0 + 80 + 40) / 3 = 40
+    for (let n = 7; n <= 29; n++) train(kept.season, day(n), 35); // (0 + 80 + 35) / 3 = 38.3, then 35 a day
     expect(at(kept.data, 30).level).toBe(5);
-    expect(at(kept.data, 30).oneDay).toBe(false);
   });
 
   it('is where Passionate drops to', () => {
@@ -120,13 +122,13 @@ describe('Journeyman', () => {
 
   it('has its words in the rank list', () => {
     expect(reachText(rankDef(5))).toBe('40 min of timed training a day on average over 3 days in a row.');
-    expect(holdText(rankDef(5))).toBe("Can't be lost until the season ends.");
+    expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 3 days after you reach it.');
   });
 
-  it('has its own emblem: an emerald compass medal', () => {
+  it('has its own emblem: a compass medal (diamond coloured since 1.26)', () => {
     const out = renderToStaticMarkup(createElement(RankEmblem, { level: 5, size: 64 }));
     expect(out).toContain('aria-label="Journeyman"');
-    expect(out).toContain('#5ee0a0');
+    expect(out).toContain('#b9f2ff');
     expect(out).toContain('clipPath');
     expect(out).not.toMatch(/NaN|undefined|Infinity/);
   });

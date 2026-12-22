@@ -4,12 +4,14 @@
 // 1.23 (owner's wish): one big day still works but is hidden: this page only shows the average rules.
 // 1.24: from Grinder up the next rank also shows its ranked games average.
 // 1.25: Journeyman between Enthusiast and Passionate; the help text names its ranks from RANKS.
+// 1.26 (owner's wish): Possessed, Ascended and Kami! are secret: no numbers for them anywhere on this page.
 import { useMemo } from 'react';
 import { ArrowDown, ArrowUp, CalendarDays, Crown, Info, Lock, Medal, ShieldCheck, Target, TriangleAlert } from 'lucide-react';
 import { useStore } from '../store';
 import { currentDate, seasonLabel } from '../lib/journal';
 import { addDays, diffDays, formatDate, todayISO } from '../lib/dates';
 import {
+  GODS_TEXT,
   RANKS,
   SEASON_RESET,
   TOP_LEVEL,
@@ -39,13 +41,26 @@ function names(list: RankDef[]) {
 }
 
 // 1.25: the groups the help text talks about, worked out from RANKS so a new rank lands in the right place.
-/** Casual … Journeyman: can't be lost during a season. */
-const LOCKED = RANKS.filter((r) => r.level > 1 && r.hold.kind === 'locked');
+// 1.26: it only talks about the ranks that aren't secret (Possessed, Ascended and Kami! are).
+const OPEN = RANKS.filter((r) => !r.secret);
+const SECRET = RANKS.filter((r) => r.secret);
+/** Casual … Enthusiast: can't be lost during a season. */
+const LOCKED = OPEN.filter((r) => r.level > 1 && r.hold.kind === 'locked');
 const LAST_LOCKED = LOCKED[LOCKED.length - 1];
-const FIRST_DROP = RANKS.find((r) => r.hold.kind === 'below') ?? RANKS[RANKS.length - 1];
-const THREE_DAY = RANKS.filter((r) => r.avgDays === 3);
-const FIRST_7 = RANKS.find((r) => r.avgDays === 7) ?? RANKS[RANKS.length - 1];
-const judgedOn = (days: number) => RANKS.filter((r) => r.hold.kind === 'below' && r.hold.days === days);
+const FIRST_DROP = OPEN.find((r) => r.hold.kind === 'below') ?? RANKS[RANKS.length - 1];
+const THREE_DAY = OPEN.filter((r) => r.avgDays === 3);
+const SEVEN_DAY = OPEN.filter((r) => r.avgDays === 7);
+/** 1.26: the open ranks that can drop… */
+const DROPPING = OPEN.filter((r) => r.hold.kind === 'below');
+/** …by the days they're judged on, in rank order (Journeyman: 3; Passionate and Grinder: 7). */
+const DROP_GROUPS: { days: number; ranks: RankDef[] }[] = [];
+for (const r of DROPPING) {
+  const days = r.hold.kind === 'below' ? r.hold.days : 0;
+  const group = DROP_GROUPS.find((g) => g.days === days);
+  if (group) group.ranks.push(r);
+  else DROP_GROUPS.push({ days, ranks: [r] });
+}
+const lastDays = (days: number) => (days === 1 ? 'every single day' : `your last ${days} days`);
 
 function Bar(props: { value: number; max: number; mark?: number }) {
   const pct = Math.min(100, (Math.max(0, props.value) / Math.max(1, props.max)) * 100);
@@ -62,6 +77,8 @@ function Bar(props: { value: number; max: number; mark?: number }) {
  * won with one big day waiting for its check at the end of the next day.
  */
 function holdState(def: RankDef, rank: SeasonRank | undefined, today: string, live: boolean) {
+  // 1.26: nothing is said about keeping a secret rank (when it's safe or in danger would give its rules away).
+  if (def.secret) return { kind: 'secret' as const };
   if (!rank || !live) return { kind: 'locked' as const };
   if (def.hold.kind === 'locked') return rank.oneDay && rank.level > 1 ? { kind: 'check' as const, on: addDays(rank.since, 1) } : { kind: 'locked' as const };
   // 1.22: a rank won with one big day is only safe for 1 day.
@@ -79,7 +96,8 @@ function eventText(e: RankEvent) {
   const to = rankDef(e.to).name;
   if (e.how === 'drop') return { title: `Dropped to ${to}`, how: 'training fell under the line' };
   // 1.23: one big day is hidden, so a rank won that way just says "timed training".
-  return { title: `Ranked up to ${to}`, how: e.how === 'avg' ? `${rankDef(e.to).avgDays}-day average` : 'timed training' };
+  // 1.26: nor how a secret rank was reached.
+  return { title: `Ranked up to ${to}`, how: e.how === 'avg' && !rankDef(e.to).secret ? `${rankDef(e.to).avgDays}-day average` : 'timed training' };
 }
 
 export function RanksPage() {
@@ -100,7 +118,7 @@ export function RanksPage() {
   const nextAvg = rank ? rankAvg(rank, nextDays) : undefined;
   // 1.24: Grinder and up also need an average of ranked games.
   const nextGames = rank && next?.avgGames !== undefined ? rankGamesAvg(rank, nextDays) : undefined;
-  const gamesRanks = RANKS.filter((r) => r.avgGames !== undefined);
+  const gamesRanks = OPEN.filter((r) => r.avgGames !== undefined);
   // What your rank is judged on (1.22: with one big day early in a season, the days it has so far).
   const check = rank ? rankCheck(rank) : undefined;
   const holdAvg = check?.avg;
@@ -191,6 +209,17 @@ export function RanksPage() {
               <div className="muted small" style={{ marginTop: 8 }}>
                 This season is over. Start a new season to climb again: you'll start as {rankDef(now.nextStart).name}.
               </div>
+            ) : next?.secret ? (
+              // 1.26: a secret rank's averages aren't shown.
+              <div className="row" style={{ gap: 12, marginTop: 10 }}>
+                <RankEmblem level={next.level} size={46} />
+                <div>
+                  <div className="rank-next-name" style={rkStyle(next)}>
+                    {next.name}
+                  </div>
+                  <div className="muted small">{GODS_TEXT}</div>
+                </div>
+              </div>
             ) : next ? (
               <>
                 <div className="row" style={{ gap: 12, marginTop: 10 }} title={reachText(next)}>
@@ -249,7 +278,7 @@ export function RanksPage() {
             <div className="small" style={{ marginTop: 8 }}>
               {holdText(def)}
             </div>
-            {def.hold.kind !== 'locked' && now.live && (
+            {def.hold.kind !== 'locked' && !def.secret && now.live && (
               <>
                 <div className="rank-progress" style={rkStyle(def)}>
                   <div className="rank-progress-head">
@@ -326,7 +355,7 @@ export function RanksPage() {
               <div style={{ minWidth: 0 }}>
                 <div className="rank-row-name">{r.name}</div>
                 <div className="small rank-row-text">{reachText(r)}</div>
-                <div className="muted tiny">{holdText(r)}</div>
+                {!r.secret && <div className="muted tiny">{holdText(r)}</div>}
               </div>
               <div className="rank-row-tags">
                 {here && <span className="rank-tag">You're here</span>}
@@ -420,23 +449,30 @@ export function RanksPage() {
           </li>
           <li>Time you type in or tick off by hand stays in your journal but doesn't count toward your rank.</li>
           <li>
-            Climb with your <b>average</b> training time over the last days in a row ({names(THREE_DAY)}: the last <b>3 days</b>; {FIRST_7.name} and up: the last{' '}
-            <b>7 days</b>; a day with nothing logged counts as 0). Reach a higher rank's average and you jump straight to it.
+            Climb with your <b>average</b> training time over the last days in a row ({names(THREE_DAY)}: the last <b>3 days</b>; {names(SEVEN_DAY)}: the last <b>7 days</b>; a
+            day with nothing logged counts as 0). Reach a higher rank's average and you jump straight to it.
+          </li>
+          {gamesRanks.length > 0 && (
+            <li>
+              {names(gamesRanks)} also {gamesRanks.length > 1 ? 'need' : 'needs'} an <b>average of ranked games</b> a day over the same 7 days (
+              {gamesRanks.map((r) => `${r.name}: ${r.avgGames} a day`).join(', ')}). Only ranked games the app logged from Rocket League count, not games you type in.
+              Keeping a rank only needs training.
+            </li>
+          )}
+          <li>
+            Ranks up to {LAST_LOCKED.name} can't be lost during a season. {names(DROPPING)} drop one rank if your average falls more than 5 min a day under what they need (
+            {DROP_GROUPS.map((g) => `${names(g.ranks)}: ${lastDays(g.days)}`).join('; ')}; the exact numbers are in the list above). Once you're down to {LAST_LOCKED.name} you
+            stay there.
           </li>
           <li>
-            From {gamesRanks[0].name} up you also need an <b>average of ranked games</b> a day over the same 7 days (
-            {gamesRanks.map((r) => `${r.name} ${r.avgGames}`).join(', ')}). Only ranked games the app logged from Rocket League count, not games you type in. Keeping a rank
-            only needs training.
+            A rank you reach is safe for as long as it's judged on:{' '}
+            {DROP_GROUPS.map((g) => `${g.days} ${g.days === 1 ? 'day' : 'days'} for ${names(g.ranks)}`).join(', ')}. The day you're on only counts against you once it's over.
           </li>
-          <li>
-            Ranks up to {LAST_LOCKED.name} can't be lost during a season. {names(judgedOn(7))} drop one rank if your 7-day average falls more than 5 min a day under
-            what they need. {names(judgedOn(2))} are judged on your <b>last 2 days</b>, and {names(judgedOn(1))} on <b>every single day</b> (the exact numbers are in the
-            list above). Once you're down to {LAST_LOCKED.name} you stay there.
-          </li>
-          <li>
-            A rank you reach is safe for as long as it's judged on: 7 days for {names(judgedOn(7))}, 2 days for {names(judgedOn(2))}, 1 day for {names(judgedOn(1))}. The
-            day you're on only counts against you once it's over.
-          </li>
+          {SECRET.length > 0 && (
+            <li>
+              <b>{names(SECRET)}</b> are different. {GODS_TEXT}
+            </li>
+          )}
           <li>When a new season starts you go {SEASON_RESET} ranks down from where you finished, and climb from there.</li>
           <li>Your rank comes straight from your journal, so adding, editing or moving entries updates it.</li>
         </ul>

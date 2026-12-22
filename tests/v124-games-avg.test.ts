@@ -88,7 +88,7 @@ describe('the ranked games average', () => {
 
   it('is in the words of the rank list', () => {
     expect(reachText(rankDef(7))).toBe('75 min of timed training and 5 ranked games a day on average over 7 days in a row.');
-    expect(reachText(rankDef(10))).toBe('120 min of timed training and 20 ranked games a day on average over 7 days in a row.');
+    expect(reachText(rankDef(10))).toContain('domain of the gods'); // 1.26: Kami!'s rules are secret
     expect(reachText(rankDef(6))).toBe('60 min of timed training a day on average over 7 days in a row.');
   });
 
@@ -182,7 +182,8 @@ describe('progress toward a rank with a games average', () => {
     expect(html).toContain('Reach both averages');
     expect(html).toContain('day ranked games average');
     expect(html).toContain('2 / 5 games a day');
-    expect(html).toContain('Grinder 5, Possessed 10, Ascended 15, Kami! 20');
+    expect(html).toContain('Grinder: 5 a day');
+    expect(html).not.toContain('Possessed 10'); // 1.26: the secret ranks' numbers aren't shown
     expect(html).not.toContain('NaN');
   });
 

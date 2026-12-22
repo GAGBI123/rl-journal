@@ -13,7 +13,11 @@
 // 1.24 (owner's wish): from Grinder up, climbing with the average also needs an average of ranked games a
 // day over the same 7 days (Grinder 5, Possessed 10, Ascended 15, Kami! 20). Keeping a rank doesn't.
 // 1.25 (owner's wish): a new rank, Journeyman, between Enthusiast and Passionate: 40 min a day on a 3-day
-// average (or one big day of 80 min + 13 ranked games); like the ranks below it, it can't be lost in a season.
+// average (or one big day of 80 min + 13 ranked games).
+// 1.26 (owner's wish): Journeyman can be lost: one rank down when the 3-day average falls under 35 min a day
+// (safe for the first 3 days). Only Casual … Enthusiast can't be lost in a season now.
+// 1.26 (owner's wish): Possessed, Ascended and Kami! are `secret`: their rules still work exactly the same,
+// but the app never says what they are (GODS_TEXT instead: rank list, next-rank card and bar, notifications).
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -43,6 +47,8 @@ export interface RankDef {
   /** …and at least this many ranked games. */
   dayGames?: number;
   hold: RankHold;
+  /** 1.26: the app doesn't say how to reach or keep this rank (it shows GODS_TEXT instead). */
+  secret?: boolean;
   /** Emblem colors: light, dark, accent. */
   colors: [string, string, string];
 }
@@ -52,12 +58,12 @@ export const RANKS: RankDef[] = [
   { level: 2, name: 'Casual', tagline: 'The ball is rolling.', avg: 15, avgDays: 3, dayMinutes: 60, dayGames: 10, hold: { kind: 'locked' }, colors: ['#e7a774', '#8a4b22', '#ffd9b8'] },
   { level: 3, name: 'Rookie Trainer', tagline: 'Cones out. Training has begun.', avg: 25, avgDays: 3, dayMinutes: 75, dayGames: 12, hold: { kind: 'locked' }, colors: ['#eef2f7', '#7d8899', '#ff8a3d'] },
   { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, avgDays: 3, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5fd4ff', '#0a5e9c', '#e6f8ff'] },
-  { level: 5, name: 'Journeyman', tagline: 'On the road to greatness.', avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'locked' }, colors: ['#5ee0a0', '#0f6b4a', '#eafff4'] },
+  { level: 5, name: 'Journeyman', tagline: 'On the road to greatness.', avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'below', min: 35, days: 3 }, colors: ['#b9f2ff', '#2f7fb5', '#ffffff'] },
   { level: 6, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
   { level: 7, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 5, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
-  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, avgGames: 10, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
-  { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, colors: ['#fff3b8', '#d39200', '#ffffff'] },
-  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
+  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, avgGames: 10, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, secret: true, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
+  { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, secret: true, colors: ['#fff3b8', '#d39200', '#ffffff'] },
+  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, secret: true, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
 ];
 
 export const TOP_LEVEL = RANKS.length;
@@ -394,7 +400,8 @@ export type RankNote = Pick<AppNotification, 'title' | 'body'>;
 export function rankNotes(now: RankNow, before: RankNotifyState | undefined): { state: RankNotifyState; notes: RankNote[] } {
   const p = nextRankProgress(now);
   const date = now.rank?.lastDate;
-  const avgStep = p ? progressStep(p.share) : 0;
+  // 1.26: no progress steps toward a secret rank (they'd give its numbers away).
+  const avgStep = p && !p.next.secret ? progressStep(p.share) : 0;
   // 1.23: one big day is hidden, so its steps are never told (dayStep stays 0, kept for older files).
   const state: RankNotifyState = { seasonId: now.season?.id, level: now.level, avgStep, dayStep: 0, date };
   const notes: RankNote[] = [];
@@ -418,7 +425,11 @@ export function rankNotes(now: RankNow, before: RankNotifyState | undefined): { 
   } else if (prev.seasonId !== state.seasonId) {
     if (now.live) add({ title: `New season: you start as ${def.name}`, body: 'Train to climb back up.' });
   } else if (now.level > prev.level) {
-    const ahead = p && p.share >= 0.25 ? ` You're already ${Math.floor(p.share * 100)}% of the way there.` : ' Keep training to climb higher.';
+    const ahead = p?.next.secret
+      ? ` ${GODS_TEXT}`
+      : p && p.share >= 0.25
+        ? ` You're already ${Math.floor(p.share * 100)}% of the way there.`
+        : ' Keep training to climb higher.';
     // 1.22: a rank won with one big day is only safe for 1 day (1.23: said without naming the big day).
     const oneDay = now.rank?.oneDay && now.level > 1 ? 'Keep training tomorrow to hold on to it. ' : '';
     add({ title: `Ranked up to ${def.name}!`, body: oneDay + (p ? `Next up: ${p.next.name}.${ahead}` : 'The highest rank there is. Now hold on to it.') });
@@ -450,8 +461,15 @@ export function avgName(days: number) {
   return `your ${days}-day average`;
 }
 
+/** 1.26 (owner's wish): what the app says instead of the rules of a secret rank (Possessed, Ascended, Kami!). */
+export const GODS_TEXT = 'If you want to enter the domain of the gods, you should figure out how to do so yourself!';
+
+/** 1.26: what the app says about keeping a secret rank you hold. */
+export const GODS_HOLD_TEXT = 'The gods keep their rules to themselves. Keep training to stay among them.';
+
 /** How to reach a rank, in words (1.23: only the average; one big day is hidden; 1.24: ranked games from Grinder up). */
 export function reachText(r: RankDef): string {
+  if (r.secret) return GODS_TEXT;
   if (r.avg === undefined) return 'Where every player starts.';
   if (r.avgGames !== undefined) return `${r.avg} min of timed training and ${r.avgGames} ranked games a day on average over ${r.avgDays} days in a row.`;
   return `${r.avg} min of timed training a day on average over ${r.avgDays} days in a row.`;
@@ -459,6 +477,7 @@ export function reachText(r: RankDef): string {
 
 /** How a rank can be lost, in words (1.23: nothing about one big day, which is hidden). */
 export function holdText(r: RankDef): string {
+  if (r.secret) return GODS_HOLD_TEXT;
   const below = rankDef(r.level - 1).name;
   if (r.hold.kind === 'locked') return r.level === 1 ? 'The lowest rank.' : "Can't be lost until the season ends.";
   const { min, days } = r.hold;
