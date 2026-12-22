@@ -102,7 +102,7 @@ describe('Journeyman can be lost', () => {
   it('says so in the rank list and on the Ranks page', () => {
     expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 3 days after you reach it.');
     const html = render(journeyman().data, 3, RanksPage);
-    expect(html).toContain('needs 35 min');
+    expect(html).toContain('40 min (needs 35)'); // the keep bar: 3-day average 40, keep line 35
     expect(html).toContain('Journeyman: your last 3 days; Passionate and Grinder: your last 7 days');
     expect(html).toContain('3 days for Journeyman, 7 days for Passionate and Grinder');
   });
