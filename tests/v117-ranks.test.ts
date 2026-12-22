@@ -174,15 +174,15 @@ describe('keeping a rank', () => {
     expect(levelOn(data, day(45))).toBe(4);
   });
 
-  it('keeps a new rank safe for 7 days, and the current day never counts against you', () => {
+  it('keeps a rank reached with the average safe for 7 days, and the current day never counts against you', () => {
     const { data, season } = setup();
-    train(season, day(1), 85);
-    games(data, season, day(1), 15);
-    expect(levelOn(data, day(1))).toBe(5);
-    expect(levelOn(data, day(8))).toBe(5);
-    const r = seasonRanks(data, day(9))[0];
+    for (let n = 1; n <= 7; n++) train(season, day(n), 60);
+    expect(levelOn(data, day(7))).toBe(5);
+    expect(seasonRanks(data, day(7))[0].events.at(-1)?.how).toBe('avg');
+    expect(levelOn(data, day(14))).toBe(5);
+    const r = seasonRanks(data, day(15))[0];
     expect(r.level).toBe(4);
-    expect(r.events.at(-1)).toEqual({ date: day(8), from: 5, to: 4, how: 'drop' });
+    expect(r.events.at(-1)).toEqual({ date: day(14), from: 5, to: 4, how: 'drop' });
   });
 
   it('drops one rank when the average is more than 5 min under, never below Enthusiast', () => {
@@ -190,14 +190,15 @@ describe('keeping a rank', () => {
     train(season, day(1), 90);
     games(data, season, day(1), 16);
     expect(levelOn(data, day(1))).toBe(6);
-    // Nothing after that: Grinder → Passionate after a week, Passionate → Enthusiast a week later.
+    // Nothing after that: Grinder was won with one big day, so it drops the next day (1.22); then
+    // Passionate is safe for a week and drops to Enthusiast, where it stays.
     const r = seasonRanks(data, day(40))[0];
     expect(r.level).toBe(4);
     expect(r.peak).toBe(6);
     expect(r.events.map((e) => [e.date, e.to])).toEqual([
       [day(1), 6],
-      [day(8), 5],
-      [day(15), 4],
+      [day(2), 5],
+      [day(9), 4],
     ]);
   });
 
@@ -226,12 +227,20 @@ describe('keeping a rank', () => {
     expect(r.events.at(-1)).toEqual({ date: day(4), from: 7, to: 6, how: 'drop' });
   });
 
-  it('keeps Possessed safe for its first 2 days', () => {
+  it('keeps Possessed reached with the average safe for its first 2 days', () => {
+    const { data, season } = setup();
+    for (let n = 1; n <= 7; n++) train(season, day(n), 90);
+    expect(levelOn(data, day(7))).toBe(7);
+    expect(levelOn(data, day(9))).toBe(7);
+    expect(levelOn(data, day(10))).toBe(6);
+  });
+
+  it('keeps Possessed won with one big day safe for 1 day only (1.22)', () => {
     const { data, season } = setup();
     train(season, day(1), 120);
     games(data, season, day(1), 17);
-    expect(levelOn(data, day(3))).toBe(7);
-    expect(levelOn(data, day(4))).toBe(6);
+    expect(levelOn(data, day(2))).toBe(7);
+    expect(levelOn(data, day(3))).toBe(6);
   });
 
   it('judges Ascended on the last 2 days: holds at 90 min, drops at 89', () => {
@@ -292,6 +301,8 @@ describe('seasons', () => {
     const a = createSeason(data, 20, '2026-01-01', 5);
     train(a, '2026-01-01', 90);
     games(data, a, '2026-01-01', 16);
+    // Grinder was won with one big day: enough training after it keeps it (1.22).
+    for (const d of ['2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05']) train(a, d, 70);
     a.status = 'closed';
     const b = createSeason(data, 21, '2026-02-01', 60);
     const now = rankNow(data, '2026-02-03');
@@ -323,12 +334,13 @@ describe('seasons', () => {
     const [ra, rb] = seasonRanks(data, '2026-02-10');
     expect(ra.over).toBe(true);
     expect(ra.lastDate).toBe('2026-01-19');
-    // Possessed → Grinder (day 3) → Passionate (day 10) → Enthusiast (day 17), then the season ended.
+    // Possessed won with one big day → Grinder the next day (1.22) → Passionate (day 9) → Enthusiast
+    // (day 16), then the season ended.
     expect(ra.events.map((e) => [e.date, e.to])).toEqual([
       ['2026-01-01', 7],
-      ['2026-01-03', 6],
-      ['2026-01-10', 5],
-      ['2026-01-17', 4],
+      ['2026-01-02', 6],
+      ['2026-01-09', 5],
+      ['2026-01-16', 4],
     ]);
     expect(ra.level).toBe(4);
     expect(rb.start).toBe(1);
@@ -337,8 +349,10 @@ describe('seasons', () => {
   it('shows the last season after it closes, with the rank the next one starts at', () => {
     const data = createDefaultData();
     const a = createSeason(data, 20, '2026-01-01', 5);
-    train(a, '2026-01-02', 85);
-    games(data, a, '2026-01-02', 15);
+    train(a, '2026-01-01', 85);
+    games(data, a, '2026-01-01', 15);
+    // Won with one big day: training after it keeps Passionate (1.22).
+    for (const d of ['2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05']) train(a, d, 55);
     a.status = 'closed';
     const now = rankNow(data, '2026-01-20');
     expect(now.season?.id).toBe(a.id);

@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, CalendarDays, Crown, Flame, Info, Lock, Medal, Shie
 import { useStore } from '../store';
 import { currentDate, seasonLabel } from '../lib/journal';
 import { addDays, diffDays, formatDate, todayISO } from '../lib/dates';
-import { RANKS, SEASON_RESET, TOP_LEVEL, fmtAvg, holdText, rankAvg, rankDef, rankNow, reachText, type RankDef, type RankEvent, type SeasonRank } from '../lib/ranks';
+import { RANKS, SEASON_RESET, TOP_LEVEL, fmtAvg, holdText, rankAvg, rankCheck, rankDef, rankNow, reachText, type RankDef, type RankEvent, type SeasonRank } from '../lib/ranks';
 import { RankEmblem } from '../components/RankEmblem';
 import { EmptyState } from '../components/ui';
 
@@ -22,15 +22,23 @@ function Bar(props: { value: number; max: number; mark?: number }) {
   );
 }
 
-/** The state of the rank you hold: can't be lost / safe for now / fine / in danger. */
+/**
+ * The state of the rank you hold: can't be lost / safe for now / fine / in danger, or (1.22) a first rank
+ * won with one big day waiting for its check at the end of the next day.
+ */
 function holdState(def: RankDef, rank: SeasonRank | undefined, today: string, live: boolean) {
-  if (!rank || !live || def.hold.kind === 'locked') return { kind: 'locked' as const };
-  const safeFrom = addDays(rank.since, def.hold.days);
+  if (!rank || !live) return { kind: 'locked' as const };
+  if (def.hold.kind === 'locked') return rank.oneDay && rank.level > 1 ? { kind: 'check' as const, on: addDays(rank.since, 1) } : { kind: 'locked' as const };
+  // 1.22: a rank won with one big day is only safe for 1 day.
+  const safeFrom = addDays(rank.since, rank.oneDay ? 1 : def.hold.days);
   if (today < safeFrom) return { kind: 'safe' as const, safeFrom };
-  const avg = rankAvg(rank, def.hold.days);
-  if (avg !== undefined && avg < def.hold.min) return { kind: 'warn' as const };
+  const check = rankCheck(rank);
+  if (check?.avg !== undefined && check.avg < check.min) return { kind: 'warn' as const };
   return { kind: 'ok' as const };
 }
+
+/** "Timed training today", "Average of yesterday and today", "7-day timed training average". */
+const avgLabel = (days: number) => (days === 1 ? 'Timed training today' : days === 2 ? 'Average of yesterday and today' : `${days}-day timed training average`);
 
 function eventText(e: RankEvent) {
   const to = rankDef(e.to).name;
@@ -54,9 +62,10 @@ export function RanksPage() {
   const avg7 = rank ? rankAvg(rank, 7) : undefined;
   const nextDays = next?.avgDays ?? 7;
   const nextAvg = rank ? rankAvg(rank, nextDays) : undefined;
-  const holdDays = def.hold.kind === 'below' ? def.hold.days : 0;
-  const holdAvg = rank && holdDays ? rankAvg(rank, holdDays) : undefined;
-  const holdLabel = holdDays === 1 ? 'Timed training today' : holdDays === 2 ? 'Average of yesterday and today' : `${holdDays}-day timed training average`;
+  // What your rank is judged on (1.22: with one big day early in a season, the days it has so far).
+  const check = rank ? rankCheck(rank) : undefined;
+  const holdAvg = check?.avg;
+  const holdLabel = avgLabel(check?.days ?? (def.hold.kind === 'below' ? def.hold.days : 7));
 
   return (
     <div className="page ranks-page">
@@ -99,6 +108,11 @@ export function RanksPage() {
             {hold.kind === 'warn' && (
               <span className="rank-chip warn">
                 <TriangleAlert size={13} /> Your rank is in danger
+              </span>
+            )}
+            {hold.kind === 'check' && (
+              <span className={`rank-chip ${holdAvg !== undefined && check && holdAvg < check.min ? 'warn' : 'good'}`}>
+                <TriangleAlert size={13} /> Won with one big day: checked at the end of {formatDate(hold.on)}
               </span>
             )}
             {avg7 !== undefined && (
@@ -211,14 +225,32 @@ export function RanksPage() {
                 </div>
                 <div className="muted small" style={{ marginTop: 8 }}>
                   {hold.kind === 'safe'
-                    ? `${def.name} is safe for ${def.hold.days === 1 ? 'the first day' : `the first ${def.hold.days} days`} after you reach it: it can't drop before ${formatDate(hold.safeFrom)}.`
+                    ? rank?.oneDay
+                      ? `You won ${def.name} with one big day, so it's only safe for 1 day: from the end of ${formatDate(hold.safeFrom)} it drops to ${rankDef(def.level - 1).name} if your average is under ${def.hold.min} min a day.`
+                      : `${def.name} is safe for ${def.hold.days === 1 ? 'the first day' : `the first ${def.hold.days} days`} after you reach it: it can't drop before ${formatDate(hold.safeFrom)}.`
                     : hold.kind === 'warn'
                       ? 'Your average is under the line. Train more today to stay where you are (today only counts against you once it is over).'
                       : 'Your average is above the line. Keep it up!'}
                 </div>
               </>
             )}
-            {def.hold.kind === 'locked' && now.live && now.level < 4 && (
+            {hold.kind === 'check' && check && (
+              // 1.22: a first rank won with one big day gets one check at the end of the next day.
+              <>
+                <div className="rank-progress" style={rkStyle(def)}>
+                  <div className="rank-progress-head">
+                    <span>{holdLabel}</span>
+                    <b>{holdAvg !== undefined ? `${Math.floor(holdAvg)} min (needs ${check.min})` : `needs ${check.min} min`}</b>
+                  </div>
+                  <Bar value={Math.floor(holdAvg ?? 0)} max={check.min} />
+                </div>
+                <div className="muted small" style={{ marginTop: 8 }}>
+                  You won {def.name} with one big day, so it's only safe for 1 day. At the end of {formatDate(hold.on)}, if this average is under {check.min} min a day, you drop to{' '}
+                  {rankDef(def.level - 1).name}. Reach it and {def.name} is yours for the rest of the season.
+                </div>
+              </>
+            )}
+            {def.hold.kind === 'locked' && now.live && now.level < 4 && hold.kind !== 'check' && (
               <div className="muted small" style={{ marginTop: 8 }}>
                 {rankDef(2).name}, {rankDef(3).name} and {rankDef(4).name} stay with you until the season ends. From {rankDef(5).name} up, a rank can drop if your training slows
                 down.
@@ -358,13 +390,18 @@ export function RanksPage() {
             last <b>7 days</b>; a day with nothing logged counts as 0) or with <b>one big day</b> of training plus ranked games. Reach a higher rank's numbers and you jump straight to it.
           </li>
           <li>
-            The first four ranks can't be lost during a season. {rankDef(5).name} and {rankDef(6).name} drop one rank if your 7-day average falls more than 5 min a day under what they
-            need. {rankDef(7).name} and {rankDef(8).name} are judged on your <b>last 2 days</b>, and {rankDef(9).name} on <b>every single day</b> (the exact numbers are in the list
-            above). You never drop below {rankDef(4).name}.
+            The first four ranks can't be lost during a season (unless you won one with one big day, see below). {rankDef(5).name} and {rankDef(6).name} drop one rank if your 7-day
+            average falls more than 5 min a day under what they need. {rankDef(7).name} and {rankDef(8).name} are judged on your <b>last 2 days</b>, and {rankDef(9).name} on{' '}
+            <b>every single day</b> (the exact numbers are in the list above). Once you're down to {rankDef(4).name} you stay there.
           </li>
           <li>
-            A rank you just reached is safe for as long as it's judged on: 7 days for {rankDef(5).name} and {rankDef(6).name}, 2 days for {rankDef(7).name} and {rankDef(8).name}, 1 day
-            for {rankDef(9).name}. The day you're on only counts against you once it's over.
+            A rank you reach with your average is safe for as long as it's judged on: 7 days for {rankDef(5).name} and {rankDef(6).name}, 2 days for {rankDef(7).name} and{' '}
+            {rankDef(8).name}, 1 day for {rankDef(9).name}. The day you're on only counts against you once it's over.
+          </li>
+          <li>
+            A rank you win with <b>one big day</b> is only safe for <b>1 day</b>: from the end of the next day, if your average is under its keep line, you drop one rank.{' '}
+            {rankDef(2).name}, {rankDef(3).name} and {rankDef(4).name} get one check at the end of the next day, against the average that reaches them; pass it and they're yours for
+            the season. While a season is younger than that average, the days it has so far count.
           </li>
           <li>When a new season starts you go {SEASON_RESET} ranks down from where you finished, and climb from there.</li>
           <li>Your rank comes straight from your journal, so adding, editing or moving entries updates it.</li>

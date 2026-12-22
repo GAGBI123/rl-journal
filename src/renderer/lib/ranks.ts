@@ -5,6 +5,9 @@
 // count: anything typed in (or ticked off) by hand doesn't.
 // 1.18: the first ranks use a 3-day average; Possessed and Ascended are judged on the last 2 days and
 // Kami! on the last day (and are only safe that long after you reach them).
+// 1.22: a rank won with one big day is only safe for 1 day: from the end of the next day it drops one rank
+// when the average is under its keep line (the first ranks, which can't be lost otherwise: one check that
+// day, against the average that reaches them). Early in a season the days it has so far make the average.
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -98,6 +101,11 @@ export interface SeasonRank {
   today: DayTotals;
   /** The season is over: closed, or a newer season has started. */
   over: boolean;
+  /**
+   * 1.22: the rank you hold was won with one big day, so it's only safe for 1 day (Casual … Enthusiast:
+   * until their one check at the end of the next day).
+   */
+  oneDay: boolean;
 }
 
 /** Average of the last `n` numbers, or undefined when there aren't that many yet. */
@@ -206,6 +214,8 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
     let lastDate: string | undefined;
     let dayTotals = zero;
     const recent: number[] = [];
+    // How the rank you hold was reached ('checked': a first rank won with one big day that passed its check).
+    let how: 'start' | RankEvent['how'] | 'checked' = 'start';
 
     const count = diffDays(season.startDate, end);
     for (let n = 0; n <= count; n++) {
@@ -215,13 +225,17 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
       if (recent.length > MAX_AVG_DAYS) recent.shift();
 
       // Losing a rank: only on days that are over, judged on the days after you reached it.
-      const hold = rankDef(level).hold;
-      if (hold.kind === 'below' && (closed || date < today) && diffDays(since, date) >= hold.days) {
-        const avg = lastAvg(recent, hold.days);
-        if (avg !== undefined && avg < hold.min) {
-          events.push({ date, from: level, to: level - 1, how: 'drop' });
-          level -= 1;
-          since = date;
+      if (closed || date < today) {
+        const def = rankDef(level);
+        const line = checkLine(def, how === 'day', diffDays(since, date));
+        if (line) {
+          const avg = lastAvg(recent, how === 'day' ? Math.min(line.days, recent.length) : line.days);
+          if (avg !== undefined && avg < line.min) {
+            events.push({ date, from: level, to: level - 1, how: 'drop' });
+            level -= 1;
+            since = date;
+            how = 'drop';
+          } else if (def.hold.kind === 'locked') how = 'checked';
         }
       }
 
@@ -232,7 +246,8 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
         const avg = def.avgDays ? lastAvg(recent, def.avgDays) : undefined;
         const byAvg = def.avg !== undefined && avg !== undefined && avg >= def.avg;
         if (byAvg || reachesByDay(def, t)) {
-          events.push({ date, from: level, to: r, how: byAvg ? 'avg' : 'day' });
+          how = byAvg ? 'avg' : 'day';
+          events.push({ date, from: level, to: r, how });
           level = r;
           peak = Math.max(peak, r);
           since = date;
@@ -244,9 +259,32 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
     }
 
     carry = level;
-    out.push({ seasonId: season.id, start, level, peak, since, events, lastDate, recent, today: dayTotals, over });
+    out.push({ seasonId: season.id, start, level, peak, since, events, lastDate, recent, today: dayTotals, over, oneDay: how === 'day' });
   });
   return out;
+}
+
+/**
+ * The line a rank is judged against on a day that's over, `days` days after you reached it, or undefined
+ * when it's safe that day. A rank is safe for as long as it's judged on (`hold.days`); 1.22: one won with
+ * one big day (`oneDay`) only for 1 day. The first ranks can't be lost, but won with one big day they're
+ * checked once, the next day, against the average that reaches them.
+ */
+function checkLine(def: RankDef, oneDay: boolean, days: number): { days: number; min: number } | undefined {
+  if (def.hold.kind === 'below') return days >= (oneDay ? 1 : def.hold.days) ? { days: def.hold.days, min: def.hold.min } : undefined;
+  if (oneDay && days >= 1 && def.avg !== undefined && def.avgDays) return { days: def.avgDays, min: def.avg };
+  return undefined;
+}
+
+/**
+ * 1.22: the average your rank is judged on and the line it must stay at (undefined for a rank that can't
+ * be lost). A rank won with one big day early in a season is judged on the days the season has so far.
+ */
+export function rankCheck(r: SeasonRank): { days: number; min: number; avg?: number } | undefined {
+  const line = checkLine(rankDef(r.level), r.oneDay, Infinity);
+  if (!line) return undefined;
+  const days = r.oneDay ? Math.max(1, Math.min(line.days, r.recent.length)) : line.days;
+  return { days, min: line.min, avg: lastAvg(r.recent, days) };
 }
 
 export interface RankNow {
@@ -358,7 +396,9 @@ export function rankNotes(now: RankNow, before: RankNotifyState | undefined): { 
     if (now.live) add({ title: `New season: you start as ${def.name}`, body: 'Train to climb back up.' });
   } else if (now.level > prev.level) {
     const ahead = p && p.share >= 0.25 ? ` You're already ${Math.floor(p.share * 100)}% of the way there.` : ' Keep training to climb higher.';
-    add({ title: `Ranked up to ${def.name}!`, body: p ? `Next up: ${p.next.name}.${ahead}` : 'The highest rank there is. Now hold on to it.' });
+    // 1.22: a rank won with one big day is only safe for 1 day.
+    const oneDay = now.rank?.oneDay && now.level > 1 ? "Won with one big day, so it's only safe for 1 day: keep training tomorrow. " : '';
+    add({ title: `Ranked up to ${def.name}!`, body: oneDay + (p ? `Next up: ${p.next.name}.${ahead}` : 'The highest rank there is. Now hold on to it.') });
   } else if (now.level < prev.level) {
     add({ title: `You dropped to ${def.name}`, body: `Train a little more to climb back to ${rankDef(now.level + 1).name}.` });
   } else {
@@ -394,10 +434,13 @@ export function reachText(r: RankDef): string {
 
 /** How a rank can be lost, in words. */
 export function holdText(r: RankDef): string {
-  if (r.hold.kind === 'locked') return r.level === 1 ? 'The lowest rank.' : "Can't be lost until the season ends.";
   const below = rankDef(r.level - 1).name;
+  if (r.hold.kind === 'locked') {
+    if (r.level === 1) return 'The lowest rank.';
+    return `Can't be lost until the season ends, unless you won it with one big day: then your ${r.avgDays}-day average must reach ${r.avg} min a day by the end of the next day, or it drops to ${below}.`;
+  }
   const { min, days } = r.hold;
-  const safe = `Safe for ${days === 1 ? 'the first day' : `the first ${days} days`} after you reach it.`;
+  const safe = `Safe for ${days === 1 ? 'the first day' : `the first ${days} days`} after you reach it${days > 1 ? ' (only 1 day if you won it with one big day)' : ''}.`;
   if (days === 1) return `Drops to ${below} after any day with less than ${min} min of timed training. ${safe}`;
   return `Drops to ${below} if ${avgName(days)} falls under ${min} min a day. ${safe}`;
 }
