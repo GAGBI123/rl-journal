@@ -45,6 +45,8 @@ export interface TimerState extends TimerStart {
    * it (or auto-next logs it and moves on).
    */
   endedAt?: number;
+  /** Paused because Rocket League went out of focus: starts again when it's back (any command clears it). */
+  pausedBy?: 'away';
 }
 
 /** Sent to the app when a timer ends (or is finished early) so it can be logged. */
@@ -56,7 +58,7 @@ export interface TimerCompletion {
 
 export type TimerAction = 'pause' | 'resume' | 'toggle' | 'finish' | 'cancel';
 /** Where a timer command came from (written to the log, to tell what works in game). */
-export type TimerSource = 'app' | 'overlay' | 'hotkey';
+export type TimerSource = 'app' | 'overlay' | 'hotkey' | 'controller' | 'away';
 
 export function elapsedMs(t: TimerState, now = Date.now()) {
   return Math.max(0, t.accumulatedMs + (t.startedAt !== null ? now - t.startedAt : 0));
@@ -111,7 +113,7 @@ export function pauseTimer(t: TimerState, now = Date.now()): TimerState {
 
 export function resumeTimer(t: TimerState, now = Date.now()): TimerState {
   if (t.startedAt !== null) return t;
-  const { ready: _ready, ...rest } = t;
+  const { ready: _ready, pausedBy: _pausedBy, ...rest } = t;
   return { ...rest, startedAt: now };
 }
 

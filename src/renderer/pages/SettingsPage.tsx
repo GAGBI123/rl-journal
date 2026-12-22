@@ -44,6 +44,7 @@ import {
 } from '../lib/journal';
 import { relativeTime, todayISO } from '../lib/dates';
 import { ShortcutInput } from '../components/ShortcutInput';
+import { PadInput } from '../components/PadInput';
 import { AppearanceSettings } from '../components/Appearance';
 import { FreeplayOfferSettings } from '../components/FreeplayOffer';
 import { PlaceButton } from '../components/TrainingPlace';
@@ -594,9 +595,11 @@ export function SettingsPage() {
   const [version, setVersion] = useState('');
   const isLinux = window.rlj.platform === 'linux';
   const [folder, setFolder] = useState('');
+  const [awaySupported, setAwaySupported] = useState<boolean | null>(null);
   useEffect(() => {
     window.rlj.version().then(setVersion);
     window.rlj.dataFolder().then(setFolder);
+    window.rlj.awaySupported().then(setAwaySupported);
   }, []);
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
   // Arrow keys move between tabs, like a game menu.
@@ -818,7 +821,10 @@ export function SettingsPage() {
                   value={settings.timerHotkey}
                   defaultValue={DEFAULT_SETTINGS.timerHotkey}
                   onChange={(v) => set('timerHotkey', v)}
-                  other={{ value: settings.timerFinishHotkey, name: 'done' }}
+                  other={[
+                    { value: settings.timerFinishHotkey, name: 'done' },
+                    { value: settings.timerSkipHotkey, name: 'skip' },
+                  ]}
                 />
               </div>
               <div className="row between" style={{ padding: '10px 0', alignItems: 'flex-start' }}>
@@ -830,10 +836,71 @@ export function SettingsPage() {
                   value={settings.timerFinishHotkey}
                   defaultValue={DEFAULT_SETTINGS.timerFinishHotkey}
                   onChange={(v) => set('timerFinishHotkey', v)}
-                  other={{ value: settings.timerHotkey, name: 'pause' }}
+                  other={[
+                    { value: settings.timerHotkey, name: 'pause' },
+                    { value: settings.timerSkipHotkey, name: 'skip' },
+                  ]}
                 />
               </div>
+              <div className="row between" style={{ padding: '10px 0', alignItems: 'flex-start' }}>
+                <div style={{ paddingRight: 16 }}>
+                  <div style={{ fontWeight: 500 }}>Skip shortcut</div>
+                  <div className="muted small">Skips the routine item you're on for now: the routine comes back to it at the end. Off by default.</div>
+                </div>
+                <ShortcutInput
+                  value={settings.timerSkipHotkey}
+                  defaultValue={DEFAULT_SETTINGS.timerSkipHotkey}
+                  onChange={(v) => set('timerSkipHotkey', v)}
+                  other={[
+                    { value: settings.timerHotkey, name: 'pause' },
+                    { value: settings.timerFinishHotkey, name: 'done' },
+                  ]}
+                />
+              </div>
+              <Toggle
+                title="Pause while you're out of Rocket League"
+                desc={
+                  awaySupported === false
+                    ? 'Not available here: RL Journal can’t see which window is in front on this desktop.'
+                    : 'A running timer or stopwatch pauses when you switch from Rocket League to another window, and goes on when you’re back in the game.'
+                }
+                on={settings.timerPauseAway && awaySupported !== false}
+                onChange={(v) => set('timerPauseAway', v)}
+              />
               <Toggle title="Play a sound when a timer ends" on={settings.timerSound} onChange={(v) => set('timerSound', v)} />
+            </div>
+            <div className="section-title">
+              <h2>
+                <Gamepad2 size={15} /> Controller
+              </h2>
+            </div>
+            <div className="card">
+              <div className="muted small" style={{ marginBottom: 4 }}>
+                Pause, finish and skip with your controller, also in game. Click a button below, then hold the buttons you want together and let go.
+                Rocket League gets the same presses, so pick buttons you don't use in game, or a combo (e.g. the PS / touchpad button, or two stick clicks).
+              </div>
+              {(
+                [
+                  ['pause', 'padPause', 'Pause / resume', 'Also answers yes when the overlay asks something.'],
+                  ['finish', 'padFinish', 'Done', 'Stops the timer and logs the time so far. Also answers no on the overlay.'],
+                  ['skip', 'padSkip', 'Skip', 'Skips the routine item you’re on for now.'],
+                ] as const
+              ).map(([action, key, title, desc]) => (
+                <div key={action} className="row between" style={{ padding: '10px 0', alignItems: 'flex-start' }}>
+                  <div style={{ paddingRight: 16 }}>
+                    <div style={{ fontWeight: 500 }}>{title}</div>
+                    <div className="muted small">{desc}</div>
+                  </div>
+                  <PadInput
+                    action={action}
+                    value={settings[key]}
+                    onChange={(combo, style) => {
+                      set(key, combo);
+                      if (style) set('padStyle', style);
+                    }}
+                  />
+                </div>
+              ))}
             </div>
             <FreeplayOfferSettings />
           </>

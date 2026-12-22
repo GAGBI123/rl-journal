@@ -2072,9 +2072,23 @@ textarea.input.desc {
   white-space: nowrap;
 }
 
-.timer-pill.paused {
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-  background: color-mix(in srgb, var(--warn) 8%, transparent);
+/* Paused: flashes amber, so a paused timer is hard to miss. */
+.timer-pill.paused,
+[data-theme='aurora'] .timer-pill.paused {
+  border-color: color-mix(in srgb, var(--warn) 70%, transparent);
+  animation: timer-paused 1s ease-in-out infinite;
+}
+
+@keyframes timer-paused {
+  0%,
+  100% {
+    background: color-mix(in srgb, var(--warn) 6%, transparent);
+    border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  }
+  50% {
+    background: color-mix(in srgb, var(--warn) 32%, transparent);
+    border-color: var(--warn);
+  }
 }
 
 /* Auto-next moved to this timer: not started yet. */
@@ -2305,8 +2319,20 @@ textarea.input.desc {
   background: linear-gradient(90deg, color-mix(in srgb, var(--t-color) 12%, transparent), transparent 70%), var(--panel);
 }
 
-.running-timer.paused {
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+.running-timer.paused,
+[data-theme='aurora'] .running-timer.paused {
+  border-color: color-mix(in srgb, var(--warn) 70%, transparent);
+  animation: timer-paused-card 1s ease-in-out infinite;
+}
+
+@keyframes timer-paused-card {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 45%, transparent);
+  }
 }
 
 .running-timer.ready,

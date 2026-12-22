@@ -93,19 +93,33 @@
         }
       }
       /* Paused: pulses too, like a finished timer but amber, slower and softer. */
+      /* Paused: flashes amber, so a paused timer is hard to miss. */
       .pill.paused {
-        border-color: rgba(250, 178, 25, 0.5);
-        animation: paused-pulse 1.8s ease-in-out infinite;
+        border-color: rgba(250, 178, 25, 0.6);
+        animation: paused-pulse 1s ease-in-out infinite;
+      }
+      .pill.paused #state {
+        animation: paused-blink 1s steps(2, jump-none) infinite;
+      }
+      @keyframes paused-blink {
+        from {
+          opacity: 1;
+        }
+        to {
+          opacity: 0.25;
+        }
       }
       @keyframes paused-pulse {
         0%,
         100% {
-          border-color: rgba(250, 178, 25, 0.3);
+          border-color: rgba(250, 178, 25, 0.35);
+          background: rgba(10, 15, 28, 0.82);
           box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
         }
         50% {
-          border-color: rgba(250, 178, 25, 0.85);
-          box-shadow: 0 0 0 2px rgba(250, 178, 25, 0.25), 0 6px 20px rgba(0, 0, 0, 0.35);
+          border-color: rgba(250, 178, 25, 1);
+          background: rgba(70, 48, 8, 0.9);
+          box-shadow: 0 0 0 3px rgba(250, 178, 25, 0.4), 0 6px 20px rgba(0, 0, 0, 0.35);
         }
       }
       .info {

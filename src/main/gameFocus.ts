@@ -1,0 +1,148 @@
+// Which window is in front: Rocket League, one of ours, or something else. Used to pause the timer while
+// you're out of the game. Only the front window's program is looked at (no input, nothing in the game).
+// Windows: GetForegroundWindow → its process's exe. Linux: the X server's _NET_ACTIVE_WINDOW (the game runs
+// under XWayland / X11 through Proton) → its WM_CLASS or process.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+export type Foreground = 'game' | 'self' | 'other';
+export type ForegroundReader = () => Foreground | null;
+
+const GAME_EXE = /^rocketleague\.exe$/i;
+const GAME_CLASS = /rocketleague|steam_app_252950/i;
+
+export function createForegroundReader(log: (...args: unknown[]) => void): ForegroundReader | null {
+  // Tests: the answer comes from a file ("game", "self" or "other").
+  const fake = process.env.RLJ_FAKE_FOREGROUND;
+  if (fake) {
+    return () => {
+      try {
+        const v = readFileSync(fake, 'utf8').trim();
+        return v === 'game' || v === 'self' || v === 'other' ? v : null;
+      } catch {
+        return null;
+      }
+    };
+  }
+  try {
+    if (process.platform === 'win32') return windowsReader();
+    if (process.platform === 'linux') return x11Reader();
+  } catch (err) {
+    log('game focus unavailable', String((err as Error)?.message ?? err));
+  }
+  return null;
+}
+
+function windowsReader(): ForegroundReader {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const koffi = require('koffi');
+  const user32 = koffi.load('user32.dll');
+  const kernel32 = koffi.load('kernel32.dll');
+  const GetForegroundWindow = user32.func('void* __stdcall GetForegroundWindow()');
+  const GetWindowThreadProcessId = user32.func('uint32 __stdcall GetWindowThreadProcessId(void* hWnd, _Out_ uint32* pid)');
+  const OpenProcess = kernel32.func('void* __stdcall OpenProcess(uint32 access, bool inherit, uint32 pid)');
+  const QueryFullProcessImageNameW = kernel32.func('bool __stdcall QueryFullProcessImageNameW(void* h, uint32 flags, _Out_ uint16* buf, _Inout_ uint32* size)');
+  const CloseHandle = kernel32.func('bool __stdcall CloseHandle(void* h)');
+  const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+  const exeOf = (pid: number) => {
+    const h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+    if (!h) return '';
+    try {
+      const buf = Buffer.alloc(2 * 1024);
+      const size = [1024];
+      return QueryFullProcessImageNameW(h, 0, buf, size) ? path.win32.basename(buf.toString('utf16le', 0, size[0] * 2)) : '';
+    } finally {
+      CloseHandle(h);
+    }
+  };
+  // The same program stays in front most of the time: remember its name for a few seconds.
+  let last = { pid: 0, exe: '', at: 0 };
+  return () => {
+    const hwnd = GetForegroundWindow();
+    if (!hwnd) return 'other';
+    const out = [0];
+    GetWindowThreadProcessId(hwnd, out);
+    const pid = out[0];
+    if (!pid) return 'other';
+    if (pid === process.pid) return 'self';
+    const now = Date.now();
+    if (pid !== last.pid || now - last.at > 10_000) last = { pid, exe: exeOf(pid), at: now };
+    return GAME_EXE.test(last.exe) ? 'game' : 'other';
+  };
+}
+
+function x11Reader(): ForegroundReader | null {
+  if (!process.env.DISPLAY) return null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const koffi = require('koffi');
+  const xcb = koffi.load('libxcb.so.1');
+  const libc = koffi.load('libc.so.6');
+  const Cookie = koffi.struct('rlj_xcb_cookie_t', { sequence: 'uint32' });
+  const ScreenIterator = koffi.struct('rlj_xcb_screen_iterator_t', { data: 'void*', rem: 'int', index: 'int' });
+  const xcb_connect = xcb.func('void* xcb_connect(const char* display, _Out_ int* screen)');
+  const xcb_connection_has_error = xcb.func('int xcb_connection_has_error(void* c)');
+  const xcb_get_setup = xcb.func('void* xcb_get_setup(void* c)');
+  const xcb_setup_roots_iterator = xcb.func('xcb_setup_roots_iterator', ScreenIterator, ['void*']);
+  const xcb_intern_atom = xcb.func('xcb_intern_atom', Cookie, ['void*', 'uint8', 'uint16', 'const char*']);
+  const xcb_intern_atom_reply = xcb.func('xcb_intern_atom_reply', 'void*', ['void*', Cookie, koffi.out(koffi.pointer('void*'))]);
+  const xcb_get_property = xcb.func('xcb_get_property', Cookie, ['void*', 'uint8', 'uint32', 'uint32', 'uint32', 'uint32', 'uint32']);
+  const xcb_get_property_reply = xcb.func('xcb_get_property_reply', 'void*', ['void*', Cookie, koffi.out(koffi.pointer('void*'))]);
+  const xcb_get_property_value = xcb.func('void* xcb_get_property_value(void* r)');
+  const xcb_get_property_value_length = xcb.func('int xcb_get_property_value_length(void* r)');
+  const free = libc.func('void free(void* p)');
+
+  const conn = xcb_connect(null, [0]);
+  if (!conn || xcb_connection_has_error(conn)) throw new Error('no X server');
+  const root: number = koffi.decode(xcb_setup_roots_iterator(xcb_get_setup(conn)).data, 'uint32');
+
+  const atom = (name: string): number => {
+    const err = [null];
+    const reply = xcb_intern_atom_reply(conn, xcb_intern_atom(conn, 0, name.length, name), err);
+    if (err[0]) free(err[0]);
+    if (!reply) return 0;
+    // xcb_intern_atom_reply_t: response_type, pad0 (uint8), sequence (uint16), length (uint32), atom (uint32)
+    const a: number = koffi.decode(reply, 8, 'uint32');
+    free(reply);
+    return a;
+  };
+  const ACTIVE = atom('_NET_ACTIVE_WINDOW');
+  const PID = atom('_NET_WM_PID');
+  const WM_CLASS = 67;
+  if (!ACTIVE) throw new Error('no _NET_ACTIVE_WINDOW');
+
+  const property = (window: number, prop: number, longs: number): Buffer | null => {
+    const err = [null];
+    const reply = xcb_get_property_reply(conn, xcb_get_property(conn, 0, window, prop, 0, 0, longs), err);
+    if (err[0]) free(err[0]);
+    if (!reply) return null;
+    try {
+      const len = xcb_get_property_value_length(reply);
+      return len > 0 ? Buffer.from(koffi.decode(xcb_get_property_value(reply), 'uint8', len) as number[]) : Buffer.alloc(0);
+    } finally {
+      free(reply);
+    }
+  };
+  const isGameProcess = (pid: number) => {
+    try {
+      return /rocketleague\.exe/i.test(readFileSync(`/proc/${pid}/cmdline`, 'latin1'));
+    } catch {
+      return false;
+    }
+  };
+
+  return () => {
+    if (xcb_connection_has_error(conn)) return null;
+    const active = property(root, ACTIVE, 1);
+    if (!active) return null;
+    const win = active.length >= 4 ? active.readUInt32LE(0) : 0;
+    // None: a native Wayland window (or nothing) is in front.
+    if (!win) return 'other';
+    const cls = property(win, WM_CLASS, 64);
+    if (cls && GAME_CLASS.test(cls.toString('latin1'))) return 'game';
+    const pidProp = PID ? property(win, PID, 1) : null;
+    const pid = pidProp && pidProp.length >= 4 ? pidProp.readUInt32LE(0) : 0;
+    if (pid === process.pid) return 'self';
+    return pid && isGameProcess(pid) ? 'game' : 'other';
+  };
+}

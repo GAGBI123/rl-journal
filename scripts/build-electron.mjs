@@ -6,7 +6,8 @@ const common = {
   platform: 'node',
   target: 'node22',
   format: 'cjs',
-  external: ['electron'],
+  // koffi loads its native part for the platform at run time.
+  external: ['electron', 'koffi'],
   sourcemap: true,
   logLevel: 'info',
 };

@@ -4,6 +4,7 @@
 # is the Xvfb display. It must restart itself under X11, and with a timer running its overlay must be an
 # override-redirect window: one the window manager leaves alone, so it's drawn above the game, fullscreen too.
 # The map picker (opened 6 s in) must be one as well, never taking the game's focus, and take Esc while it's open.
+# Then the timer must pause when a stand-in game window stops being the active window, and go on when it's back.
 set -u
 appimage="$1"
 log="$RLJ_USER_DATA/logs/main.log"
@@ -45,4 +46,25 @@ xdotool key Escape
 sleep 2
 xwininfo -id "$picker" | grep -q 'Map State: IsViewable' && { echo "FAIL: Esc didn't close the map picker"; exit 1; }
 grep -q 'map picker closed' "$log" || { echo "FAIL: no 'map picker closed' in main.log"; exit 1; }
+
+# Pause while out of the game. There's no window manager here, so the active window is set by hand.
+xmessage -name rocketleague.exe -timeout 60 "Rocket League stand-in" &
+rl=""
+for _ in $(seq 1 20); do
+  rl=$(xwininfo -root -tree 2>/dev/null | grep '("rocketleague.exe"' | awk '{print $1}' | head -n 1)
+  [ -n "$rl" ] && break
+  sleep 0.5
+done
+[ -n "$rl" ] || { echo "FAIL: no stand-in game window"; exit 1; }
+active() { xprop -root -f _NET_ACTIVE_WINDOW 32c -set _NET_ACTIVE_WINDOW "$1"; }
+active "$((rl))"
+sleep 1.5
+active 0
+sleep 3.5
+grep 'game focus\|timer paused\|timer resumed' "$log" || true
+grep -q '"available":true' "$log" || { echo "FAIL: the app can't see which window is active"; exit 1; }
+grep -q 'timer paused {"source":"away"}' "$log" || { echo "FAIL: the timer didn't pause when the game stopped being the active window"; exit 1; }
+active "$((rl))"
+sleep 1.5
+grep -q 'timer resumed {"source":"away"}' "$log" || { echo "FAIL: the timer didn't go on when the game was back"; exit 1; }
 echo OVERLAY_CHECK_OK

@@ -10,8 +10,11 @@ import { integrateAppImage, onWayland, onX11, relaunchUnderXWayland, setLinuxAut
 import { log } from './log';
 import { scheduleRelaunchAfterWindowsUpdate } from './relaunch';
 import type { LiveMatchResult, MainSettings } from '../shared/model';
-import { isCount, isEnded, isReady, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
+import { isCount, isEnded, isReady, isRunning, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
+import { createForegroundReader, type Foreground, type ForegroundReader } from './gameFocus';
+import { AwayPauser } from '../shared/awayPause';
+import { PAD_ACTIONS, type PadAction } from '../shared/pad';
 import { OverlayManager, rocketLeagueRunning } from './overlay';
 import { playlistInfo } from '../shared/playlists';
 import { validSeasons } from '../shared/rlSeasons';
@@ -126,8 +129,10 @@ setInterval(() => void keepStatsApiOn('check'), 3 * 60_000).unref();
 // game captures the mouse and clicks can't reach the overlay) without blocking the keys otherwise.
 let timerHotkey = 'Control+Alt+P';
 let finishHotkey = 'Control+Alt+O';
+let skipHotkey = '';
 let registeredHotkey = '';
 let registeredFinish = '';
+let registeredSkip = '';
 /** True while the user records a new shortcut in Settings (so the old one doesn't swallow the keys). */
 let hotkeysSuspended = false;
 function registerKey(want: string, current: string, action: () => void): string {
@@ -152,6 +157,68 @@ function syncHotkey() {
   registeredHotkey = registerKey(pausable || asking ? timerHotkey : '', registeredHotkey, () => (overlay.getPrompt()?.accept ? answerPrompt(true, 'hotkey') : timerCommand('toggle', 'hotkey')));
   const fin = (active || asking) && (finishHotkey !== timerHotkey || !(pausable || asking)) ? finishHotkey : '';
   registeredFinish = registerKey(fin, registeredFinish, () => (overlay.getPrompt()?.accept ? answerPrompt(false, 'hotkey') : timerCommand('finish', 'hotkey')));
+  // Skip: only while the timer's routine has something else to do.
+  const skip = active && overlay.isSkippable() && skipHotkey !== timerHotkey && skipHotkey !== finishHotkey ? skipHotkey : '';
+  registeredSkip = registerKey(skip, registeredSkip, () => skipCommand('hotkey'));
+}
+
+/** A controller shortcut (the app window reads the controllers and sends what was pressed). */
+function padCommand(action: PadAction) {
+  if (hotkeysSuspended) return;
+  // While the overlay asks something, pause = yes and done = no (like the keyboard shortcuts).
+  if (overlay.getPrompt()?.accept && action !== 'skip') return answerPrompt(action === 'pause', 'controller');
+  const t = timer.get();
+  if (!t) return;
+  if (action === 'skip') return void skipCommand('controller');
+  if (action === 'pause') {
+    if (isCount(t) || isEnded(t)) return;
+    return void timerCommand('toggle', 'controller');
+  }
+  void timerCommand('finish', 'controller');
+}
+
+// Pause while Rocket League isn't the window in front (setting timerPauseAway), checked twice a second while
+// a timer exists. Only the front window's program is looked at.
+let foregroundReader: ForegroundReader | null | undefined;
+/** Made the first time it's needed (on Linux it connects to the X server). */
+function readForeground() {
+  if (foregroundReader === undefined) {
+    foregroundReader = createForegroundReader(log);
+    log('game focus', { available: !!foregroundReader });
+  }
+  return foregroundReader;
+}
+const away = new AwayPauser();
+let awayOn = true;
+let awayPoll: NodeJS.Timeout | null = null;
+let awayFailed = false;
+function syncAwayWatch() {
+  const want = awayOn && !!timer.get() && !!readForeground();
+  if (want && !awayPoll) awayPoll = setInterval(awayTick, 500);
+  if (!want && awayPoll) {
+    clearInterval(awayPoll);
+    awayPoll = null;
+    away.reset();
+  }
+}
+function awayTick() {
+  let fg: Foreground | null = null;
+  try {
+    fg = readForeground()?.() ?? null;
+  } catch (err) {
+    if (!awayFailed) log('game focus check failed', String(err));
+    awayFailed = true;
+  }
+  // The map picker is part of being in game.
+  const sample = fg === null ? null : fg === 'game' || (fg === 'self' && picker.isOpen()) ? 'game' : 'away';
+  const t = timer.get();
+  const r = away.tick(
+    sample,
+    t ? { running: isRunning(t), pausable: !isCount(t) && !isEnded(t), pausedByAway: t.pausedBy === 'away', startedAt: t.startedAt } : null,
+    Date.now(),
+  );
+  if (r?.do === 'pause') timer.pauseAway(r.at);
+  else if (r?.do === 'resume') timer.resumeAway();
 }
 
 /** The user answered the question on the overlay (the app window acts on it). */
@@ -182,7 +249,7 @@ function syncMapHotkey() {
 /** Can this shortcut be used? Tries it for a moment (another app may already own it). */
 function checkHotkey(accel: string): 'ok' | 'taken' | 'invalid' {
   if (!accel) return 'ok';
-  if (accel === registeredHotkey || accel === registeredFinish || accel === registeredMapHotkey) return 'ok';
+  if (accel === registeredHotkey || accel === registeredFinish || accel === registeredSkip || accel === registeredMapHotkey) return 'ok';
   try {
     if (!globalShortcut.register(accel, () => undefined)) return 'taken';
     globalShortcut.unregister(accel);
@@ -219,6 +286,7 @@ const timer = new TimerService({
   onState: (t) => {
     send('timer:state', t);
     syncHotkey();
+    syncAwayWatch();
     overlay.update();
   },
   onComplete: (c) => {
@@ -604,7 +672,10 @@ function registerIpc() {
     updater.configure(s.autoUpdate !== false, s.updateChecks !== false);
     timerHotkey = typeof s.timerHotkey === 'string' ? s.timerHotkey : 'Control+Alt+P';
     finishHotkey = typeof s.timerFinishHotkey === 'string' ? s.timerFinishHotkey : 'Control+Alt+O';
+    skipHotkey = typeof s.timerSkipHotkey === 'string' ? s.timerSkipHotkey : '';
     syncHotkey();
+    awayOn = s.timerPauseAway !== false;
+    syncAwayWatch();
     overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center');
     configureMaps(s.maps);
     const dir = typeof s.statsApiDir === 'string' ? s.statsApiDir : '';
@@ -662,7 +733,18 @@ function registerIpc() {
   ipcMain.handle('timer:start', (_e, t) => timer.start(t));
   ipcMain.handle('timer:control', (_e, action: TimerAction) => timerCommand(action, 'app'));
   ipcMain.handle('overlay:press', (_e, action: TimerAction | 'skip') => (action === 'skip' ? skipCommand('overlay') : timerCommand(action, 'overlay')));
-  ipcMain.on('overlay:set-skippable', (_e, on: unknown) => overlay.setSkippable(on === true));
+  ipcMain.on('overlay:set-skippable', (_e, on: unknown) => {
+    overlay.setSkippable(on === true);
+    syncHotkey();
+  });
+  ipcMain.on('pad:press', (_e, action: unknown) => {
+    if (PAD_ACTIONS.includes(action as PadAction)) padCommand(action as PadAction);
+  });
+  // A controller the app sees (once per controller and run), to tell from main.log what works.
+  ipcMain.on('pad:seen', (_e, info: { style?: unknown; mapping?: unknown; name?: unknown }) =>
+    log('controller seen', { style: String(info?.style ?? ''), mapping: String(info?.mapping ?? ''), name: String(info?.name ?? '').slice(0, 80) }),
+  );
+  ipcMain.handle('away:supported', () => !!readForeground());
   ipcMain.handle('hotkey:check', (_e, accel: string) => checkHotkey(typeof accel === 'string' ? accel : ''));
   ipcMain.handle('hotkey:suspend', (_e, on: boolean) => {
     hotkeysSuspended = !!on;

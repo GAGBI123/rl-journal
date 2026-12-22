@@ -1,4 +1,5 @@
 // Pure operations on the journal data (no React). Mutating helpers take a draft copy.
+import { cleanCombo } from '../../shared/pad';
 import {
   DATA_VERSION,
   type Activity,
@@ -46,6 +47,11 @@ export const DEFAULT_SETTINGS: Settings = {
   overlayPosition: 'top-center',
   timerHotkey: 'Control+Alt+P',
   timerFinishHotkey: 'Control+Alt+O',
+  timerSkipHotkey: '',
+  padPause: [],
+  padFinish: [],
+  padSkip: [],
+  timerPauseAway: true,
   timerSound: true,
   freeplayOffer: true,
   trainingMaps: 'load',
@@ -168,6 +174,11 @@ export function normalizeData(raw: any): AppData {
   if (!MATCH_SORTS.has(data.settings.dayMatchesSort)) data.settings.dayMatchesSort = DEFAULT_SETTINGS.dayMatchesSort;
   if (!ENTRY_SORTS.has(data.settings.dayGamesSort)) data.settings.dayGamesSort = DEFAULT_SETTINGS.dayGamesSort;
   if (data.settings.timeFormat !== 'hours') data.settings.timeFormat = 'days';
+  if (typeof data.settings.timerSkipHotkey !== 'string') data.settings.timerSkipHotkey = '';
+  data.settings.padPause = cleanCombo(data.settings.padPause);
+  data.settings.padFinish = cleanCombo(data.settings.padFinish);
+  data.settings.padSkip = cleanCombo(data.settings.padSkip);
+  if (data.settings.timerPauseAway !== false) data.settings.timerPauseAway = true;
   normalizeMapSettings(data.settings);
   const colors = data.settings.customColors;
   if (colors && typeof colors === 'object') {

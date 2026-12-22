@@ -25,6 +25,7 @@ import { todayISO } from './lib/dates';
 import { playChime } from './lib/sound';
 import { flushSave, useStore } from './store';
 import { startMaps } from './mapsRuntime';
+import { startPad } from './lib/padRuntime';
 
 function announce(n: AppNotification | undefined) {
   if (!n) return;
@@ -101,6 +102,8 @@ export function startSyncRuntime() {
       overlayPosition: s.overlayPosition,
       timerHotkey: s.timerHotkey,
       timerFinishHotkey: s.timerFinishHotkey,
+      timerSkipHotkey: s.timerSkipHotkey,
+      timerPauseAway: s.timerPauseAway,
       statsApiDir: s.liveGameEnabled ? s.rlInstallDir ?? '' : '',
       maps: {
         dir: s.mapsDir,
@@ -263,6 +266,7 @@ function startTimers() {
   window.rlj.onTimerComplete((c) => logTimer(c));
   watchCountTimer();
   watchSkippable();
+  startPad();
   // Skip pressed on the overlay.
   window.rlj.onRoutineSkip(() => {
     const ref = skippableTimer(useStore.getState().timer);

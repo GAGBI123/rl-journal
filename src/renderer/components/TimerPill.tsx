@@ -324,7 +324,9 @@ export function RunningTimerCard() {
                 ? 'Time’s up: press Done to log it'
                 : ready
                   ? `Ready: press Start when you begin`
-                  : `${up ? 'Stopwatch' : 'Timer'} ${running ? 'running' : 'paused'}`}
+                  : !running && timer.pausedBy === 'away'
+                    ? `${up ? 'Stopwatch' : 'Timer'} paused while you’re out of Rocket League: it goes on when you’re back`
+                    : `${up ? 'Stopwatch' : 'Timer'} ${running ? 'running' : 'paused'}`}
             {elsewhere && (
               <>
                 {' · '}

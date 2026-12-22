@@ -262,6 +262,16 @@ export interface Settings {
   timerHotkey: string;
   /** Global shortcut that stops the timer / stopwatch and logs the time so far ('' = off). */
   timerFinishHotkey: string;
+  /** Global shortcut that skips the routine item the timer is for ('' = off). */
+  timerSkipHotkey: string;
+  /** Controller shortcuts: buttons held together (standard gamepad layout), [] = off. */
+  padPause: number[];
+  padFinish: number[];
+  padSkip: number[];
+  /** The controller the shortcuts were recorded with (for the button names while none is connected). */
+  padStyle?: 'playstation' | 'xbox' | 'other';
+  /** Pause a running timer while Rocket League isn't the window in front; go on when it's back. */
+  timerPauseAway: boolean;
   /** Play a short sound when a timer finishes. */
   timerSound: boolean;
   /** After a minute in Free Play without a timer, offer to track it with a stopwatch. */
@@ -355,6 +365,8 @@ export interface MainSettings {
   overlayPosition: OverlayPosition;
   timerHotkey: string;
   timerFinishHotkey: string;
+  timerSkipHotkey: string;
+  timerPauseAway: boolean;
   /** The install whose Stats API is kept on after game updates ('' = none: auto-logging off or no folder known). */
   statsApiDir?: string;
   maps: MapsConfig;

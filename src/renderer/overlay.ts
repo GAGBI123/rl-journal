@@ -65,7 +65,7 @@ function render() {
   $('time').textContent = fmtClock(displayMs(timer));
   // Paused shows PAUSED; a running stopwatch shows STOPWATCH so it's clear the time counts up.
   const state = $('state');
-  state.textContent = ready ? 'READY · PRESS ▶' : running ? 'STOPWATCH' : 'PAUSED';
+  state.textContent = ready ? 'READY · PRESS ▶' : running ? 'STOPWATCH' : timer.pausedBy === 'away' ? 'PAUSED · OUT OF GAME' : 'PAUSED';
   state.classList.toggle('sw', running);
   state.classList.toggle('rd', ready);
   state.classList.toggle('hidden', running && !up);

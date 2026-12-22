@@ -125,8 +125,32 @@ export class TimerService {
         this.timer = null;
         break;
     }
+    // Paused or resumed by hand: it no longer waits for the game to come back.
+    if (this.timer?.pausedBy) {
+      const { pausedBy: _pausedBy, ...rest } = this.timer;
+      this.timer = rest;
+    }
     this.changed();
     return this.timer;
+  }
+
+  /** Rocket League went out of focus (at `at`): pause from then on, until it's back in front. */
+  pauseAway(at: number) {
+    const t = this.timer;
+    if (!t || !isRunning(t) || isCount(t) || isEnded(t)) return;
+    const when = Math.min(Date.now(), Math.max(at, t.startedAt ?? at));
+    this.timer = { ...pauseTimer(t, when), pausedBy: 'away' };
+    log('timer paused', { source: 'away' });
+    this.changed();
+  }
+
+  /** Back in Rocket League: a timer paused for being away goes on. */
+  resumeAway() {
+    const t = this.timer;
+    if (!t || t.pausedBy !== 'away' || isRunning(t)) return;
+    this.timer = resumeTimer(t);
+    log('timer resumed', { source: 'away' });
+    this.changed();
   }
 
   private changed() {

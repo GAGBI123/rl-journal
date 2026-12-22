@@ -7,8 +7,8 @@ export function ShortcutInput(props: {
   value: string;
   onChange: (accel: string) => void;
   defaultValue: string;
-  /** Other shortcut in use, so the same keys aren't picked twice. */
-  other?: { value: string; name: string };
+  /** Other shortcuts in use, so the same keys aren't picked twice. */
+  other?: { value: string; name: string } | { value: string; name: string }[];
 }) {
   const [recording, setRecording] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'error' | 'warn' | 'ok'; text: string } | null>(null);
@@ -34,8 +34,9 @@ export function ShortcutInput(props: {
         return;
       }
       const accel = r.accelerator;
-      if (props.other?.value && accel === props.other.value) {
-        setMsg({ kind: 'error', text: `${shortcutLabel(accel)} is already the ${props.other.name} shortcut.` });
+      const clash = (Array.isArray(props.other) ? props.other : props.other ? [props.other] : []).find((o) => o.value && o.value === accel);
+      if (clash) {
+        setMsg({ kind: 'error', text: `${shortcutLabel(accel)} is already the ${clash.name} shortcut.` });
         return;
       }
       stop();

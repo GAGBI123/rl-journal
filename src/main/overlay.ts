@@ -66,6 +66,10 @@ export class OverlayManager {
     this.update();
   }
 
+  isSkippable() {
+    return this.skippable;
+  }
+
   /** Whether the timer's routine item can be skipped (the app works it out from the routine). */
   setSkippable(on: boolean) {
     if (this.skippable === on) return;

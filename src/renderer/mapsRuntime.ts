@@ -1,5 +1,6 @@
 // Runs the map loader and Free Play tracking from the app window: keeps the maps state in the store, loads the map
 // of a training when it starts, offers to track Free Play, and decides what the overlay says about all of it.
+import { padComboLabel } from '../shared/pad';
 import type { LiveStatus } from '../shared/model';
 import type { MapItem, MapsState } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
@@ -22,11 +23,12 @@ export function showPrompt(p: OverlayPrompt | null, opts: { ttl?: number; yes?: 
   promptTimer = null;
   answers = opts;
   const { data } = useStore.getState();
-  const { timerHotkey, timerFinishHotkey, timerOverlay, systemNotifications } = data.settings;
-  const keys = [
-    timerHotkey && `${shortcutLabel(timerHotkey)}: yes`,
-    timerFinishHotkey && timerFinishHotkey !== timerHotkey && `${shortcutLabel(timerFinishHotkey)}: no`,
-  ].filter(Boolean);
+  const { timerHotkey, timerFinishHotkey, timerOverlay, systemNotifications, padPause, padFinish, padStyle } = data.settings;
+  // The keyboard and controller shortcuts that answer ("Ctrl + Alt + P / PS: yes").
+  const either = (key: string, pad: number[]) => [key && shortcutLabel(key), pad.length && padComboLabel(pad, padStyle ?? 'xbox')].filter(Boolean).join(' / ');
+  const yes = either(timerHotkey, padPause);
+  const no = either(timerFinishHotkey !== timerHotkey ? timerFinishHotkey : '', padFinish);
+  const keys = [yes && `${yes}: yes`, no && `${no}: no`].filter(Boolean);
   const prompt = p?.accept ? { ...p, hint: keys.join(' · ') || undefined } : p;
   useStore.setState({ prompt });
   void window.rlj.setOverlayPrompt(prompt);
