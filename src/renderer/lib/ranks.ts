@@ -10,6 +10,8 @@
 // day, against the average that reaches them). Early in a season the days it has so far make the average.
 // 1.23 (owner's wish): the one big day way still works, but it's hidden: the app only ever shows the
 // average (reachText, holdText, the next-rank bar, the notifications and the Ranks page say nothing about it).
+// 1.24 (owner's wish): from Grinder up, climbing with the average also needs an average of ranked games a
+// day over the same 7 days (Grinder 5, Possessed 10, Ascended 15, Kami! 20). Keeping a rank doesn't.
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -32,6 +34,8 @@ export interface RankDef {
   /** Training minutes a day, averaged over the last `avgDays` days in a row, that reach this rank. */
   avg?: number;
   avgDays?: number;
+  /** 1.24: …and at least this many ranked games a day, averaged over the same `avgDays` days. */
+  avgGames?: number;
   /** Or one day with at least this much training… */
   dayMinutes?: number;
   /** …and at least this many ranked games. */
@@ -47,10 +51,10 @@ export const RANKS: RankDef[] = [
   { level: 3, name: 'Rookie Trainer', tagline: 'Cones out. Training has begun.', avg: 25, avgDays: 3, dayMinutes: 75, dayGames: 12, hold: { kind: 'locked' }, colors: ['#eef2f7', '#7d8899', '#ff8a3d'] },
   { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, avgDays: 3, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5fd4ff', '#0a5e9c', '#e6f8ff'] },
   { level: 5, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
-  { level: 6, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
-  { level: 7, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
-  { level: 8, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, colors: ['#fff3b8', '#d39200', '#ffffff'] },
-  { level: 9, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
+  { level: 6, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 5, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
+  { level: 7, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, avgGames: 10, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
+  { level: 8, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, colors: ['#fff3b8', '#d39200', '#ffffff'] },
+  { level: 9, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
 ];
 
 export const TOP_LEVEL = RANKS.length;
@@ -99,6 +103,8 @@ export interface SeasonRank {
   lastDate?: string;
   /** Training minutes of the last (up to 7) days up to lastDate, oldest first. */
   recent: number[];
+  /** 1.24: ranked games of the same days, oldest first. */
+  recentGames: number[];
   /** Training and ranked games of lastDate. */
   today: DayTotals;
   /** The season is over: closed, or a newer season has started. */
@@ -121,6 +127,17 @@ function lastAvg(list: number[], n: number): number | undefined {
 /** A season's average over its last `days` days up to lastDate (undefined until the season has that many days). */
 export function rankAvg(r: SeasonRank, days: number): number | undefined {
   return lastAvg(r.recent, days);
+}
+
+/** 1.24: a season's average of ranked games a day over its last `days` days (undefined until it has that many days). */
+export function rankGamesAvg(r: SeasonRank, days: number): number | undefined {
+  return lastAvg(r.recentGames, days);
+}
+
+/** 1.24: whether these averages reach a rank (training minutes, and ranked games from Grinder up). */
+function reachesByAvg(def: RankDef, minutes: number | undefined, games: number | undefined) {
+  if (def.avg === undefined || minutes === undefined || minutes < def.avg) return false;
+  return def.avgGames === undefined || (games !== undefined && games >= def.avgGames);
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -216,6 +233,7 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
     let lastDate: string | undefined;
     let dayTotals = zero;
     const recent: number[] = [];
+    const recentGames: number[] = [];
     // How the rank you hold was reached ('checked': a first rank won with one big day that passed its check).
     let how: 'start' | RankEvent['how'] | 'checked' = 'start';
 
@@ -225,6 +243,8 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
       const t = totals.get(date) ?? zero;
       recent.push(t.minutes);
       if (recent.length > MAX_AVG_DAYS) recent.shift();
+      recentGames.push(t.games);
+      if (recentGames.length > MAX_AVG_DAYS) recentGames.shift();
 
       // Losing a rank: only on days that are over, judged on the days after you reached it.
       if (closed || date < today) {
@@ -245,8 +265,7 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
       // can be won back the same day).
       for (let r = TOP_LEVEL; r > level; r--) {
         const def = rankDef(r);
-        const avg = def.avgDays ? lastAvg(recent, def.avgDays) : undefined;
-        const byAvg = def.avg !== undefined && avg !== undefined && avg >= def.avg;
+        const byAvg = !!def.avgDays && reachesByAvg(def, lastAvg(recent, def.avgDays), lastAvg(recentGames, def.avgDays));
         if (byAvg || reachesByDay(def, t)) {
           how = byAvg ? 'avg' : 'day';
           events.push({ date, from: level, to: r, how });
@@ -261,7 +280,7 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
     }
 
     carry = level;
-    out.push({ seasonId: season.id, start, level, peak, since, events, lastDate, recent, today: dayTotals, over, oneDay: how === 'day' });
+    out.push({ seasonId: season.id, start, level, peak, since, events, lastDate, recent, recentGames, today: dayTotals, over, oneDay: how === 'day' });
   });
   return out;
 }
@@ -332,6 +351,8 @@ export interface NextRankProgress {
   avgDays: number;
   /** The average over `avgDays` days (unset until the season has that many days). */
   avg?: number;
+  /** 1.24: the ranked games average over `avgDays` days, when the next rank needs one (else unset). */
+  games?: number;
 }
 
 /** Progress toward the next rank, or undefined at the top rank or when no season is going on. */
@@ -341,8 +362,11 @@ export function nextRankProgress(now: RankNow): NextRankProgress | undefined {
   const next = rankDef(now.level + 1);
   const avgDays = next.avgDays ?? MAX_AVG_DAYS;
   const avg = rankAvg(rank, avgDays);
-  const share = Math.min(1, Math.max(0, avg !== undefined && next.avg ? avg / next.avg : 0));
-  return { next, share, avgDays, avg };
+  const part = (v: number | undefined, need: number | undefined) => Math.min(1, Math.max(0, v !== undefined && need ? v / need : 0));
+  // 1.24: with a games average too, you're as far along as the one that's further behind.
+  const games = next.avgGames !== undefined ? rankGamesAvg(rank, avgDays) : undefined;
+  const share = next.avgGames !== undefined ? Math.min(part(avg, next.avg), part(games, next.avgGames)) : part(avg, next.avg);
+  return { next, share, avgDays, avg, games };
 }
 
 /** 1.21: the progress steps toward the next rank that get a notification. */
@@ -379,7 +403,9 @@ export function rankNotes(now: RankNow, before: RankNotifyState | undefined): { 
     const { next } = p;
     return {
       title: `${avgStep}% of the way to ${next.name}`,
-      body: `Your ${p.avgDays}-day average is ${Math.floor(p.avg ?? 0)} of ${next.avg} min of timed training a day.`,
+      body:
+        `Your ${p.avgDays}-day average is ${Math.floor(p.avg ?? 0)} of ${next.avg} min of timed training` +
+        (next.avgGames !== undefined ? ` and ${fmtGames(p.games ?? 0)} of ${next.avgGames} ranked games a day.` : ' a day.'),
     };
   };
   const add = (n: RankNote | undefined) => n && notes.push(n);
@@ -409,6 +435,11 @@ export function fmtAvg(avg: number) {
   return `${Math.floor(avg)} min`;
 }
 
+/** 1.24: a games average, 4.97 → "4.9": one decimal, rounded down (never more than is reached). */
+export function fmtGames(games: number) {
+  return String(Math.floor(Math.max(0, games) * 10 + 1e-9) / 10);
+}
+
 /** "your 7-day average", "your average over the last 2 days", "your training on the last day". */
 export function avgName(days: number) {
   if (days === 1) return 'your timed training that day';
@@ -416,9 +447,10 @@ export function avgName(days: number) {
   return `your ${days}-day average`;
 }
 
-/** How to reach a rank, in words (1.23: only the average; one big day is hidden). */
+/** How to reach a rank, in words (1.23: only the average; one big day is hidden; 1.24: ranked games from Grinder up). */
 export function reachText(r: RankDef): string {
   if (r.avg === undefined) return 'Where every player starts.';
+  if (r.avgGames !== undefined) return `${r.avg} min of timed training and ${r.avgGames} ranked games a day on average over ${r.avgDays} days in a row.`;
   return `${r.avg} min of timed training a day on average over ${r.avgDays} days in a row.`;
 }
 

@@ -81,7 +81,11 @@ describe('rank notifications', () => {
 
   it('tells a rank up, with how far along the next rank already is', () => {
     const { data, season } = setup();
-    for (let n = 1; n <= 7; n++) train(season, day(n), 70); // 7-day average 70: Passionate, and 70 of 75 toward Grinder
+    // 7-day average 70: Passionate, and 70 of 75 toward Grinder (1.24: with its 5 ranked games a day already there).
+    for (let n = 1; n <= 7; n++) {
+      train(season, day(n), 70);
+      games(data, season, day(n), 5);
+    }
     const { state, notes } = rankNotes(rankNow(data, day(7)), told(season, 4, { date: day(6) }));
     expect(notes).toHaveLength(1);
     expect(notes[0].title).toBe('Ranked up to Passionate!');

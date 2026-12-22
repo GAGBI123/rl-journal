@@ -160,7 +160,11 @@ describe('climbing', () => {
     for (let n = 4; n <= 10; n++) train(season, day(n), 60);
     expect(levelOn(data, day(9))).toBe(4);
     expect(levelOn(data, day(10))).toBe(5);
-    for (let n = 11; n <= 17; n++) train(season, day(n), 90);
+    // 1.24: from Grinder up the average also needs ranked games (Grinder 5 a day, Possessed 10).
+    for (let n = 11; n <= 17; n++) {
+      train(season, day(n), 90);
+      games(data, season, day(n), 10);
+    }
     expect(levelOn(data, day(14))).toBe(6);
     expect(levelOn(data, day(17))).toBe(7);
   });
@@ -230,7 +234,10 @@ describe('keeping a rank', () => {
 
   it('keeps Possessed reached with the average safe for its first 2 days', () => {
     const { data, season } = setup();
-    for (let n = 1; n <= 7; n++) train(season, day(n), 90);
+    for (let n = 1; n <= 7; n++) {
+      train(season, day(n), 90);
+      games(data, season, day(n), 10); // 1.24: Possessed also needs 10 ranked games a day on average
+    }
     expect(levelOn(data, day(7))).toBe(7);
     expect(levelOn(data, day(9))).toBe(7);
     expect(levelOn(data, day(10))).toBe(6);
@@ -285,6 +292,7 @@ describe('keeping a rank', () => {
     train(season, day(1), 120);
     games(data, season, day(1), 22);
     for (let n = 2; n <= 8; n++) train(season, day(n), 150);
+    for (let n = 2; n <= 9; n++) games(data, season, day(n), 20); // 1.24: Kami! also needs 20 ranked games a day on average
     train(season, day(9), 50);
     // Day 9 is under 100 min, so Kami! drops; but the 7-day average is still over 120, so it's back.
     const r = seasonRanks(data, day(10))[0];

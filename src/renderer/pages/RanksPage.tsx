@@ -2,12 +2,30 @@
 // 1.18: averages over 3 / 7 days to climb, 7 / 2 / 1 days to keep; no "rank X of 9" numbers.
 // 1.19: click your emblem to see the rank-up screen again.
 // 1.23 (owner's wish): one big day still works but is hidden: this page only shows the average rules.
+// 1.24: from Grinder up the next rank also shows its ranked games average.
 import { useMemo } from 'react';
 import { ArrowDown, ArrowUp, CalendarDays, Crown, Info, Lock, Medal, ShieldCheck, Target, TriangleAlert } from 'lucide-react';
 import { useStore } from '../store';
 import { currentDate, seasonLabel } from '../lib/journal';
 import { addDays, diffDays, formatDate, todayISO } from '../lib/dates';
-import { RANKS, SEASON_RESET, TOP_LEVEL, fmtAvg, holdText, rankAvg, rankCheck, rankDef, rankNow, reachText, wonWithBigDay, type RankDef, type RankEvent, type SeasonRank } from '../lib/ranks';
+import {
+  RANKS,
+  SEASON_RESET,
+  TOP_LEVEL,
+  fmtAvg,
+  fmtGames,
+  holdText,
+  rankAvg,
+  rankCheck,
+  rankDef,
+  rankGamesAvg,
+  rankNow,
+  reachText,
+  wonWithBigDay,
+  type RankDef,
+  type RankEvent,
+  type SeasonRank,
+} from '../lib/ranks';
 import { RankEmblem } from '../components/RankEmblem';
 import { EmptyState } from '../components/ui';
 
@@ -64,6 +82,9 @@ export function RanksPage() {
   const avg7 = rank ? rankAvg(rank, 7) : undefined;
   const nextDays = next?.avgDays ?? 7;
   const nextAvg = rank ? rankAvg(rank, nextDays) : undefined;
+  // 1.24: Grinder and up also need an average of ranked games.
+  const nextGames = rank && next?.avgGames !== undefined ? rankGamesAvg(rank, nextDays) : undefined;
+  const gamesRanks = RANKS.filter((r) => r.avgGames !== undefined);
   // What your rank is judged on (1.22: with one big day early in a season, the days it has so far).
   const check = rank ? rankCheck(rank) : undefined;
   const holdAvg = check?.avg;
@@ -162,7 +183,11 @@ export function RanksPage() {
                     <div className="rank-next-name" style={rkStyle(next)}>
                       {next.name}
                     </div>
-                    <div className="muted small">Reach this average (training you timed with the timer or stopwatch):</div>
+                    <div className="muted small">
+                      {next.avgGames !== undefined
+                        ? 'Reach both averages (training you timed with the timer or stopwatch, and ranked games the app logged from Rocket League):'
+                        : 'Reach this average (training you timed with the timer or stopwatch):'}
+                    </div>
                   </div>
                 </div>
                 <div className="rank-progress" style={rkStyle(next)}>
@@ -178,6 +203,21 @@ export function RanksPage() {
                     </div>
                   )}
                 </div>
+                {next.avgGames !== undefined && (
+                  <div className="rank-progress" style={rkStyle(next)}>
+                    <div className="rank-progress-head">
+                      <span>{nextDays}-day ranked games average</span>
+                      <b>{nextGames !== undefined ? `${fmtGames(nextGames)} / ${next.avgGames} games a day` : `${next.avgGames} games a day`}</b>
+                    </div>
+                    {nextGames !== undefined ? (
+                      <Bar value={Number(fmtGames(nextGames))} max={next.avgGames} />
+                    ) : (
+                      <div className="muted small">
+                        Starts counting on day {nextDays} of the season ({formatDate(addDays(season.startDate, nextDays - 1))}).
+                      </div>
+                    )}
+                  </div>
+                )}
               </>
             ) : (
               <div className="muted small" style={{ marginTop: 8 }}>
@@ -367,6 +407,11 @@ export function RanksPage() {
           <li>
             Climb with your <b>average</b> training time over the last days in a row ({rankDef(2).name}, {rankDef(3).name} and {rankDef(4).name}: the last <b>3 days</b>;{' '}
             {rankDef(5).name} and up: the last <b>7 days</b>; a day with nothing logged counts as 0). Reach a higher rank's average and you jump straight to it.
+          </li>
+          <li>
+            From {gamesRanks[0].name} up you also need an <b>average of ranked games</b> a day over the same 7 days (
+            {gamesRanks.map((r) => `${r.name} ${r.avgGames}`).join(', ')}). Only ranked games the app logged from Rocket League count, not games you type in. Keeping a rank
+            only needs training.
           </li>
           <li>
             The first four ranks can't be lost during a season. {rankDef(5).name} and {rankDef(6).name} drop one rank if your 7-day

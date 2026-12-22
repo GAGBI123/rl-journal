@@ -1,6 +1,8 @@
 // 1.23 (owner's wish): one big day of training + ranked games still works, but it's hidden. The app only
 // shows the average rules: the rank list, the Ranks page, the next-rank bar and the notifications say
 // nothing about it.
+// 1.24: ranked games now show up in the average rules from Grinder up (the owner's wish), so the pages may
+// say "ranked games"; one big day itself stays hidden.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,7 +21,7 @@ vi.hoisted(() => {
 
 const START = '2026-03-01';
 const day = (n: number) => addDays(START, n - 1);
-const HIDDEN = /big day|one day|ranked games/i;
+const HIDDEN = /big day|one day/i;
 
 function setup() {
   const data = createDefaultData();
@@ -78,6 +80,7 @@ describe('one big day is hidden', () => {
       expect(holdText(r)).not.toMatch(HIDDEN);
     }
     expect(reachText(rankDef(5))).toBe('60 min of timed training a day on average over 7 days in a row.');
+    for (const r of RANKS.filter((x) => x.avgGames === undefined)) expect(reachText(r)).not.toMatch(/ranked games/i);
     expect(holdText(rankDef(4))).toBe("Can't be lost until the season ends.");
     expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 7-day average falls under 55 min a day. Safe for the first 7 days after you reach it.');
   });
@@ -90,7 +93,8 @@ describe('one big day is hidden', () => {
     const now = rankNow(data, day(3));
     expect(now.level).toBe(1);
     const p = nextRankProgress(now)!;
-    expect(Object.keys(p).sort()).toEqual(['avg', 'avgDays', 'next', 'share']);
+    expect(Object.keys(p).sort()).toEqual(['avg', 'avgDays', 'games', 'next', 'share']);
+    expect(p.games).toBeUndefined(); // Casual needs no ranked games average
     expect(p.next.name).toBe('Casual');
     expect(p.avg).toBeCloseTo(12); // (5 + 30 + 1) / 3
     expect(p.share).toBeCloseTo(12 / 15);
@@ -130,5 +134,6 @@ describe('one big day is hidden', () => {
     expect(html).toContain('0%');
     expect(html).toContain('3-day timed training average');
     expect(html).not.toMatch(HIDDEN);
+    expect(html).not.toMatch(/ranked games/i);
   });
 });

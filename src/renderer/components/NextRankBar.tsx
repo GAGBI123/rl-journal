@@ -1,11 +1,11 @@
 // 1.20: on the current day, a bar that shows how close you are to the next rank. Click it to open Ranks.
-// 1.23: only the average is shown (one big day is hidden).
+// 1.23: only the average is shown (one big day is hidden). 1.24: and the ranked games average from Grinder up.
 import { useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore } from '../store';
 import { currentDate } from '../lib/journal';
 import { todayISO } from '../lib/dates';
-import { nextRankProgress, rankNow } from '../lib/ranks';
+import { fmtGames, nextRankProgress, rankNow } from '../lib/ranks';
 import { RankEmblem } from './RankEmblem';
 
 export function NextRankBar({ seasonId }: { seasonId: string }) {
@@ -20,6 +20,13 @@ export function NextRankBar({ seasonId }: { seasonId: string }) {
     p.avg !== undefined
       ? `${p.avgDays}-day timed training average: ${Math.floor(p.avg)} of ${next.avg} min a day`
       : `${p.avgDays}-day timed training average: ${next.avg} min a day (counts from day ${p.avgDays} of the season)`;
+  // 1.24: Grinder and up also need an average of ranked games.
+  const gamesText =
+    next.avgGames === undefined
+      ? undefined
+      : p.games !== undefined
+        ? `Ranked games average: ${fmtGames(p.games)} of ${next.avgGames} a day`
+        : `Ranked games average: ${next.avgGames} a day`;
   return (
     <button className="card next-rank" style={{ ['--rk' as any]: next.colors[0] }} onClick={() => navigate({ name: 'ranks' })} title="Open Ranks">
       <RankEmblem level={next.level} size={46} />
@@ -34,6 +41,7 @@ export function NextRankBar({ seasonId }: { seasonId: string }) {
           <div style={{ width: `${pct}%` }} />
         </div>
         <div className="muted tiny next-rank-ways">{avgText}</div>
+        {gamesText && <div className="muted tiny">{gamesText}</div>}
       </div>
       <ChevronRight size={16} className="muted" />
     </button>
