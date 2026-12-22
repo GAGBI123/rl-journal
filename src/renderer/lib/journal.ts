@@ -55,11 +55,11 @@ export const DEFAULT_SETTINGS: Settings = {
   endDayManually: true,
   theme: 'aurora',
   timeFormat: 'days',
-  settingsRev: 2,
+  settingsRev: 3,
 };
 
 /** Latest one-time settings change (see normalizeData). */
-const SETTINGS_REV = 2;
+const SETTINGS_REV = 3;
 /** When 1.7.0 came out. Its game scores counted goals again when a goal replay showed them. */
 const V170_RELEASED = '2026-11-26T00:20:00.000Z';
 const THEMES = new Set(['aurora', 'classic']);
@@ -152,6 +152,10 @@ export function normalizeData(raw: any): AppData {
   // 1.7: private matches are logged unless the user turns that off (they were ignored by default before).
   const rev = typeof raw.settings?.settingsRev === 'number' ? raw.settings.settingsRev : 0;
   if (rev < 1) data.settings.ignorePrivateMatches = false;
+  // 1.25: Journeyman came in as rank 5, so Passionate and every rank above moved up one place. What the
+  // notifications last said moves with them (else holding Passionate would be told as a new rank up).
+  const told = data.settings.rankNotify;
+  if (rev < 3 && told && told.level >= 5) data.settings.rankNotify = { ...told, level: told.level + 1 };
   // 1.7.1: scores of games logged by 1.7.0 are too high (replayed goals counted again) and can't be
   // worked out afterwards, so they're removed. Wins and losses came from the game and stay.
   if (rev === 1) {

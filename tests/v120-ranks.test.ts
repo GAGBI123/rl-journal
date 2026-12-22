@@ -74,7 +74,7 @@ describe('progress toward the next rank', () => {
     train(season, day(1), 85); // one big day for Passionate
     games(data, season, day(1), 15);
     const now = rankNow(data, day(1));
-    expect(now.level).toBe(5);
+    expect(now.level).toBe(6);
     expect(nextRankProgress(now)!.next.name).toBe('Grinder');
   });
 
@@ -82,7 +82,7 @@ describe('progress toward the next rank', () => {
     const { data, season } = setup();
     train(season, day(1), 120);
     games(data, season, day(1), 22);
-    expect(rankNow(data, day(1)).level).toBe(9);
+    expect(rankNow(data, day(1)).level).toBe(10);
     expect(nextRankProgress(rankNow(data, day(1)))).toBeUndefined();
 
     const other = setup();
@@ -95,17 +95,17 @@ describe('1.20 emblems', () => {
   const svg = (level: number) => renderToStaticMarkup(createElement(RankEmblem, { level, size: 64 }));
 
   it('Passionate has a wing on each side and a triangle with a flame cut out of it', () => {
-    const out = svg(5);
+    const out = svg(6); // 1.25: Passionate is rank 6
     expect(out).toContain('matrix(-1 0 0 1 217 0)');
     expect(out).toContain('fill-rule="evenodd"');
     expect(out).not.toMatch(/NaN|undefined/);
   });
 
   it('Grinder has both halves (one drawn, one mirrored) in white and light blue', () => {
-    const out = svg(6);
+    const out = svg(7); // 1.25: Grinder is rank 7
     expect(out.match(/matrix\(-1 0 0 1 286 0\)/g)?.length).toBe(2);
     expect(out).toContain('#9fdcff');
-    expect(rankDef(6).colors[0]).toBe('#8fd8ff');
+    expect(rankDef(7).colors[0]).toBe('#8fd8ff');
     expect(out).not.toMatch(/NaN|undefined/);
   });
 });

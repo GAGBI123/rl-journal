@@ -1,6 +1,7 @@
 // 1.22: a rank won with one big day is only safe for 1 day. From the end of the next day it drops one rank
 // when the average is under its keep line; Casual … Enthusiast get one check that day, against the average
 // that reaches them. Early in a season the days it has so far make the average.
+// 1.25: Journeyman (rank 5) came in between Enthusiast and Passionate, so Passionate drops to Journeyman.
 import { describe, expect, it } from 'vitest';
 import { addToDay, createDefaultData, createSeason, newEntry } from '../src/renderer/lib/journal';
 import { addDays } from '../src/renderer/lib/dates';
@@ -44,37 +45,37 @@ describe('a rank won with one big day', () => {
     const { data, season } = setup();
     bigDay(data, season, 1, 85, 15); // Passionate
     train(season, day(2), 20); // (85 + 20) / 2 = 52.5, under 55
-    expect(at(data, 2).level).toBe(5); // the day you're on never counts against you
+    expect(at(data, 2).level).toBe(6); // the day you're on never counts against you
     const r = at(data, 3);
-    expect(r.level).toBe(4);
-    expect(r.events.at(-1)).toEqual({ date: day(2), from: 5, to: 4, how: 'drop' });
+    expect(r.level).toBe(5);
+    expect(r.events.at(-1)).toEqual({ date: day(2), from: 6, to: 5, how: 'drop' });
   });
 
   it('stays when the average is enough', () => {
     const { data, season } = setup();
     bigDay(data, season, 1, 85, 15);
     train(season, day(2), 30); // 57.5
-    expect(at(data, 3).level).toBe(5);
+    expect(at(data, 3).level).toBe(6);
   });
 
   it('is only safe for 1 day in the middle of a season too (it used to be 7)', () => {
     const { data, season } = setup();
     for (let n = 1; n <= 10; n++) train(season, day(n), 40);
-    expect(at(data, 10).level).toBe(4);
+    expect(at(data, 10).level).toBe(5); // 40 min a day: Journeyman
     bigDay(data, season, 11, 85, 15);
     train(season, day(12), 40);
-    expect(at(data, 11).level).toBe(5);
+    expect(at(data, 11).level).toBe(6);
     // Days 6–12: 5 × 40 + 85 + 40 = 325 → 46 min a day, under 55.
     const r = at(data, 13);
-    expect(r.level).toBe(4);
-    expect(r.events.at(-1)).toEqual({ date: day(12), from: 5, to: 4, how: 'drop' });
+    expect(r.level).toBe(5);
+    expect(r.events.at(-1)).toEqual({ date: day(12), from: 6, to: 5, how: 'drop' });
   });
 
   it('a rank reached with the average still gets its full time', () => {
     const { data, season } = setup();
     for (let n = 1; n <= 7; n++) train(season, day(n), 60); // Passionate with the 7-day average on day 7
     expect(at(data, 7).oneDay).toBe(false);
-    expect(at(data, 9).level).toBe(5);
+    expect(at(data, 9).level).toBe(6);
   });
 });
 

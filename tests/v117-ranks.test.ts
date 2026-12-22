@@ -1,6 +1,7 @@
 // 1.17: Ranks: climbing with a 7-day average or one big day, holding a rank, and the season reset.
 // Only timer / stopwatch training and ranked games the app logged count.
 // 1.18: 3-day averages for the first ranks; Possessed / Ascended judged on 2 days, Kami! on 1.
+// 1.25: Journeyman came in between Enthusiast and Passionate, so the ranks from Passionate up are one higher.
 import { describe, expect, it } from 'vitest';
 import { addToDay, createDefaultData, createSeason, createSection, newEntry } from '../src/renderer/lib/journal';
 import { addDays } from '../src/renderer/lib/dates';
@@ -37,23 +38,23 @@ function games(data: AppData, season: Season, date: string, amount: number, key 
 const levelOn = (data: AppData, today: string, i = 0) => seasonRanks(data, today)[i].level;
 
 describe('the ranks', () => {
-  it('has 9 ranks from Not Invested to Kami!', () => {
-    expect(RANKS.map((r) => r.name)).toEqual(['Not Invested', 'Casual', 'Rookie Trainer', 'Enthusiast', 'Passionate', 'Grinder', 'Possessed', 'Ascended', 'Kami!']);
-    expect(RANKS.map((r) => r.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  it('has 10 ranks from Not Invested to Kami!', () => {
+    expect(RANKS.map((r) => r.name)).toEqual(['Not Invested', 'Casual', 'Rookie Trainer', 'Enthusiast', 'Journeyman', 'Passionate', 'Grinder', 'Possessed', 'Ascended', 'Kami!']);
+    expect(RANKS.map((r) => r.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(rankDef(0).level).toBe(1);
-    expect(rankDef(42).level).toBe(9);
+    expect(rankDef(42).level).toBe(10);
   });
 
   it('describes how to reach and keep each rank', () => {
     expect(reachText(rankDef(2))).toContain('15 min of timed training a day on average over 3 days');
-    expect(reachText(rankDef(5))).toContain('60 min of timed training a day on average over 7 days');
+    expect(reachText(rankDef(6))).toContain('60 min of timed training a day on average over 7 days');
     // 1.23: one big day is hidden, so the words only give the average.
-    expect(reachText(rankDef(5))).not.toContain('ranked games');
+    expect(reachText(rankDef(6))).not.toContain('ranked games');
     expect(holdText(rankDef(3))).toContain("Can't be lost");
-    expect(holdText(rankDef(6))).toContain('7-day average falls under 70 min');
-    expect(holdText(rankDef(8))).toContain('average over the last 2 days falls under 90 min');
-    expect(holdText(rankDef(8))).toContain('first 2 days');
-    expect(holdText(rankDef(9))).toContain('Drops to Ascended after any day with less than 100 min');
+    expect(holdText(rankDef(7))).toContain('7-day average falls under 70 min');
+    expect(holdText(rankDef(9))).toContain('average over the last 2 days falls under 90 min');
+    expect(holdText(rankDef(9))).toContain('first 2 days');
+    expect(holdText(rankDef(10))).toContain('Drops to Ascended after any day with less than 100 min');
   });
 
   it('starts at Not Invested', () => {
@@ -150,23 +151,24 @@ describe('climbing', () => {
     const { data, season } = setup();
     train(season, day(1), 120);
     games(data, season, day(1), 22);
-    expect(levelOn(data, day(1))).toBe(9);
+    expect(levelOn(data, day(1))).toBe(10);
   });
 
-  it('climbs step by step: 3-day average up to Enthusiast, 7-day average above', () => {
+  it('climbs step by step: 3-day average up to Journeyman, 7-day average above', () => {
     const { data, season } = setup();
     for (let n = 1; n <= 3; n++) train(season, day(n), 30);
     expect(levelOn(data, day(3))).toBe(4);
     for (let n = 4; n <= 10; n++) train(season, day(n), 60);
-    expect(levelOn(data, day(9))).toBe(4);
-    expect(levelOn(data, day(10))).toBe(5);
+    expect(levelOn(data, day(4))).toBe(5); // (30 + 30 + 60) / 3 = 40: Journeyman (1.25)
+    expect(levelOn(data, day(9))).toBe(5);
+    expect(levelOn(data, day(10))).toBe(6);
     // 1.24: from Grinder up the average also needs ranked games (Grinder 5 a day, Possessed 10).
     for (let n = 11; n <= 17; n++) {
       train(season, day(n), 90);
       games(data, season, day(n), 10);
     }
-    expect(levelOn(data, day(14))).toBe(6);
-    expect(levelOn(data, day(17))).toBe(7);
+    expect(levelOn(data, day(14))).toBe(7);
+    expect(levelOn(data, day(17))).toBe(8);
   });
 });
 
@@ -182,28 +184,28 @@ describe('keeping a rank', () => {
   it('keeps a rank reached with the average safe for 7 days, and the current day never counts against you', () => {
     const { data, season } = setup();
     for (let n = 1; n <= 7; n++) train(season, day(n), 60);
-    expect(levelOn(data, day(7))).toBe(5);
+    expect(levelOn(data, day(7))).toBe(6);
     expect(seasonRanks(data, day(7))[0].events.at(-1)?.how).toBe('avg');
-    expect(levelOn(data, day(14))).toBe(5);
+    expect(levelOn(data, day(14))).toBe(6);
     const r = seasonRanks(data, day(15))[0];
-    expect(r.level).toBe(4);
-    expect(r.events.at(-1)).toEqual({ date: day(14), from: 5, to: 4, how: 'drop' });
+    expect(r.level).toBe(5);
+    expect(r.events.at(-1)).toEqual({ date: day(14), from: 6, to: 5, how: 'drop' });
   });
 
-  it('drops one rank when the average is more than 5 min under, never below Enthusiast', () => {
+  it('drops one rank when the average is more than 5 min under, never below Journeyman', () => {
     const { data, season } = setup();
     train(season, day(1), 90);
     games(data, season, day(1), 16);
-    expect(levelOn(data, day(1))).toBe(6);
+    expect(levelOn(data, day(1))).toBe(7);
     // Nothing after that: Grinder was won with one big day, so it drops the next day (1.22); then
-    // Passionate is safe for a week and drops to Enthusiast, where it stays.
+    // Passionate is safe for a week and drops to Journeyman (1.25), where it stays.
     const r = seasonRanks(data, day(40))[0];
-    expect(r.level).toBe(4);
-    expect(r.peak).toBe(6);
+    expect(r.level).toBe(5);
+    expect(r.peak).toBe(7);
     expect(r.events.map((e) => [e.date, e.to])).toEqual([
-      [day(1), 6],
-      [day(2), 5],
-      [day(9), 4],
+      [day(1), 7],
+      [day(2), 6],
+      [day(9), 5],
     ]);
   });
 
@@ -215,8 +217,8 @@ describe('keeping a rank', () => {
       for (let n = 2; n <= 30; n++) train(season, day(n), minutes);
       return levelOn(data, day(31));
     };
-    expect(hold(55)).toBe(5);
-    expect(hold(54)).toBe(4);
+    expect(hold(55)).toBe(6);
+    expect(hold(54)).toBe(5);
   });
 
   it('judges Possessed on the last 2 days', () => {
@@ -226,10 +228,10 @@ describe('keeping a rank', () => {
     train(season, day(2), 85);
     train(season, day(3), 85);
     train(season, day(4), 80);
-    expect(levelOn(data, day(4))).toBe(7);
+    expect(levelOn(data, day(4))).toBe(8);
     const r = seasonRanks(data, day(5))[0];
-    expect(r.level).toBe(6);
-    expect(r.events.at(-1)).toEqual({ date: day(4), from: 7, to: 6, how: 'drop' });
+    expect(r.level).toBe(7);
+    expect(r.events.at(-1)).toEqual({ date: day(4), from: 8, to: 7, how: 'drop' });
   });
 
   it('keeps Possessed reached with the average safe for its first 2 days', () => {
@@ -238,17 +240,17 @@ describe('keeping a rank', () => {
       train(season, day(n), 90);
       games(data, season, day(n), 10); // 1.24: Possessed also needs 10 ranked games a day on average
     }
-    expect(levelOn(data, day(7))).toBe(7);
-    expect(levelOn(data, day(9))).toBe(7);
-    expect(levelOn(data, day(10))).toBe(6);
+    expect(levelOn(data, day(7))).toBe(8);
+    expect(levelOn(data, day(9))).toBe(8);
+    expect(levelOn(data, day(10))).toBe(7);
   });
 
   it('keeps Possessed won with one big day safe for 1 day only (1.22)', () => {
     const { data, season } = setup();
     train(season, day(1), 120);
     games(data, season, day(1), 17);
-    expect(levelOn(data, day(2))).toBe(7);
-    expect(levelOn(data, day(3))).toBe(6);
+    expect(levelOn(data, day(2))).toBe(8);
+    expect(levelOn(data, day(3))).toBe(7);
   });
 
   it('judges Ascended on the last 2 days: holds at 90 min, drops at 89', () => {
@@ -259,10 +261,10 @@ describe('keeping a rank', () => {
       for (let n = 2; n <= 20; n++) train(season, day(n), minutes);
       return seasonRanks(data, day(20))[0];
     };
-    expect(ascended(90).level).toBe(8);
+    expect(ascended(90).level).toBe(9);
     const dropped = ascended(89);
-    expect(dropped.level).toBe(7);
-    expect(dropped.events.at(-1)).toEqual({ date: day(3), from: 8, to: 7, how: 'drop' });
+    expect(dropped.level).toBe(8);
+    expect(dropped.events.at(-1)).toEqual({ date: day(3), from: 9, to: 8, how: 'drop' });
   });
 
   it('judges Kami! on every single day', () => {
@@ -273,18 +275,18 @@ describe('keeping a rank', () => {
       for (let n = 2; n <= 30; n++) train(season, day(n), n === 11 ? bad : 100);
       return seasonRanks(data, day(30))[0];
     };
-    expect(kami(100).level).toBe(9);
+    expect(kami(100).level).toBe(10);
     const dropped = kami(99);
-    expect(dropped.level).toBe(8);
-    expect(dropped.events.at(-1)).toEqual({ date: day(11), from: 9, to: 8, how: 'drop' });
+    expect(dropped.level).toBe(9);
+    expect(dropped.events.at(-1)).toEqual({ date: day(11), from: 10, to: 9, how: 'drop' });
   });
 
   it('keeps Kami! safe only on the day you reach it', () => {
     const { data, season } = setup();
     train(season, day(1), 120);
     games(data, season, day(1), 22);
-    expect(levelOn(data, day(2))).toBe(9);
-    expect(levelOn(data, day(3))).toBe(8);
+    expect(levelOn(data, day(2))).toBe(10);
+    expect(levelOn(data, day(3))).toBe(9);
   });
 
   it('can win a rank back on the same day it drops', () => {
@@ -296,10 +298,10 @@ describe('keeping a rank', () => {
     train(season, day(9), 50);
     // Day 9 is under 100 min, so Kami! drops; but the 7-day average is still over 120, so it's back.
     const r = seasonRanks(data, day(10))[0];
-    expect(r.level).toBe(9);
+    expect(r.level).toBe(10);
     expect(r.events.slice(1)).toEqual([
-      { date: day(9), from: 9, to: 8, how: 'drop' },
-      { date: day(9), from: 8, to: 9, how: 'avg' },
+      { date: day(9), from: 10, to: 9, how: 'drop' },
+      { date: day(9), from: 9, to: 10, how: 'avg' },
     ]);
   });
 });
@@ -315,13 +317,14 @@ describe('seasons', () => {
     a.status = 'closed';
     const b = createSeason(data, 21, '2026-02-01', 60);
     const now = rankNow(data, '2026-02-03');
+    // Grinder is rank 7 since 1.25, so the next season starts 3 below it, at Enthusiast.
     expect(now.all.map((r) => [r.start, r.level])).toEqual([
-      [1, 6],
-      [3, 3],
+      [1, 7],
+      [4, 4],
     ]);
     expect(now.season?.id).toBe(b.id);
     expect(now.live).toBe(true);
-    expect(now.level).toBe(3);
+    expect(now.level).toBe(4);
   });
 
   it('never goes below Not Invested', () => {
@@ -343,16 +346,16 @@ describe('seasons', () => {
     const [ra, rb] = seasonRanks(data, '2026-02-10');
     expect(ra.over).toBe(true);
     expect(ra.lastDate).toBe('2026-01-19');
-    // Possessed won with one big day → Grinder the next day (1.22) → Passionate (day 9) → Enthusiast
-    // (day 16), then the season ended.
+    // Possessed won with one big day → Grinder the next day (1.22) → Passionate (day 9) → Journeyman
+    // (day 16, 1.25), then the season ended.
     expect(ra.events.map((e) => [e.date, e.to])).toEqual([
-      ['2026-01-01', 7],
-      ['2026-01-02', 6],
-      ['2026-01-09', 5],
-      ['2026-01-16', 4],
+      ['2026-01-01', 8],
+      ['2026-01-02', 7],
+      ['2026-01-09', 6],
+      ['2026-01-16', 5],
     ]);
-    expect(ra.level).toBe(4);
-    expect(rb.start).toBe(1);
+    expect(ra.level).toBe(5);
+    expect(rb.start).toBe(2);
   });
 
   it('shows the last season after it closes, with the rank the next one starts at', () => {
@@ -366,7 +369,7 @@ describe('seasons', () => {
     const now = rankNow(data, '2026-01-20');
     expect(now.season?.id).toBe(a.id);
     expect(now.live).toBe(false);
-    expect(now.level).toBe(5);
-    expect(now.nextStart).toBe(2);
+    expect(now.level).toBe(6);
+    expect(now.nextStart).toBe(3);
   });
 });

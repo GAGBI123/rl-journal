@@ -34,10 +34,10 @@ describe('rank emblems', () => {
 
   it('Ascended and Kami! have a wing on each side (one drawn, one mirrored)', () => {
     // Paths in the drawn wing: 1.19.2 Ascended = 8 long + 7 short feathers; 1.19.3 Kami! = 8 feathers, each
-    // with its white shine.
+    // with its white shine. (1.25: Journeyman came in below them, so they're ranks 9 and 10.)
     for (const [level, feathers] of [
-      [8, 15],
-      [9, 16],
+      [9, 15],
+      [10, 16],
     ]) {
       const out = svg(level);
       expect(out).toContain('<use');
@@ -48,13 +48,13 @@ describe('rank emblems', () => {
   });
 
   it('1.19.2: Kami!\'s medal has petals round a bright star instead of the shrine gate', () => {
-    const out = svg(9);
+    const out = svg(10);
     expect(out).toContain('rotate(45 32 35.5)');
     expect(out).not.toContain('<rect x="27.1"');
   });
 
   it('Possessed has two glowing eyes and the cracks of light', () => {
-    const out = svg(7);
+    const out = svg(8);
     expect(out.match(/<ellipse /g)?.length).toBe(6);
     expect(out).toContain('scale(0.08)');
   });

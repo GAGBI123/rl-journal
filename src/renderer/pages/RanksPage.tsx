@@ -3,6 +3,7 @@
 // 1.19: click your emblem to see the rank-up screen again.
 // 1.23 (owner's wish): one big day still works but is hidden: this page only shows the average rules.
 // 1.24: from Grinder up the next rank also shows its ranked games average.
+// 1.25: Journeyman between Enthusiast and Passionate; the help text names its ranks from RANKS.
 import { useMemo } from 'react';
 import { ArrowDown, ArrowUp, CalendarDays, Crown, Info, Lock, Medal, ShieldCheck, Target, TriangleAlert } from 'lucide-react';
 import { useStore } from '../store';
@@ -30,6 +31,21 @@ import { RankEmblem } from '../components/RankEmblem';
 import { EmptyState } from '../components/ui';
 
 const rkStyle = (r: RankDef) => ({ ['--rk' as any]: r.colors[0] });
+
+/** "A", "A and B", "A, B and C". */
+function names(list: RankDef[]) {
+  const n = list.map((r) => r.name);
+  return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : (n[0] ?? '');
+}
+
+// 1.25: the groups the help text talks about, worked out from RANKS so a new rank lands in the right place.
+/** Casual … Journeyman: can't be lost during a season. */
+const LOCKED = RANKS.filter((r) => r.level > 1 && r.hold.kind === 'locked');
+const LAST_LOCKED = LOCKED[LOCKED.length - 1];
+const FIRST_DROP = RANKS.find((r) => r.hold.kind === 'below') ?? RANKS[RANKS.length - 1];
+const THREE_DAY = RANKS.filter((r) => r.avgDays === 3);
+const FIRST_7 = RANKS.find((r) => r.avgDays === 7) ?? RANKS[RANKS.length - 1];
+const judgedOn = (days: number) => RANKS.filter((r) => r.hold.kind === 'below' && r.hold.days === days);
 
 function Bar(props: { value: number; max: number; mark?: number }) {
   const pct = Math.min(100, (Math.max(0, props.value) / Math.max(1, props.max)) * 100);
@@ -269,10 +285,9 @@ export function RanksPage() {
                 </div>
               </>
             )}
-            {def.hold.kind === 'locked' && now.live && now.level < 4 && hold.kind !== 'check' && (
+            {def.hold.kind === 'locked' && now.live && now.level < LAST_LOCKED.level && hold.kind !== 'check' && (
               <div className="muted small" style={{ marginTop: 8 }}>
-                {rankDef(2).name}, {rankDef(3).name} and {rankDef(4).name} stay with you until the season ends. From {rankDef(5).name} up, a rank can drop if your training slows
-                down.
+                {names(LOCKED)} stay with you until the season ends. From {FIRST_DROP.name} up, a rank can drop if your training slows down.
               </div>
             )}
             {season && rank && (
@@ -405,8 +420,8 @@ export function RanksPage() {
           </li>
           <li>Time you type in or tick off by hand stays in your journal but doesn't count toward your rank.</li>
           <li>
-            Climb with your <b>average</b> training time over the last days in a row ({rankDef(2).name}, {rankDef(3).name} and {rankDef(4).name}: the last <b>3 days</b>;{' '}
-            {rankDef(5).name} and up: the last <b>7 days</b>; a day with nothing logged counts as 0). Reach a higher rank's average and you jump straight to it.
+            Climb with your <b>average</b> training time over the last days in a row ({names(THREE_DAY)}: the last <b>3 days</b>; {FIRST_7.name} and up: the last{' '}
+            <b>7 days</b>; a day with nothing logged counts as 0). Reach a higher rank's average and you jump straight to it.
           </li>
           <li>
             From {gamesRanks[0].name} up you also need an <b>average of ranked games</b> a day over the same 7 days (
@@ -414,13 +429,13 @@ export function RanksPage() {
             only needs training.
           </li>
           <li>
-            The first four ranks can't be lost during a season. {rankDef(5).name} and {rankDef(6).name} drop one rank if your 7-day
-            average falls more than 5 min a day under what they need. {rankDef(7).name} and {rankDef(8).name} are judged on your <b>last 2 days</b>, and {rankDef(9).name} on{' '}
-            <b>every single day</b> (the exact numbers are in the list above). Once you're down to {rankDef(4).name} you stay there.
+            Ranks up to {LAST_LOCKED.name} can't be lost during a season. {names(judgedOn(7))} drop one rank if your 7-day average falls more than 5 min a day under
+            what they need. {names(judgedOn(2))} are judged on your <b>last 2 days</b>, and {names(judgedOn(1))} on <b>every single day</b> (the exact numbers are in the
+            list above). Once you're down to {LAST_LOCKED.name} you stay there.
           </li>
           <li>
-            A rank you reach is safe for as long as it's judged on: 7 days for {rankDef(5).name} and {rankDef(6).name}, 2 days for {rankDef(7).name} and{' '}
-            {rankDef(8).name}, 1 day for {rankDef(9).name}. The day you're on only counts against you once it's over.
+            A rank you reach is safe for as long as it's judged on: 7 days for {names(judgedOn(7))}, 2 days for {names(judgedOn(2))}, 1 day for {names(judgedOn(1))}. The
+            day you're on only counts against you once it's over.
           </li>
           <li>When a new season starts you go {SEASON_RESET} ranks down from where you finished, and climb from there.</li>
           <li>Your rank comes straight from your journal, so adding, editing or moving entries updates it.</li>

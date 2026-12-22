@@ -1,7 +1,7 @@
 {
   "name": "rl-journal",
   "productName": "RL Journal NewPath",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "description": "Rocket League training & games journal with season tracking, statistics and automatic game logging.",
   "author": "RL Journal",
   "license": "MIT",

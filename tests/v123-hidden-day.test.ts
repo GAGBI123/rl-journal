@@ -70,7 +70,7 @@ describe('one big day is hidden', () => {
     const { data, season } = setup();
     bigDay(data, season, 1, 85, 15);
     const now = rankNow(data, day(1));
-    expect(now.level).toBe(5);
+    expect(now.level).toBe(6); // Passionate (rank 6 since 1.25)
     expect(now.rank!.events.at(-1)!.how).toBe('day');
   });
 
@@ -79,10 +79,10 @@ describe('one big day is hidden', () => {
       expect(reachText(r)).not.toMatch(HIDDEN);
       expect(holdText(r)).not.toMatch(HIDDEN);
     }
-    expect(reachText(rankDef(5))).toBe('60 min of timed training a day on average over 7 days in a row.');
+    expect(reachText(rankDef(6))).toBe('60 min of timed training a day on average over 7 days in a row.');
     for (const r of RANKS.filter((x) => x.avgGames === undefined)) expect(reachText(r)).not.toMatch(/ranked games/i);
     expect(holdText(rankDef(4))).toBe("Can't be lost until the season ends.");
-    expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 7-day average falls under 55 min a day. Safe for the first 7 days after you reach it.');
+    expect(holdText(rankDef(6))).toBe('Drops to Journeyman if your 7-day average falls under 55 min a day. Safe for the first 7 days after you reach it.');
   });
 
   it('the next-rank bar only follows the average', () => {

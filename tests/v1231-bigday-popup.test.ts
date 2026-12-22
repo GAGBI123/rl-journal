@@ -54,8 +54,8 @@ describe('which rank ups were won with one big day', () => {
     train(season, day(1), 85);
     games(data, season, day(1), 15); // Passionate
     const now = rankNow(data, day(1));
-    expect(now.level).toBe(5);
-    expect(wonWithBigDay(now, 5)).toBe(true);
+    expect(now.level).toBe(6); // 1.25: Passionate is rank 6
+    expect(wonWithBigDay(now, 6)).toBe(true);
   });
 
   it('the average: no', () => {
@@ -73,7 +73,7 @@ describe('which rank ups were won with one big day', () => {
 
 describe('the rank-up screen', () => {
   it('won with one big day: "Hard work pays off! Keep showing up!" first, then "Congratulations!"', () => {
-    const html = popup(5, true);
+    const html = popup(6, true);
     const hard = html.indexOf('Hard work pays off!');
     const keep = html.indexOf('Keep showing up!');
     const congrats = html.indexOf('<b>Congratulations!</b>');
@@ -85,7 +85,7 @@ describe('the rank-up screen', () => {
   });
 
   it('won with the average: the normal screen', () => {
-    const html = popup(5, false);
+    const html = popup(6, false);
     expect(html).toContain('Congratulations!');
     expect(html).toContain('You have now reached:');
     expect(html).not.toContain('Hard work pays off!');

@@ -86,12 +86,13 @@ describe('rank notifications', () => {
       train(season, day(n), 70);
       games(data, season, day(n), 5);
     }
-    const { state, notes } = rankNotes(rankNow(data, day(7)), told(season, 4, { date: day(6) }));
+    // Journeyman (rank 5 since 1.25) came on day 3 with the 3-day average.
+    const { state, notes } = rankNotes(rankNow(data, day(7)), told(season, 5, { date: day(6) }));
     expect(notes).toHaveLength(1);
     expect(notes[0].title).toBe('Ranked up to Passionate!');
     expect(notes[0].body).toContain('Next up: Grinder.');
     expect(notes[0].body).toContain('93% of the way there');
-    expect(state.level).toBe(5);
+    expect(state.level).toBe(6);
   });
 
   it('tells a drop and a new season', () => {

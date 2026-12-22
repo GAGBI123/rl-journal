@@ -215,7 +215,7 @@ describe('settings in 1.7', () => {
     expect(createDefaultData().settings.ignorePrivateMatches).toBe(false);
     const old = normalizeData({ version: 3, seasons: [], settings: { ignorePrivateMatches: true } });
     expect(old.settings.ignorePrivateMatches).toBe(false);
-    expect(old.settings.settingsRev).toBe(2);
+    expect(old.settings.settingsRev).toBe(3); // 1.25 made it 3
     // Turned on again by the user afterwards: stays on.
     const again = normalizeData({ ...old, settings: { ...old.settings, ignorePrivateMatches: true } });
     expect(again.settings.ignorePrivateMatches).toBe(true);

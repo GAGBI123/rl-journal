@@ -1,6 +1,6 @@
 // 1.17: an emblem for each rank. Drawn as SVG so they look sharp at any size. They get fancier as
-// you climb: hexagons → shields → a rocket medal → flame wings (1.20) → a horned beast (1.20) → a possessed
-// figure → winged globe → winged sword.
+// you climb: hexagons → shields → a rocket medal → a compass medal (1.25) → flame wings (1.20) → a horned
+// beast (1.20) → a possessed figure → winged globe → winged sword.
 import { useId, type ReactNode } from 'react';
 import { rankDef } from '../lib/ranks';
 
@@ -93,6 +93,17 @@ function rays(count: number, start: number, len: number, half: number) {
   return d;
 }
 const RAYS_LONG = rays(8, 0, 31.5, 1.7);
+
+/** 1.25 (Journeyman): `count` short ticks round a compass ring centred on (x, y), from radius r1 to r2. */
+function ticks(x: number, y: number, r1: number, r2: number, count: number) {
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    const a = (Math.PI * 2 * i) / count;
+    d += `M${(x + r1 * Math.sin(a)).toFixed(2)} ${(y - r1 * Math.cos(a)).toFixed(2)} L${(x + r2 * Math.sin(a)).toFixed(2)} ${(y - r2 * Math.cos(a)).toFixed(2)} `;
+  }
+  return d;
+}
+const JM_TICKS = ticks(32, 29, 22.6, 24.6, 16);
 const RAYS_SHORT = rays(8, 22.5, 26, 1.1);
 
 // 1.19: Possessed, traced over the owner's picture in a 780 × 780 box (scaled down to fit the emblem).
@@ -266,7 +277,62 @@ const ART: Art[] = [
       </g>
     </>
   ),
-  // 5 · Passionate (1.20, like the owner's picture): flame-coloured wings of six feathers round a ring
+  // 5 · Journeyman (1.25): an emerald compass medal on a ribbon: a guiding star over mountains and a
+  // winding road, for the journey.
+  (id, c) => (
+    <>
+      <defs>
+        {grad(`${id}sky`, '#0f4a3a', '#05201a')}
+        {grad(`${id}mtn`, '#5fe3a6', '#167a55')}
+        {grad(`${id}hill`, '#1b8a5e', '#0b4a33')}
+        {grad(`${id}road`, '#fff6d6', '#e8c062')}
+        {grad(`${id}rib`, '#34c98a', '#0b5a3d')}
+        {grad(`${id}gold`, '#fff6cf', '#e2ae2e')}
+        <clipPath id={`${id}disc`}>
+          <circle cx="32" cy="29" r="20" />
+        </clipPath>
+        <filter id={`${id}blur`} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.3" />
+        </filter>
+      </defs>
+      <path
+        d="M19.5 43 L13.5 58.5 L18.6 56 L21.2 61.5 L27.5 46.5 Z M44.5 43 L50.5 58.5 L45.4 56 L42.8 61.5 L36.5 46.5 Z"
+        fill={`url(#${id}rib)`}
+        stroke={c[1]}
+        strokeWidth="0.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="32" cy="29" r="25.6" fill={`url(#${id}f)`} stroke={c[2]} strokeWidth="1.4" />
+      <path d={JM_TICKS} stroke={c[2]} strokeOpacity="0.75" strokeWidth="1.1" strokeLinecap="round" />
+      <path d="M9.2 23 A23.6 23.6 0 0 1 54.8 23 C42 18.6 22 18.6 9.2 23 Z" fill="#fff" opacity="0.16" />
+      <circle cx="32" cy="29" r="20" fill={`url(#${id}sky)`} stroke={c[1]} strokeWidth="1" />
+      <g clipPath={`url(#${id}disc)`}>
+        <circle cx="19" cy="18" r="0.7" fill="#fff" opacity="0.8" />
+        <circle cx="45.5" cy="16.5" r="0.6" fill="#fff" opacity="0.7" />
+        <circle cx="41" cy="23" r="0.5" fill="#fff" opacity="0.6" />
+        <circle cx="23.5" cy="24.5" r="0.45" fill="#fff" opacity="0.55" />
+        <path d="M8 44 L20.5 30.5 L25.5 35.5 L33 25.5 L40.5 34 L44.5 30 L57 44 Z" fill={`url(#${id}mtn)`} />
+        <path
+          d="M33 25.5 L30 29.6 L31.7 29 L33 30.8 L34.5 29.1 L36 29.8 Z M20.5 30.5 L18.6 32.6 L20 32.2 L21 33.5 L22 32.4 L22.8 32.9 Z M44.5 30 L43 31.7 L44.2 31.4 L45 32.4 L45.8 31.5 L46.4 31.9 Z"
+          fill="#f2fff8"
+        />
+        <path d="M8 44 Q20 36.2 32 39.6 Q44 36.2 57 44 L57 52 L8 52 Z" fill={`url(#${id}hill)`} />
+        <path
+          d="M27 48 C29.5 44.5 34.8 43.6 33.5 40.4 C32.8 38.6 31.9 37.9 32.6 36.2 L33.2 36.2 C33 37.9 34 38.6 34.9 40.4 C36.8 44 33 45.2 37.5 48 Z"
+          fill={`url(#${id}road)`}
+        />
+      </g>
+      <circle className="rk-pulse" cx="32" cy="16.8" r="4.6" fill="#fff6c8" opacity="0.6" filter={`url(#${id}blur)`} />
+      <path d={star(32, 16.8, 6.4, 1.5, 4)} fill={`url(#${id}gold)`} stroke="#8a6200" strokeWidth="0.5" strokeLinejoin="round" />
+      <path d={star(32, 16.8, 3.4, 0.9, 4)} transform="rotate(45 32 16.8)" fill="#fff" opacity="0.85" />
+      <path d="M32 1.2 L34.3 5.6 L29.7 5.6 Z" fill={`url(#${id}gold)`} stroke="#8a6200" strokeWidth="0.5" strokeLinejoin="round" />
+      <path d="M15 45.5 Q32 51.5 49 45.5 L47.8 51.5 Q32 57 16.2 51.5 Z" fill={`url(#${id}rib)`} stroke={c[2]} strokeWidth="1" strokeLinejoin="round" />
+      <path d="M18 48.8 Q32 53.8 46 48.8" fill="none" stroke={c[2]} strokeOpacity="0.45" strokeWidth="0.6" strokeDasharray="1.2 1.2" />
+      <path d={sparkle(51, 12, 2.2)} fill="#fff" opacity="0.85" />
+      <path d={sparkle(12.5, 40, 1.6)} fill="#fff" opacity="0.7" />
+    </>
+  ),
+  // 6 · Passionate (1.20, like the owner's picture): flame-coloured wings of six feathers round a ring
   // that's open at the top, and a triangle with a flame in it, glowing in the middle.
   (id) => (
     <>
@@ -314,7 +380,7 @@ const ART: Art[] = [
       </g>
     </>
   ),
-  // 6 · Grinder (1.20, like the owner's picture, in white and light blue): big curled horns over a dark
+  // 7 · Grinder (1.20, like the owner's picture, in white and light blue): big curled horns over a dark
   // diamond, a beast's mask with glowing eyes, rings joined by bands, three bars on each side, a crest
   // on top and spikes below.
   (id) => (
@@ -398,7 +464,7 @@ const ART: Art[] = [
       </g>
     </>
   ),
-  // 7 · Possessed (1.18.1, figure redrawn in 1.19): a dark figure lit from behind, wild hair blown
+  // 8 · Possessed (1.18.1, figure redrawn in 1.19): a dark figure lit from behind, wild hair blown
   // upward, glowing eyes with cracks of light running through them, black flames rising around it, in
   // a red glow.
   (id, c) => (
@@ -452,7 +518,7 @@ const ART: Art[] = [
       <circle cx="32" cy="32" r="31.4" fill="none" stroke={c[0]} strokeWidth="0.6" opacity="0.5" />
     </>
   ),
-  // 8 · Ascended (1.19): a golden globe with a flame on a dark banner, a blade below, a star on top and
+  // 9 · Ascended (1.19): a golden globe with a flame on a dark banner, a blade below, a star on top and
   // big white-gold wings.
   (id, c) => (
     <>
@@ -502,7 +568,7 @@ const ART: Art[] = [
       <path d={star(32, 5.2, 3.8, 1.6)} fill={`url(#${id}f)`} stroke="#8a5a00" strokeWidth="0.5" strokeLinejoin="round" />
     </>
   ),
-  // 9 · Kami! (1.19, medal redrawn in 1.19.2): a sword through a thick golden medal with glowing pink
+  // 10 · Kami! (1.19, medal redrawn in 1.19.2): a sword through a thick golden medal with glowing pink
   // petals swirling round a bright star, sitting in a gold holder, white-gold wings, a crest of red
   // flames and a red glow.
   (id, c) => (

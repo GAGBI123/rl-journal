@@ -148,7 +148,7 @@ describe('scores logged by 1.7.0', () => {
     expect(data.matches[1].teamScore).toBeUndefined();
     expect(data.matches[1].opponentScore).toBeUndefined();
     expect(data.matches[1].result).toBe('loss');
-    expect(data.settings.settingsRev).toBe(2);
+    expect(data.settings.settingsRev).toBe(3); // 1.25 made it 3
     // New games after the update keep their scores.
     data.matches.push(match('2026-11-27T10:00:00.000Z') as any);
     expect(normalizeData(data).matches[2]).toMatchObject({ teamScore: 26 });
