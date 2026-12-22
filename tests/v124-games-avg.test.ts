@@ -92,7 +92,7 @@ describe('the ranked games average', () => {
   it('Grinder: 75 min and 5 games a day, not 4', () => {
     const r = rankOn(week(75, 5).data, 7);
     expect(r.level).toBe(6);
-    expect(r.events.at(-1)).toEqual({ date: day(7), from: 5, to: 6, how: 'avg' });
+    expect(r.events.at(-1)).toEqual({ date: day(7), from: 4, to: 6, how: 'avg' }); // straight past Passionate
     expect(rankOn(week(75, 4).data, 7).level).toBe(5);
   });
 
