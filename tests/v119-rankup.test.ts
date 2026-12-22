@@ -33,10 +33,11 @@ describe('rank emblems', () => {
   });
 
   it('Ascended and Kami! have a wing on each side (one drawn, one mirrored)', () => {
-    // Feathers in the drawn wing: 1.19.2 Ascended = 8 long + 7 short (tall wing), Kami! = 8 long + 5 short.
+    // Paths in the drawn wing: 1.19.2 Ascended = 8 long + 7 short feathers; 1.19.3 Kami! = 8 feathers, each
+    // with its white shine.
     for (const [level, feathers] of [
       [8, 15],
-      [9, 13],
+      [9, 16],
     ]) {
       const out = svg(level);
       expect(out).toContain('<use');

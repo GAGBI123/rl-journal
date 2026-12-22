@@ -27,13 +27,14 @@ const ROSETTE = star(32, 32, 30, 26.5, 16);
 
 /**
  * One feather: a long leaf from (x, y) pointing `deg` degrees (0 = right, 180 = left, 270 = up). With
- * `bend` the tip curls round (clockwise) by that share of its length.
+ * `bend` the tip curls round (clockwise) by that share of its length; `shift` moves it sideways (the same
+ * way), for a shine along one edge.
  */
-function feather(x: number, y: number, deg: number, len: number, w: number, bend = 0) {
+function feather(x: number, y: number, deg: number, len: number, w: number, bend = 0, shift = 0) {
   const a = (deg * Math.PI) / 180;
   const cos = Math.cos(a);
   const sin = Math.sin(a);
-  const p = (u: number, v: number) => `${(x + u * cos - v * sin).toFixed(2)} ${(y + u * sin + v * cos).toFixed(2)}`;
+  const p = (u: number, v: number) => `${(x + u * cos - (v + shift) * sin).toFixed(2)} ${(y + u * sin + (v + shift) * cos).toFixed(2)}`;
   const b = bend * len;
   return `M${p(0, -w * 0.3)} C${p(len * 0.35, -w * 0.62 + b * 0.12)} ${p(len * 0.78, -w * 0.52 + b * 0.6)} ${p(len, b)} C${p(len * 0.84, w * 0.4 + b * 0.55)} ${p(len * 0.35, w * 0.6 + b * 0.1)} ${p(0, w * 0.3)} Z`;
 }
@@ -41,17 +42,21 @@ function feather(x: number, y: number, deg: number, len: number, w: number, bend
 /**
  * 1.19.2 (Ascended): a tall left wing that hugs the middle, like a laurel. Feathers are rooted along a
  * curve from the bottom (`from`) to the top (`to`) and turn from `degFrom` to `degTo`; the top one is
- * drawn first so each feather overlaps the one above it.
+ * drawn first so each feather overlaps the one above it. With `shine` (1.19.3, Kami!) every feather is
+ * followed by a thin white shine along its edge: the list goes feather, shine, feather, shine…
  */
-function tallWing(from: [number, number], ctrl: [number, number], to: [number, number], degFrom: number, degTo: number, lens: number[], w: number, bend: number) {
+function tallWing(from: [number, number], ctrl: [number, number], to: [number, number], degFrom: number, degTo: number, lens: number[], w: number, bend: number, shine = false) {
   const n = lens.length;
   return lens
     .map((len, i) => {
       const t = n > 1 ? i / (n - 1) : 0;
       const q = (k: 0 | 1) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * ctrl[k] + t * t * to[k];
-      return feather(q(0), q(1), degFrom + (degTo - degFrom) * t, len, w, bend);
+      const deg = degFrom + (degTo - degFrom) * t;
+      const f = feather(q(0), q(1), deg, len, w, bend);
+      return shine ? [f, feather(q(0), q(1), deg, len * 0.9, w * 0.42, bend, w * 0.2)] : [f];
     })
-    .reverse();
+    .reverse()
+    .flat();
 }
 const ASC_WING_BACK = tallWing([22.5, 49], [15, 36], [21.5, 21], 160, 245, [8, 10, 11, 12, 12, 11.5, 10.5, 9], 4.6, 0.12);
 const ASC_WING_FRONT = tallWing([24, 47], [19.5, 35], [23.5, 24], 168, 240, [6, 7.5, 8.5, 9, 9, 8.5, 7.5], 4, 0.1);
@@ -72,28 +77,9 @@ function petals(x: number, y: number, count: number, start: number, len: number,
 const KAMI_PETALS_BACK = petals(32, 35.5, 8, 0, 9.6, 2.7, 0.14);
 const KAMI_PETALS_FRONT = petals(32, 35.5, 8, 22.5, 6.4, 2.2, 0.14);
 
-/** A left wing: a fan of feathers from one point, each [direction, length, width]. */
-function wing(x: number, y: number, list: [number, number, number][]) {
-  return list.map(([deg, len, w]) => feather(x, y, deg, len, w));
-}
-// 1.19: Kami!'s wings: the long feathers at the back and the short ones in front.
-const WING_BACK = wing(25, 34, [
-  [236, 21, 5.6],
-  [224, 23.5, 6],
-  [212, 24, 6.2],
-  [200, 23, 6.2],
-  [188, 21.5, 6],
-  [176, 19, 5.8],
-  [164, 16, 5.4],
-  [152, 13, 5],
-]);
-const WING_FRONT = wing(25.5, 35, [
-  [226, 11, 4.4],
-  [208, 12, 4.8],
-  [190, 11.5, 4.8],
-  [174, 10, 4.6],
-  [158, 8, 4.2],
-]);
+// 1.19.3: Kami!'s wings, like the owner's picture: a tall, rounded fan of long two-tone feathers coming
+// out from behind the medal.
+const KAMI_WING = tallWing([24, 46.5], [16.5, 37], [22, 26], 170, 245, [12, 15, 17, 18, 18, 17, 15, 12.5], 6.4, 0.2, true);
 
 /** Thin rays out from the middle, one every 360 / count degrees starting at `start`. */
 function rays(count: number, start: number, len: number, half: number) {
@@ -359,8 +345,7 @@ const ART: Art[] = [
     <>
       <defs>
         {grad(`${id}gold`, '#fff0b0', '#e0a400')}
-        {grad(`${id}wb`, '#ffffff', '#ffe2a8')}
-        {grad(`${id}wf`, '#fff6dc', '#ffae6e')}
+        {grad(`${id}wb`, '#ffb35a', '#d0202a')}
         {grad(`${id}blade`, '#fff6d0', '#ff9a2e')}
         {grad(`${id}crest`, '#ffcf70', '#b0000f')}
         {grad(`${id}red`, '#ff8a8a', '#c0101e')}
@@ -405,13 +390,10 @@ const ART: Art[] = [
         strokeWidth="0.6"
         strokeLinejoin="round"
       />
-      <g transform="translate(0 3)">
-        <g id={`${id}wing`} stroke={c[1]} strokeOpacity="0.8" strokeWidth="0.7" strokeLinejoin="round">
-          {WING_BACK.map((d, i) => <path key={i} d={d} fill={`url(#${id}wb)`} />)}
-          {WING_FRONT.map((d, i) => <path key={'f' + i} d={d} fill={`url(#${id}wf)`} />)}
-        </g>
-        <use href={`#${id}wing`} transform="matrix(-1 0 0 1 64 0)" />
+      <g id={`${id}wing`} stroke={c[1]} strokeOpacity="0.8" strokeWidth="0.6" strokeLinejoin="round">
+        {KAMI_WING.map((d, i) => (i % 2 ? <path key={i} d={d} fill="#fff8ec" stroke="none" opacity="0.9" /> : <path key={i} d={d} fill={`url(#${id}wb)`} />))}
       </g>
+      <use href={`#${id}wing`} transform="matrix(-1 0 0 1 64 0)" />
       <path d="M29.4 19 H34.6 V51 L32 62.5 L29.4 51 Z" fill="none" stroke={c[0]} strokeWidth="3" filter={`url(#${id}blur)`} />
       <path d="M29.4 19 H34.6 V51 L32 62.5 L29.4 51 Z" fill={`url(#${id}blade)`} stroke="#8a2a00" strokeWidth="0.6" strokeLinejoin="round" />
       <path d="M32 21 V59" stroke="#fff" strokeWidth="0.6" opacity="0.8" />
