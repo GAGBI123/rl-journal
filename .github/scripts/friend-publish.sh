@@ -45,6 +45,8 @@ fi
 
 # The checks before the pull request: once that is there, this commit isn't looked at again.
 gh workflow run build.yml --ref "$BRANCH"
+gh api "repos/$GH_REPO/statuses/$COMMIT" --silent -f state=pending -f context='Build (tests, Windows, Linux, CachyOS)' \
+  -f description='Running' -f target_url="https://github.com/$GH_REPO/actions/workflows/build.yml?query=branch%3A${BRANCH/\//%2F}"
 
 [ -z "$open_issue" ] || printf '\nCloses #%s\n' "$open_issue" >> "$body"
 if ! url="$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$body" 2> "$log")"; then

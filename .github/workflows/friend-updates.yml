@@ -8,28 +8,34 @@
 # Their code is not run here: this job can write to the repo, so it only uses git and text. The tests, builds and
 # Linux checks run in build.yml on the new branch, which can only read. The branch always has our build.yml.
 # So keep secrets and write access out of the jobs that build.yml runs on a branch.
+#
+# GitHub doesn't show a build started from here in the pull request's checks, so its result is added as a status.
 name: Friend updates
 
 on:
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: ['friend/**']
 
 permissions: {}
 
-concurrency:
-  group: friend-updates
-
 jobs:
   look:
-    if: github.repository == 'GAGBI123/rl-journal'
+    if: github.repository == 'GAGBI123/rl-journal' && github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: friend-updates
     permissions:
       contents: write # push the branch friend/<commit>
       pull-requests: write
       issues: write
       actions: write # start build.yml on the branch (a pull request opened from here doesn't start it)
+      statuses: write # show in the pull request that it runs
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
@@ -56,3 +62,21 @@ jobs:
           TITLE: ${{ steps.merge.outputs.title }}
           COMMIT: ${{ steps.merge.outputs.commit }}
         run: bash .github/scripts/friend-publish.sh "$RUNNER_TEMP/friend/body.md"
+
+  build-result:
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Show the result in the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RESULT: ${{ github.event.workflow_run.conclusion }}
+          URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          state=failure
+          if [ "$RESULT" = success ]; then state=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" --silent -f state="$state" -f context='Build (tests, Windows, Linux, CachyOS)' -f description="Result: $RESULT" -f target_url="$URL"
