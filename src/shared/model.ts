@@ -212,9 +212,26 @@ export interface AppNotification {
   title: string;
   body: string;
   read: boolean;
-  kind: 'sync' | 'info' | 'error';
+  /** 'rank' (1.21): rank ups, drops and progress toward the next rank. */
+  kind: 'sync' | 'info' | 'error' | 'rank';
   /** Optional navigation target. */
   target?: { seasonId: string; dayId?: string };
+  /** 1.21: a page to open instead. */
+  page?: 'ranks';
+}
+
+/**
+ * 1.21: what the notifications last said about your rank, so nothing is said twice (also after a
+ * restart). Kept in the settings.
+ */
+export interface RankNotifyState {
+  seasonId?: string;
+  level: number;
+  /** Highest progress step (25 / 50 / 75 / 90 %) toward the next rank told with the average, this climb. */
+  avgStep: number;
+  /** Highest step told with one big day of training + ranked games, on `date`. */
+  dayStep: number;
+  date?: string;
 }
 
 export interface LocalPlayer {
@@ -236,6 +253,8 @@ export interface Settings {
   /** Record wins and losses for auto-logged Honor Duels. */
   trackResultsHonorDuel: boolean;
   systemNotifications: boolean;
+  /** 1.21: what the notifications last said about your rank (unset until the first time). */
+  rankNotify?: RankNotifyState;
   closeToTray: boolean;
   /** Start when the user logs in (Windows and Linux). */
   startWithWindows: boolean;

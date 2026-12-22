@@ -146,6 +146,9 @@ export function normalizeData(raw: any): AppData {
   const profile = cleanProfile(raw.profile);
   if (profile) data.profile = profile;
   for (const k of REMOVED_SETTINGS) delete (data.settings as any)[k];
+  // 1.21: what the notifications last said about your rank: dropped if it's not readable.
+  const rn = (data.settings as any).rankNotify;
+  if (rn !== undefined && (!rn || typeof rn !== 'object' || typeof rn.level !== 'number')) delete data.settings.rankNotify;
   // 1.7: private matches are logged unless the user turns that off (they were ignored by default before).
   const rev = typeof raw.settings?.settingsRev === 'number' ? raw.settings.settingsRev : 0;
   if (rev < 1) data.settings.ignorePrivateMatches = false;

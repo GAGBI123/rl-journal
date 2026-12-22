@@ -5,7 +5,7 @@
 // count: anything typed in (or ticked off) by hand doesn't.
 // 1.18: the first ranks use a 3-day average; Possessed and Ascended are judged on the last 2 days and
 // Kami! on the last day (and are only safe that long after you reach them).
-import type { AppData, Entry, Season } from '../../shared/model';
+import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
 
@@ -280,6 +280,9 @@ export interface NextRankProgress {
   next: RankDef;
   /** 0–1: how far along the closer of the two ways up is. */
   share: number;
+  /** 0–1: how far along each way is (1.21). */
+  avgShare: number;
+  dayShare: number;
   /** The closer way: the average over `avgDays` days, or one big day (training + ranked games). */
   way: 'avg' | 'day';
   avgDays: number;
@@ -297,12 +300,78 @@ export function nextRankProgress(now: RankNow): NextRankProgress | undefined {
   const next = rankDef(now.level + 1);
   const avgDays = next.avgDays ?? MAX_AVG_DAYS;
   const avg = rankAvg(rank, avgDays);
-  const avgShare = avg !== undefined && next.avg ? avg / next.avg : 0;
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  const avgShare = clamp(avg !== undefined && next.avg ? avg / next.avg : 0);
   const { minutes, games } = rank.today;
   // One big day needs both the training and the games: it's as far along as the one that's behind.
-  const dayShare = next.dayMinutes ? Math.min(minutes / next.dayMinutes, next.dayGames ? games / next.dayGames : 1) : 0;
+  const dayShare = clamp(next.dayMinutes ? Math.min(minutes / next.dayMinutes, next.dayGames ? games / next.dayGames : 1) : 0);
   const way = dayShare > avgShare ? 'day' : 'avg';
-  return { next, share: Math.min(1, Math.max(0, avgShare, dayShare)), way, avgDays, avg, minutes, games };
+  return { next, share: Math.max(avgShare, dayShare), avgShare, dayShare, way, avgDays, avg, minutes, games };
+}
+
+/** 1.21: the progress steps toward the next rank that get a notification. */
+export const PROGRESS_STEPS = [25, 50, 75, 90];
+
+/** The highest step reached with this share (0 below the first step). */
+export function progressStep(share: number): number {
+  const pct = Math.floor(share * 100 + 1e-9);
+  let step = 0;
+  for (const s of PROGRESS_STEPS) if (pct >= s) step = s;
+  return step;
+}
+
+export type RankNote = Pick<AppNotification, 'title' | 'body'>;
+
+/**
+ * 1.21: what to tell the player about their rank in the notifications, since what they were last told
+ * (`before`). A rank up, a drop, a new season, or a new progress step toward the next rank: the
+ * average's steps once per climb, one big day's steps once per day. Returns what to remember next time.
+ * The first time (nothing remembered yet) only says how far along you already are.
+ */
+export function rankNotes(now: RankNow, before: RankNotifyState | undefined): { state: RankNotifyState; notes: RankNote[] } {
+  const p = nextRankProgress(now);
+  const date = now.rank?.lastDate;
+  const avgStep = p ? progressStep(p.avgShare) : 0;
+  const dayStep = p ? progressStep(p.dayShare) : 0;
+  const state: RankNotifyState = { seasonId: now.season?.id, level: now.level, avgStep, dayStep, date };
+  const notes: RankNote[] = [];
+  const def = rankDef(now.level);
+  const prev = before && typeof before === 'object' && typeof before.level === 'number' ? before : undefined;
+
+  const progress = (way: 'avg' | 'day'): RankNote | undefined => {
+    if (!p) return undefined;
+    const { next } = p;
+    const step = way === 'avg' ? avgStep : dayStep;
+    return {
+      title: `${step}% of the way to ${next.name}`,
+      body:
+        way === 'avg'
+          ? `Your ${p.avgDays}-day average is ${Math.floor(p.avg ?? 0)} of ${next.avg} min of timed training a day.`
+          : `One big day: ${Math.floor(p.minutes)} of ${next.dayMinutes} min of timed training and ${p.games} of ${next.dayGames} ranked games today.`,
+    };
+  };
+  const add = (n: RankNote | undefined) => n && notes.push(n);
+
+  if (!prev) {
+    if (avgStep || dayStep) add(progress(avgStep >= dayStep ? 'avg' : 'day'));
+  } else if (prev.seasonId !== state.seasonId) {
+    if (now.live) add({ title: `New season: you start as ${def.name}`, body: 'Train to climb back up.' });
+  } else if (now.level > prev.level) {
+    const ahead = p && p.share >= 0.25 ? ` You're already ${Math.floor(p.share * 100)}% of the way there.` : ' Keep training to climb higher.';
+    add({ title: `Ranked up to ${def.name}!`, body: p ? `Next up: ${p.next.name}.${ahead}` : 'The highest rank there is. Now hold on to it.' });
+  } else if (now.level < prev.level) {
+    add({ title: `You dropped to ${def.name}`, body: `Train a little more to climb back to ${rankDef(now.level + 1).name}.` });
+  } else {
+    // Same rank: only steps higher than what was already told (big-day steps start over each day).
+    const toldAvg = num(prev.avgStep);
+    const toldDay = prev.date === date ? num(prev.dayStep) : 0;
+    state.avgStep = Math.max(avgStep, toldAvg);
+    state.dayStep = Math.max(dayStep, toldDay);
+    const newAvg = avgStep > toldAvg ? avgStep : 0;
+    const newDay = dayStep > toldDay ? dayStep : 0;
+    if (newAvg || newDay) add(progress(newAvg >= newDay ? 'avg' : 'day'));
+  }
+  return { state, notes };
 }
 
 /** 59.9 → "59 min": rounded down, so it never shows a number that isn't reached yet. */

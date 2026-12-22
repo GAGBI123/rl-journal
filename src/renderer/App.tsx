@@ -15,14 +15,14 @@ import { RoutinesPage } from './pages/RoutinesPage';
 import { AboutPage } from './pages/AboutPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RanksPage } from './pages/RanksPage';
-import { rankDef, rankNow } from './lib/ranks';
+import { rankDef, rankNotes, rankNow } from './lib/ranks';
 import { applyTheme } from './lib/theme';
 import logo from '../../build/icon.svg';
 import { canEndDay, currentDate, dayForDate, dayNumber, findSeason, reopenableDate, seasonLabel } from './lib/journal';
 import { endCurrentDay, reopenEndedDay } from './components/DayTools';
 import { relativeTime, todayISO } from './lib/dates';
 import { playlistInfo } from '../shared/playlists';
-import { accountForPlayer } from './lib/sync';
+import { accountForPlayer, notify } from './lib/sync';
 
 function Sidebar() {
   const view = useStore((s) => s.view);
@@ -222,7 +222,7 @@ function Notifications() {
               )}
             </div>
           </div>
-          {notifications.length === 0 && <div className="muted small" style={{ padding: '10px 10px 16px' }}>No notifications yet. Synced games will show up here.</div>}
+          {notifications.length === 0 && <div className="muted small" style={{ padding: '10px 10px 16px' }}>No notifications yet. Synced games and your rank progress will show up here.</div>}
           {notifications.slice(0, 40).map((n) => (
             <div
               key={n.id}
@@ -232,7 +232,10 @@ function Notifications() {
                   const x = d.notifications.find((y) => y.id === n.id);
                   if (x) x.read = true;
                 });
-                if (n.target) {
+                if (n.page === 'ranks') {
+                  navigate({ name: 'ranks' });
+                  setOpen(false);
+                } else if (n.target) {
                   const season = findSeason(useStore.getState().data, n.target.seasonId);
                   if (season) {
                     const day = n.target.dayId && season.days.find((x) => x.id === n.target!.dayId);
@@ -243,7 +246,7 @@ function Notifications() {
               }}
             >
               <div className="n-icon">
-                {n.kind === 'error' ? <TriangleAlert size={15} /> : n.kind === 'sync' ? <CheckCircle2 size={15} /> : <Info size={15} />}
+                {n.kind === 'error' ? <TriangleAlert size={15} /> : n.kind === 'sync' ? <CheckCircle2 size={15} /> : n.kind === 'rank' ? <Medal size={15} /> : <Info size={15} />}
               </div>
               <div style={{ minWidth: 0 }}>
                 <div className="n-title">{n.title}</div>
@@ -420,6 +423,19 @@ function RankWatcher() {
       toast({ kind: 'info', title: `You dropped to ${r.name}`, body: 'Train a little more to climb back.', view: { name: 'ranks' } });
     }
   }, [now, toast, showRankUp]);
+
+  // 1.21: rank ups, drops, a new season and progress toward the next rank also go to the notifications,
+  // each told once (what was told is kept in the settings, so it isn't told again after a restart).
+  const mutate = useStore((s) => s.mutate);
+  const told = data.settings.rankNotify;
+  useEffect(() => {
+    const { state, notes } = rankNotes(now, told);
+    if (!notes.length && JSON.stringify(state) === JSON.stringify(told ?? null)) return;
+    mutate((d) => {
+      for (const n of notes) notify(d, { kind: 'rank', page: 'ranks', ...n });
+      d.settings.rankNotify = state;
+    });
+  }, [now, told, mutate]);
   return null;
 }
 

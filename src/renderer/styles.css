@@ -1032,6 +1032,12 @@ select.input option {
   color: var(--good-text);
 }
 
+/* 1.21: rank ups, drops and progress toward the next rank. */
+.notif.rank .n-icon {
+  background: color-mix(in srgb, var(--orange) 15%, transparent);
+  color: var(--orange);
+}
+
 .notif.unread .n-title::after {
   content: '';
   display: inline-block;
