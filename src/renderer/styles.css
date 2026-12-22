@@ -4870,7 +4870,7 @@ button.badge.open-badge:hover {
 .title-pop-head {
   margin: 6px 0 0;
   font-family: var(--font-display);
-  font-size: 42px;
+  font-size: 36px;
   font-weight: 300;
   line-height: 1.1;
   letter-spacing: 0.07em;
@@ -4925,9 +4925,10 @@ button.badge.open-badge:hover {
 .profile-title .ptitle {
   font-size: 14px;
 }
+/* 1.27.1: wide enough for "SEASON 21 POSSESSED". */
 .title-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 10px;
   margin-top: 12px;
 }
@@ -4958,6 +4959,9 @@ button.badge.open-badge:hover {
     radial-gradient(ellipse at 50% 130%, color-mix(in srgb, var(--tc) 22%, transparent), transparent 70%),
     #0f1115;
   cursor: pointer;
+}
+.title-tile-plate .ptitle {
+  font-size: 15px;
 }
 .title-tile-plate:focus-visible {
   outline: 2px solid var(--tc);

@@ -1,6 +1,6 @@
-// 1.27 (owner's wish): ranked reward titles, like the season titles in Rocket League ("S21 GRINDER").
+// 1.27 (owner's wish): ranked reward titles, like the season titles in Rocket League ("SEASON 21 GRINDER").
 // Hold Grinder, Possessed, Ascended or Kami! (or any rank above it) for 7 days in a row in a season and you
-// earn that rank's title for that season: "S<season number> <RANK>", each rank in its own colour. Worked out
+// earn that rank's title for that season: "SEASON <number> <RANK>" (1.27.1, owner's wish: "SEASON", not "S"), each rank in its own colour. Worked out
 // from the rank history like the ranks themselves; only what you show (`profile.title`) and which titles were
 // already announced (`settings.titlesSeen`) are saved. A day counts once it's over (until then a rank can
 // still drop that day), going by the rank you had at the end of it.
@@ -29,13 +29,13 @@ export interface PlayerTitle {
   seasonId?: string;
   /** The day that made it 7 in a row (unset for the tester's titles). */
   date?: string;
-  /** "S21 GRINDER". */
+  /** "SEASON 21 GRINDER". */
   text: string;
 }
 
-/** "S21 GRINDER", "S21 KAMI!". */
+/** "SEASON 21 GRINDER", "SEASON 21 KAMI!". */
 export function titleText(season: number, level: number) {
-  return `S${season} ${rankDef(level).name.toUpperCase()}`;
+  return `SEASON ${season} ${rankDef(level).name.toUpperCase()}`;
 }
 
 /** Whether a profile name is the tester's (spaces around it and how the è is typed don't matter). */

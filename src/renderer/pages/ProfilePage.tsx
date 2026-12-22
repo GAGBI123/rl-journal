@@ -1,6 +1,6 @@
 // 1.15: Profile: a name, a picture and how many hours went into each training activity.
 // 1.17: your rank (emblem and name) next to the name.
-// 1.27 (owner's wish): Titles: the ranked reward titles you earned ("S21 GRINDER"); pick one to show under
+// 1.27 (owner's wish): Titles: the ranked reward titles you earned ("SEASON 21 GRINDER"); pick one to show under
 // your name, click one to see its "New item" screen again. Still to earn this season: shown greyed out.
 import { useMemo, useRef, useState } from 'react';
 import { Award, CalendarDays, Camera, Clock, Dumbbell, Lock, Trash2, Trophy, UserRound } from 'lucide-react';

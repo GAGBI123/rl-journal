@@ -69,7 +69,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Your **profile picture** and **name**. The picture also shows in the top-right corner; click it to open your profile.
 - **Training hours per activity** (Free play, Dribbling, …), all time or per season, with totals: hours trained, days trained, hours per training day and your most trained activity.
 - Your **rank** (emblem and name) next to your name.
-- **Titles**: the ranked reward titles you earned (like *S21 GRINDER*); pick one to show under your name.
+- **Titles**: the ranked reward titles you earned (like *SEASON 21 GRINDER*); pick one to show under your name.
 
 ### Ranks
 
@@ -81,7 +81,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - **Possessed, Ascended and Kami!**: if you want to enter the domain of the gods, you should figure out how to do so yourself!
 - Every new season starts **3 ranks below** where you finished.
 - The **Ranks** page shows your rank, what the next rank needs, how to keep yours, every rank and your rank history per season. You get a message when you rank up or drop.
-- **Ranked reward titles**: hold Grinder, Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn its title for that season, like *S21 GRINDER*, each rank in its own colour. A "New item" screen shows your name with your new title; show it on your Profile.
+- **Ranked reward titles**: hold Grinder, Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn its title for that season, like *SEASON 21 GRINDER*, each rank in its own colour. A "New item" screen shows your name with your new title; show it on your Profile.
 
 ### Training routines
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
