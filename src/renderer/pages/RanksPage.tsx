@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, CalendarDays, Crown, Info, Lock, Medal, ShieldCheck
 import { useStore } from '../store';
 import { currentDate, seasonLabel } from '../lib/journal';
 import { addDays, diffDays, formatDate, todayISO } from '../lib/dates';
-import { RANKS, SEASON_RESET, TOP_LEVEL, fmtAvg, holdText, rankAvg, rankCheck, rankDef, rankNow, reachText, type RankDef, type RankEvent, type SeasonRank } from '../lib/ranks';
+import { RANKS, SEASON_RESET, TOP_LEVEL, fmtAvg, holdText, rankAvg, rankCheck, rankDef, rankNow, reachText, wonWithBigDay, type RankDef, type RankEvent, type SeasonRank } from '../lib/ranks';
 import { RankEmblem } from '../components/RankEmblem';
 import { EmptyState } from '../components/ui';
 
@@ -74,7 +74,7 @@ export function RanksPage() {
       <div className="card rank-hero" style={rkStyle(def)}>
         {now.level > 1 ? (
           // 1.19: click your emblem to see the "Congratulations!" screen again.
-          <button className="rank-replay" onClick={() => showRankUp(now.level)}>
+          <button className="rank-replay" onClick={() => showRankUp(now.level, wonWithBigDay(now, now.level))}>
             <RankEmblem level={now.level} size={136} animated title={`${def.name}: click to see your rank-up screen again`} />
           </button>
         ) : (

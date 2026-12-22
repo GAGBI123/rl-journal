@@ -4557,6 +4557,21 @@ button.badge.open-badge:hover {
   font-size: 18px;
   color: #a7aeb6;
 }
+/* 1.23.1: "Keep showing up!" under "Hard work pays off!" (rank won with one big day). */
+.rankup-keep {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--rk, #fff);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.rankup-sub b {
+  color: #fff;
+}
+.rankup-keep + .rankup-sub {
+  margin-top: 10px;
+}
 .rankup-main {
   display: flex;
   align-items: center;

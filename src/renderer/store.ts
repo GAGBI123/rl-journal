@@ -39,6 +39,8 @@ interface State {
   toasts: Toast[];
   /** 1.19: the rank the "Congratulations!" screen shows, or null when it's closed. */
   rankUp: number | null;
+  /** 1.23.1: that rank was won with one big day (the screen starts with "Hard work pays off!"). */
+  rankUpBigDay: boolean;
   /** The custom app icon (data URL), or null for the built-in one. */
   appIcon: string | null;
   navigate: (v: View, opts?: { replace?: boolean }) => void;
@@ -47,7 +49,7 @@ interface State {
   replaceData: (data: AppData) => void;
   toast: (t: Omit<Toast, 'id'>) => void;
   dismissToast: (id: string) => void;
-  showRankUp: (level: number) => void;
+  showRankUp: (level: number, bigDay?: boolean) => void;
   closeRankUp: () => void;
 }
 
@@ -79,6 +81,7 @@ export const useStore = create<State>((set, get) => ({
   timer: null,
   toasts: [],
   rankUp: null,
+  rankUpBigDay: false,
   appIcon: null,
   navigate: (v, opts) =>
     set((s) => ({
@@ -106,8 +109,8 @@ export const useStore = create<State>((set, get) => ({
     setTimeout(() => get().dismissToast(id), t.kind === 'error' ? 9000 : 6000);
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-  showRankUp: (level) => set({ rankUp: level }),
-  closeRankUp: () => set({ rankUp: null }),
+  showRankUp: (level, bigDay = false) => set({ rankUp: level, rankUpBigDay: bigDay }),
+  closeRankUp: () => set({ rankUp: null, rankUpBigDay: false }),
 }));
 
 // Durations everywhere follow Settings → Appearance → Times. Runs before React re-renders.

@@ -315,6 +315,15 @@ export function rankNow(data: AppData, today: string): RankNow {
   return { level, season, rank, live: !!going, nextStart: Math.max(1, level - SEASON_RESET), all };
 }
 
+/**
+ * 1.23.1: whether `level` was last reached with one big day this season (the rank-up screen then starts
+ * with "Hard work pays off! Keep showing up!").
+ */
+export function wonWithBigDay(now: RankNow, level: number): boolean {
+  const up = [...(now.rank?.events ?? [])].reverse().find((e) => e.to === level && e.how !== 'drop');
+  return up?.how === 'day';
+}
+
 /** 1.20: how close you are to the next rank (for the bar on the day page). */
 export interface NextRankProgress {
   next: RankDef;

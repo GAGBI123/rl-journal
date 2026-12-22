@@ -15,7 +15,7 @@ import { RoutinesPage } from './pages/RoutinesPage';
 import { AboutPage } from './pages/AboutPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RanksPage } from './pages/RanksPage';
-import { rankDef, rankNotes, rankNow } from './lib/ranks';
+import { rankDef, rankNotes, rankNow, wonWithBigDay } from './lib/ranks';
 import { applyTheme } from './lib/theme';
 import logo from '../../build/icon.svg';
 import { canEndDay, currentDate, dayForDate, dayNumber, findSeason, reopenableDate, seasonLabel } from './lib/journal';
@@ -417,8 +417,9 @@ function RankWatcher() {
     if (before.season !== now.season?.id) {
       if (now.live) toast({ kind: 'info', title: `New season: you start as ${r.name}`, body: 'Train to climb back up.', view: { name: 'ranks' } });
     } else if (now.level > before.level) {
-      // 1.19: a rank up gets the big "Congratulations!" screen instead of a toast.
-      showRankUp(now.level);
+      // 1.19: a rank up gets the big "Congratulations!" screen instead of a toast (1.23.1: its words say
+      // "Hard work pays off!" first when the rank was won with one big day).
+      showRankUp(now.level, wonWithBigDay(now, now.level));
     } else {
       toast({ kind: 'info', title: `You dropped to ${r.name}`, body: 'Train a little more to climb back.', view: { name: 'ranks' } });
     }
