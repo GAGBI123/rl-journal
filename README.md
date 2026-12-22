@@ -75,7 +75,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 - **10 ranks**, each with its own emblem: Not Invested, Casual, Rookie Trainer, Enthusiast, Journeyman, Passionate, Grinder, Possessed, Ascended and Kami!.
 - Climb with your **training average** (the last 3 days for Casual, Rookie Trainer, Enthusiast and Journeyman, the last 7 days for Passionate and Grinder). Reach a higher rank's average and you jump straight to it.
-- **Grinder** also needs an average of 5 **ranked games** a day over those 7 days. Only ranked games the app logged from Rocket League count. Keeping a rank only needs training.
+- **Passionate** and **Grinder** also need an average of **ranked games** a day over those 7 days (Passionate: 3 a day, Grinder: 8 a day). Only ranked games the app logged from Rocket League count. Keeping a rank only needs training.
 - Only training timed with the **timer or stopwatch** (routine items run with their timer included) counts. Time typed in by hand doesn't.
 - The ranks up to Enthusiast can't be lost during a season. Journeyman, Passionate and Grinder drop one rank if your average falls more than 5 min a day under what they need (Journeyman: your last 3 days; Passionate and Grinder: your last 7 days). Never below Enthusiast. A rank you just reached is safe for as long as it's judged on (Journeyman: 3 days, Passionate and Grinder: 7).
 - **Possessed, Ascended and Kami!**: if you want to enter the domain of the gods, you should figure out how to do so yourself!

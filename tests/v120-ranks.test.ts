@@ -71,19 +71,25 @@ describe('progress toward the next rank', () => {
 
   it('points at the rank above the one you have', () => {
     const { data, season } = setup();
-    train(season, day(1), 85); // one big day for Passionate
-    games(data, season, day(1), 15);
-    const now = rankNow(data, day(1));
+    // 1.28: one big day is switched off, so Passionate with the average: 60 min and 3 ranked games a day for 7 days.
+    for (let n = 1; n <= 7; n++) {
+      train(season, day(n), 60);
+      games(data, season, day(n), 3);
+    }
+    const now = rankNow(data, day(7));
     expect(now.level).toBe(6);
     expect(nextRankProgress(now)!.next.name).toBe('Grinder');
   });
 
   it('is gone at the top rank and when the season is over', () => {
     const { data, season } = setup();
-    train(season, day(1), 120);
-    games(data, season, day(1), 22);
-    expect(rankNow(data, day(1)).level).toBe(10);
-    expect(nextRankProgress(rankNow(data, day(1)))).toBeUndefined();
+    // 1.28: Kami! with the average (one big day is switched off): 120 min and 20 ranked games a day for 7 days.
+    for (let n = 1; n <= 7; n++) {
+      train(season, day(n), 120);
+      games(data, season, day(n), 20);
+    }
+    expect(rankNow(data, day(7)).level).toBe(10);
+    expect(nextRankProgress(rankNow(data, day(7)))).toBeUndefined();
 
     const other = setup();
     other.season.status = 'closed';

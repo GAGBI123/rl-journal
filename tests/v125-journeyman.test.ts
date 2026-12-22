@@ -3,12 +3,13 @@
 // lost during a season. The ranks above it moved up one place, and so does what the notifications last said.
 // 1.26 (owner's wish): Journeyman can be lost (under 35 min on the 3-day average) and its emblem is diamond
 // coloured; those tests are in v126-gods.test.ts, the ones here were changed for it.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// 1.28: one big day is switched off in the app; switched back on here for the big-day tests.
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { addToDay, createDefaultData, createSeason, newEntry, normalizeData } from '../src/renderer/lib/journal';
 import { addDays } from '../src/renderer/lib/dates';
-import { RANKS, holdText, rankDef, rankNow, reachText, seasonRanks } from '../src/renderer/lib/ranks';
+import { BIG_DAY, RANKS, holdText, rankDef, rankNow, reachText, seasonRanks } from '../src/renderer/lib/ranks';
 import { useStore } from '../src/renderer/store';
 import { RanksPage } from '../src/renderer/pages/RanksPage';
 import { RankEmblem } from '../src/renderer/components/RankEmblem';
@@ -47,6 +48,16 @@ const at = (data: AppData, n: number) => seasonRanks(data, day(n))[0];
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+// 1.28: the app has the one big day way switched off "for now". These tests still check how it works when it's
+// on (and use it to set up a rank quickly), so they switch it back on. v128-rank-rules.test.ts checks the app
+// the way it is now.
+beforeAll(() => {
+  BIG_DAY.on = true;
+});
+afterAll(() => {
+  BIG_DAY.on = false;
 });
 
 describe('Journeyman', () => {

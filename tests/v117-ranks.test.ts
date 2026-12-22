@@ -2,10 +2,12 @@
 // Only timer / stopwatch training and ranked games the app logged count.
 // 1.18: 3-day averages for the first ranks; Possessed / Ascended judged on 2 days, Kami! on 1.
 // 1.25: Journeyman came in between Enthusiast and Passionate, so the ranks from Passionate up are one higher.
-import { describe, expect, it } from 'vitest';
+// 1.28: Passionate needs 3 ranked games a day on average, Grinder 8, Possessed 12; one big day is switched off
+// in the app, but switched on here (see below).
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addToDay, createDefaultData, createSeason, createSection, newEntry } from '../src/renderer/lib/journal';
 import { addDays } from '../src/renderer/lib/dates';
-import { RANKS, holdText, rankAvg, rankDef, rankNow, reachText, seasonRanks, seasonTotals, timedMinutes } from '../src/renderer/lib/ranks';
+import { BIG_DAY, RANKS, holdText, rankAvg, rankDef, rankNow, reachText, seasonRanks, seasonTotals, timedMinutes } from '../src/renderer/lib/ranks';
 import type { AppData, Season, SessionSource } from '../src/shared/model';
 
 const START = '2026-03-01';
@@ -37,6 +39,16 @@ function games(data: AppData, season: Season, date: string, amount: number, key 
 
 const levelOn = (data: AppData, today: string, i = 0) => seasonRanks(data, today)[i].level;
 
+// 1.28: the app has the one big day way switched off "for now". These tests still check how it works when it's
+// on (and use it to set up a rank quickly), so they switch it back on. v128-rank-rules.test.ts checks the app
+// the way it is now.
+beforeAll(() => {
+  BIG_DAY.on = true;
+});
+afterAll(() => {
+  BIG_DAY.on = false;
+});
+
 describe('the ranks', () => {
   it('has 10 ranks from Not Invested to Kami!', () => {
     expect(RANKS.map((r) => r.name)).toEqual(['Not Invested', 'Casual', 'Rookie Trainer', 'Enthusiast', 'Journeyman', 'Passionate', 'Grinder', 'Possessed', 'Ascended', 'Kami!']);
@@ -47,9 +59,9 @@ describe('the ranks', () => {
 
   it('describes how to reach and keep each rank', () => {
     expect(reachText(rankDef(2))).toContain('15 min of timed training a day on average over 3 days');
-    expect(reachText(rankDef(6))).toContain('60 min of timed training a day on average over 7 days');
-    // 1.23: one big day is hidden, so the words only give the average.
-    expect(reachText(rankDef(6))).not.toContain('ranked games');
+    // 1.23: one big day is hidden, so the words only give the average (1.28: with Passionate's ranked games average).
+    expect(reachText(rankDef(6))).toContain('60 min of timed training and 3 ranked games a day on average over 7 days');
+    expect(reachText(rankDef(6))).not.toContain('85');
     expect(holdText(rankDef(3))).toContain("Can't be lost");
     expect(holdText(rankDef(7))).toContain('7-day average falls under 70 min');
     expect(holdText(rankDef(5))).toContain('3-day average falls under 35 min'); // 1.26: Journeyman can be lost
@@ -159,14 +171,18 @@ describe('climbing', () => {
     const { data, season } = setup();
     for (let n = 1; n <= 3; n++) train(season, day(n), 30);
     expect(levelOn(data, day(3))).toBe(4);
-    for (let n = 4; n <= 10; n++) train(season, day(n), 60);
+    for (let n = 4; n <= 10; n++) {
+      train(season, day(n), 60);
+      games(data, season, day(n), 3); // 1.28: Passionate needs 3 ranked games a day on average
+    }
     expect(levelOn(data, day(4))).toBe(5); // (30 + 30 + 60) / 3 = 40: Journeyman (1.25)
     expect(levelOn(data, day(9))).toBe(5);
     expect(levelOn(data, day(10))).toBe(6);
-    // 1.24: from Grinder up the average also needs ranked games (Grinder 5 a day, Possessed 10).
+    // 1.24: the average also needs ranked games (1.28: Grinder 8 a day, Possessed 12).
+    // Day 14: days 8–14 are 3 × 60 + 4 × 90 = 77 min and 3 × 3 + 4 × 12 = 8.1 games a day: Grinder.
     for (let n = 11; n <= 17; n++) {
       train(season, day(n), 90);
-      games(data, season, day(n), 10);
+      games(data, season, day(n), 12);
     }
     expect(levelOn(data, day(14))).toBe(7);
     expect(levelOn(data, day(17))).toBe(8);
@@ -184,7 +200,10 @@ describe('keeping a rank', () => {
 
   it('keeps a rank reached with the average safe for 7 days, and the current day never counts against you', () => {
     const { data, season } = setup();
-    for (let n = 1; n <= 7; n++) train(season, day(n), 60);
+    for (let n = 1; n <= 7; n++) {
+      train(season, day(n), 60);
+      games(data, season, day(n), 3); // 1.28: Passionate needs 3 ranked games a day on average
+    }
     expect(levelOn(data, day(7))).toBe(6);
     expect(seasonRanks(data, day(7))[0].events.at(-1)?.how).toBe('avg');
     expect(levelOn(data, day(14))).toBe(6);
@@ -241,7 +260,7 @@ describe('keeping a rank', () => {
     const { data, season } = setup();
     for (let n = 1; n <= 7; n++) {
       train(season, day(n), 90);
-      games(data, season, day(n), 10); // 1.24: Possessed also needs 10 ranked games a day on average
+      games(data, season, day(n), 12); // 1.24: Possessed also needs ranked games (1.28: 12 a day on average)
     }
     expect(levelOn(data, day(7))).toBe(8);
     expect(levelOn(data, day(9))).toBe(8);

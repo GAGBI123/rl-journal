@@ -18,6 +18,9 @@
 // (safe for the first 3 days). Only Casual … Enthusiast can't be lost in a season now.
 // 1.26 (owner's wish): Possessed, Ascended and Kami! are `secret`: their rules still work exactly the same,
 // but the app never says what they are (GODS_TEXT instead: rank list, next-rank card and bar, notifications).
+// 1.28 (owner's wish): Passionate also needs a ranked games average (3 a day), Grinder 8 (was 5) and Possessed
+// 12 (was 10). The one big day way is switched off "for now" (`BIG_DAY.on`): its numbers and code stay, so it
+// can be switched back on.
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -40,9 +43,9 @@ export interface RankDef {
   /** Training minutes a day, averaged over the last `avgDays` days in a row, that reach this rank. */
   avg?: number;
   avgDays?: number;
-  /** 1.24: …and at least this many ranked games a day, averaged over the same `avgDays` days. */
+  /** 1.24: …and at least this many ranked games a day, averaged over the same `avgDays` days (1.28: from Passionate up). */
   avgGames?: number;
-  /** Or one day with at least this much training… */
+  /** Or one day with at least this much training… (only while `BIG_DAY.on`; off since 1.28) */
   dayMinutes?: number;
   /** …and at least this many ranked games. */
   dayGames?: number;
@@ -59,9 +62,9 @@ export const RANKS: RankDef[] = [
   { level: 3, name: 'Rookie Trainer', tagline: 'Cones out. Training has begun.', avg: 25, avgDays: 3, dayMinutes: 75, dayGames: 12, hold: { kind: 'locked' }, colors: ['#eef2f7', '#7d8899', '#ff8a3d'] },
   { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, avgDays: 3, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5fd4ff', '#0a5e9c', '#e6f8ff'] },
   { level: 5, name: 'Journeyman', tagline: 'On the road to greatness.', avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'below', min: 35, days: 3 }, colors: ['#b9f2ff', '#2f7fb5', '#ffffff'] },
-  { level: 6, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
-  { level: 7, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 5, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
-  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, avgGames: 10, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, secret: true, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
+  { level: 6, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, avgGames: 3, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
+  { level: 7, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 8, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
+  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, secret: true, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
   { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, secret: true, colors: ['#fff3b8', '#d39200', '#ffffff'] },
   { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, secret: true, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
 ];
@@ -200,8 +203,14 @@ export function seasonTotals(data: AppData, season: Season, kinds = activityKind
   return out;
 }
 
+/**
+ * 1.28 (owner's wish): whether the one big day way to climb is on. Switched off "for now": then a rank can only
+ * be reached with the average. Set `on` back to true to bring it back (the tests for it do that).
+ */
+export const BIG_DAY = { on: false };
+
 export function reachesByDay(r: RankDef, t: DayTotals) {
-  return r.dayMinutes !== undefined && t.minutes >= r.dayMinutes && t.games >= (r.dayGames ?? 0);
+  return BIG_DAY.on && r.dayMinutes !== undefined && t.minutes >= r.dayMinutes && t.games >= (r.dayGames ?? 0);
 }
 
 /** Seasons in the order they happened. */
