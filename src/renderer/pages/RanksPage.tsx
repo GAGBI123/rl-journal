@@ -1,5 +1,6 @@
 // 1.17: Ranks: your rank this season, what the next rank needs, how to keep it, and every rank.
 // 1.18: averages over 3 / 7 days to climb, 7 / 2 / 1 days to keep; no "rank X of 9" numbers.
+// 1.19: click your emblem to see the rank-up screen again.
 import { useMemo } from 'react';
 import { ArrowDown, ArrowUp, CalendarDays, Crown, Flame, Info, Lock, Medal, ShieldCheck, Swords, Target, TriangleAlert } from 'lucide-react';
 import { useStore } from '../store';
@@ -40,6 +41,7 @@ function eventText(e: RankEvent) {
 export function RanksPage() {
   const data = useStore((s) => s.data);
   const navigate = useStore((s) => s.navigate);
+  const showRankUp = useStore((s) => s.showRankUp);
   const today = currentDate(data.settings, todayISO());
   const now = useMemo(() => rankNow(data, today), [data, today]);
   const def = rankDef(now.level);
@@ -59,7 +61,14 @@ export function RanksPage() {
   return (
     <div className="page ranks-page">
       <div className="card rank-hero" style={rkStyle(def)}>
-        <RankEmblem level={now.level} size={136} animated />
+        {now.level > 1 ? (
+          // 1.19: click your emblem to see the "Congratulations!" screen again.
+          <button className="rank-replay" onClick={() => showRankUp(now.level)}>
+            <RankEmblem level={now.level} size={136} animated title={`${def.name}: click to see your rank-up screen again`} />
+          </button>
+        ) : (
+          <RankEmblem level={now.level} size={136} animated />
+        )}
         <div style={{ flex: 1, minWidth: 240 }}>
           <div className="rank-kicker">Your rank</div>
           <div className="rank-hero-name">{def.name}</div>

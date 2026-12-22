@@ -37,6 +37,8 @@ interface State {
   update: UpdateStatus;
   timer: TimerState | null;
   toasts: Toast[];
+  /** 1.19: the rank the "Congratulations!" screen shows, or null when it's closed. */
+  rankUp: number | null;
   /** The custom app icon (data URL), or null for the built-in one. */
   appIcon: string | null;
   navigate: (v: View, opts?: { replace?: boolean }) => void;
@@ -45,6 +47,8 @@ interface State {
   replaceData: (data: AppData) => void;
   toast: (t: Omit<Toast, 'id'>) => void;
   dismissToast: (id: string) => void;
+  showRankUp: (level: number) => void;
+  closeRankUp: () => void;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -74,6 +78,7 @@ export const useStore = create<State>((set, get) => ({
   update: { state: 'idle' },
   timer: null,
   toasts: [],
+  rankUp: null,
   appIcon: null,
   navigate: (v, opts) =>
     set((s) => ({
@@ -101,6 +106,8 @@ export const useStore = create<State>((set, get) => ({
     setTimeout(() => get().dismissToast(id), t.kind === 'error' ? 9000 : 6000);
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  showRankUp: (level) => set({ rankUp: level }),
+  closeRankUp: () => set({ rankUp: null }),
 }));
 
 // Durations everywhere follow Settings → Appearance → Times. Runs before React re-renders.

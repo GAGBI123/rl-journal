@@ -3,6 +3,7 @@ import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, Li
 import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
+import { RankUpPopup } from './components/RankUpPopup';
 import { HomePage } from './pages/HomePage';
 import { SeasonPage } from './pages/SeasonPage';
 import { DayPage } from './pages/DayPage';
@@ -379,6 +380,7 @@ function CurrentPage() {
 function RankWatcher() {
   const data = useStore((s) => s.data);
   const toast = useStore((s) => s.toast);
+  const showRankUp = useStore((s) => s.showRankUp);
   const now = useMemo(() => rankNow(data, currentDate(data.settings, todayISO())), [data]);
   const seen = useRef<{ season?: string; level: number } | null>(null);
   useEffect(() => {
@@ -389,11 +391,12 @@ function RankWatcher() {
     if (before.season !== now.season?.id) {
       if (now.live) toast({ kind: 'info', title: `New season: you start as ${r.name}`, body: 'Train to climb back up.', view: { name: 'ranks' } });
     } else if (now.level > before.level) {
-      toast({ kind: 'success', title: `Rank up! You're now ${r.name}`, body: r.tagline, view: { name: 'ranks' } });
+      // 1.19: a rank up gets the big "Congratulations!" screen instead of a toast.
+      showRankUp(now.level);
     } else {
       toast({ kind: 'info', title: `You dropped to ${r.name}`, body: 'Train a little more to climb back.', view: { name: 'ranks' } });
     }
-  }, [now, toast]);
+  }, [now, toast, showRankUp]);
   return null;
 }
 
@@ -423,6 +426,7 @@ export function App() {
       </div>
       <Toasts />
       <RankWatcher />
+      <RankUpPopup />
       <ConfirmHost />
     </div>
   );
