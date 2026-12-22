@@ -33,14 +33,23 @@ describe('rank emblems', () => {
   });
 
   it('Ascended and Kami! have a wing on each side (one drawn, one mirrored)', () => {
-    for (const level of [8, 9]) {
+    // Feathers in the drawn wing: 1.19.2 Ascended = 8 long + 7 short (tall wing), Kami! = 8 long + 5 short.
+    for (const [level, feathers] of [
+      [8, 15],
+      [9, 13],
+    ]) {
       const out = svg(level);
       expect(out).toContain('<use');
       expect(out).toContain('matrix(-1 0 0 1 64 0)');
-      // 8 long feathers + 5 short ones in the drawn wing.
       const wing = out.slice(out.indexOf('wing"'), out.indexOf('<use'));
-      expect(wing.match(/<path /g)?.length).toBe(13);
+      expect(wing.match(/<path /g)?.length).toBe(feathers);
     }
+  });
+
+  it('1.19.2: Kami!\'s medal has petals round a bright star instead of the shrine gate', () => {
+    const out = svg(9);
+    expect(out).toContain('rotate(45 32 35.5)');
+    expect(out).not.toContain('<rect x="27.1"');
   });
 
   it('Possessed has two glowing eyes and the cracks of light', () => {
