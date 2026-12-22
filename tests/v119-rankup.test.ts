@@ -1,10 +1,15 @@
 // 1.19: the "Congratulations!" rank-up screen and the redrawn Possessed, Ascended and Kami! emblems.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RankEmblem } from '../src/renderer/components/RankEmblem';
 import { useStore } from '../src/renderer/store';
 import { RANKS } from '../src/renderer/lib/ranks';
+
+// The store adds a 'save before closing' listener to the app window when it loads: give it a stand-in.
+vi.hoisted(() => {
+  (globalThis as any).window ??= { addEventListener: () => undefined };
+});
 
 const svg = (level: number) => renderToStaticMarkup(createElement(RankEmblem, { level, size: 64 }));
 
