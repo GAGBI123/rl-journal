@@ -120,19 +120,20 @@ describe('early in a season', () => {
   });
 });
 
+// 1.23 (owner's wish): one big day is hidden, so the words no longer explain this rule.
 describe('words', () => {
-  it('the rank list explains the rule', () => {
-    expect(holdText(rankDef(5))).toContain('only 1 day if you won it with one big day');
-    expect(holdText(rankDef(4))).toContain('unless you won it with one big day');
-    expect(holdText(rankDef(4))).toContain('3-day average must reach 30 min');
-    expect(holdText(rankDef(9))).not.toContain('one big day');
+  it('the rank list says nothing about one big day', () => {
+    expect(holdText(rankDef(5))).not.toContain('big day');
+    expect(holdText(rankDef(4))).toBe("Can't be lost until the season ends.");
+    expect(holdText(rankDef(9))).not.toContain('big day');
   });
 
-  it('the rank-up notification says so', () => {
+  it('the rank-up notification says to keep training tomorrow, without naming the big day', () => {
     const { data, season } = setup();
     bigDay(data, season, 1, 85, 15);
     const { notes } = rankNotes(rankNow(data, day(1)), { seasonId: season.id, level: 1, avgStep: 0, dayStep: 0, date: day(1) });
     expect(notes[0].title).toBe('Ranked up to Passionate!');
-    expect(notes[0].body).toContain("only safe for 1 day");
+    expect(notes[0].body).toContain('Keep training tomorrow to hold on to it.');
+    expect(notes[0].body).not.toMatch(/big day/i);
   });
 });

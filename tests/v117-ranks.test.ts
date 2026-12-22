@@ -47,7 +47,8 @@ describe('the ranks', () => {
   it('describes how to reach and keep each rank', () => {
     expect(reachText(rankDef(2))).toContain('15 min of timed training a day on average over 3 days');
     expect(reachText(rankDef(5))).toContain('60 min of timed training a day on average over 7 days');
-    expect(reachText(rankDef(5))).toContain('15 ranked games');
+    // 1.23: one big day is hidden, so the words only give the average.
+    expect(reachText(rankDef(5))).not.toContain('ranked games');
     expect(holdText(rankDef(3))).toContain("Can't be lost");
     expect(holdText(rankDef(6))).toContain('7-day average falls under 70 min');
     expect(holdText(rankDef(8))).toContain('average over the last 2 days falls under 90 min');

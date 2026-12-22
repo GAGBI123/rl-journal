@@ -73,8 +73,8 @@ Your journal is never replaced, not by updates and not by running the installer 
 ### Ranks
 
 - **9 ranks**, each with its own emblem: Not Invested, Casual, Rookie Trainer, Enthusiast, Passionate, Grinder, Possessed, Ascended and Kami!.
-- Climb with your **training average** (the last 3 days for Casual, Rookie Trainer and Enthusiast, the last 7 days above that) or with **one big day** of training plus ranked games. Reach a higher rank's numbers and you jump straight to it.
-- Only training timed with the **timer or stopwatch** (routine items run with their timer included) and **ranked games the app logs by itself** count. Time and games typed in by hand don't.
+- Climb with your **training average** (the last 3 days for Casual, Rookie Trainer and Enthusiast, the last 7 days above that). Reach a higher rank's average and you jump straight to it.
+- Only training timed with the **timer or stopwatch** (routine items run with their timer included) counts. Time typed in by hand doesn't.
 - The first four ranks can't be lost during a season. Passionate and Grinder drop one rank if your 7-day average falls more than 5 min a day under what they need; Possessed and Ascended are judged on your last 2 days, Kami! on every single day. Never below Enthusiast. A rank you just reached is safe for 7 days (Possessed and Ascended: 2, Kami!: 1).
 - Every new season starts **3 ranks below** where you finished.
 - The **Ranks** page shows your rank, what the next rank needs, how to keep yours, every rank and your rank history per season. You get a message when you rank up or drop.

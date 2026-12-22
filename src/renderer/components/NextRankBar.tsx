@@ -1,4 +1,5 @@
 // 1.20: on the current day, a bar that shows how close you are to the next rank. Click it to open Ranks.
+// 1.23: only the average is shown (one big day is hidden).
 import { useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore } from '../store';
@@ -16,8 +17,9 @@ export function NextRankBar({ seasonId }: { seasonId: string }) {
   const { next } = p;
   const pct = Math.floor(p.share * 100);
   const avgText =
-    p.avg !== undefined ? `${p.avgDays}-day average ${Math.floor(p.avg)} of ${next.avg} min a day` : `${p.avgDays}-day average (counts from day ${p.avgDays} of the season)`;
-  const dayText = `${Math.floor(p.minutes)} of ${next.dayMinutes} min and ${p.games} of ${next.dayGames} ranked games today`;
+    p.avg !== undefined
+      ? `${p.avgDays}-day timed training average: ${Math.floor(p.avg)} of ${next.avg} min a day`
+      : `${p.avgDays}-day timed training average: ${next.avg} min a day (counts from day ${p.avgDays} of the season)`;
   return (
     <button className="card next-rank" style={{ ['--rk' as any]: next.colors[0] }} onClick={() => navigate({ name: 'ranks' })} title="Open Ranks">
       <RankEmblem level={next.level} size={46} />
@@ -31,9 +33,7 @@ export function NextRankBar({ seasonId }: { seasonId: string }) {
         <div className="rank-bar">
           <div style={{ width: `${pct}%` }} />
         </div>
-        <div className="muted tiny next-rank-ways">
-          {p.way === 'avg' ? `${avgText} · or one big day: ${dayText}` : `One big day: ${dayText} · or ${avgText}`}
-        </div>
+        <div className="muted tiny next-rank-ways">{avgText}</div>
       </div>
       <ChevronRight size={16} className="muted" />
     </button>

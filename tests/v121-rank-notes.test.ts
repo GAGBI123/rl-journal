@@ -68,24 +68,21 @@ describe('rank notifications', () => {
     expect(state.avgStep).toBe(75);
   });
 
-  it('tells one big day steps once per day', () => {
+  it('1.23: never tells one big day steps (one big day is hidden)', () => {
     const { data, season } = setup();
     train(season, day(2), 30); // 30 of 60 min…
-    games(data, season, day(2), 6); // …and 6 of 10 games: 50%
+    games(data, season, day(2), 6); // …and 6 of 10 games: 50% of one big day
     const now = rankNow(data, day(2));
-    const same = rankNotes(now, told(season, 1, { dayStep: 50, date: day(2) }));
-    expect(same.notes).toEqual([]);
-    const nextDay = rankNotes(now, told(season, 1, { dayStep: 50, date: day(1) }));
-    expect(nextDay.notes).toHaveLength(1);
-    expect(nextDay.notes[0].title).toBe('50% of the way to Casual');
-    expect(nextDay.notes[0].body).toContain('30 of 60 min of timed training and 6 of 10 ranked games today');
+    expect(rankNotes(now, undefined).notes).toEqual([]);
+    const { state, notes } = rankNotes(now, told(season, 1, { date: day(1) }));
+    expect(notes).toEqual([]);
+    expect(state.dayStep).toBe(0);
   });
 
   it('tells a rank up, with how far along the next rank already is', () => {
     const { data, season } = setup();
-    train(season, day(1), 85);
-    games(data, season, day(1), 15); // one big day: Passionate, and 85 of 90 min + 15 of 16 games toward Grinder
-    const { state, notes } = rankNotes(rankNow(data, day(1)), told(season, 1));
+    for (let n = 1; n <= 7; n++) train(season, day(n), 70); // 7-day average 70: Passionate, and 70 of 75 toward Grinder
+    const { state, notes } = rankNotes(rankNow(data, day(7)), told(season, 4, { date: day(6) }));
     expect(notes).toHaveLength(1);
     expect(notes[0].title).toBe('Ranked up to Passionate!');
     expect(notes[0].body).toContain('Next up: Grinder.');

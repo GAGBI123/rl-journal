@@ -8,6 +8,8 @@
 // 1.22: a rank won with one big day is only safe for 1 day: from the end of the next day it drops one rank
 // when the average is under its keep line (the first ranks, which can't be lost otherwise: one check that
 // day, against the average that reaches them). Early in a season the days it has so far make the average.
+// 1.23 (owner's wish): the one big day way still works, but it's hidden: the app only ever shows the
+// average (reachText, holdText, the next-rank bar, the notifications and the Ranks page say nothing about it).
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -316,19 +318,11 @@ export function rankNow(data: AppData, today: string): RankNow {
 /** 1.20: how close you are to the next rank (for the bar on the day page). */
 export interface NextRankProgress {
   next: RankDef;
-  /** 0–1: how far along the closer of the two ways up is. */
+  /** 0–1: how far along the average is (1.23: only the average; one big day is hidden). */
   share: number;
-  /** 0–1: how far along each way is (1.21). */
-  avgShare: number;
-  dayShare: number;
-  /** The closer way: the average over `avgDays` days, or one big day (training + ranked games). */
-  way: 'avg' | 'day';
   avgDays: number;
   /** The average over `avgDays` days (unset until the season has that many days). */
   avg?: number;
-  /** Timed training minutes and ranked games of the current day. */
-  minutes: number;
-  games: number;
 }
 
 /** Progress toward the next rank, or undefined at the top rank or when no season is going on. */
@@ -338,13 +332,8 @@ export function nextRankProgress(now: RankNow): NextRankProgress | undefined {
   const next = rankDef(now.level + 1);
   const avgDays = next.avgDays ?? MAX_AVG_DAYS;
   const avg = rankAvg(rank, avgDays);
-  const clamp = (v: number) => Math.min(1, Math.max(0, v));
-  const avgShare = clamp(avg !== undefined && next.avg ? avg / next.avg : 0);
-  const { minutes, games } = rank.today;
-  // One big day needs both the training and the games: it's as far along as the one that's behind.
-  const dayShare = clamp(next.dayMinutes ? Math.min(minutes / next.dayMinutes, next.dayGames ? games / next.dayGames : 1) : 0);
-  const way = dayShare > avgShare ? 'day' : 'avg';
-  return { next, share: Math.max(avgShare, dayShare), avgShare, dayShare, way, avgDays, avg, minutes, games };
+  const share = Math.min(1, Math.max(0, avg !== undefined && next.avg ? avg / next.avg : 0));
+  return { next, share, avgDays, avg };
 }
 
 /** 1.21: the progress steps toward the next rank that get a notification. */
@@ -362,54 +351,46 @@ export type RankNote = Pick<AppNotification, 'title' | 'body'>;
 
 /**
  * 1.21: what to tell the player about their rank in the notifications, since what they were last told
- * (`before`). A rank up, a drop, a new season, or a new progress step toward the next rank: the
- * average's steps once per climb, one big day's steps once per day. Returns what to remember next time.
+ * (`before`). A rank up, a drop, a new season, or a new progress step of the average toward the next
+ * rank, once per climb (1.23: one big day is hidden, so it has no steps). Returns what to remember next time.
  * The first time (nothing remembered yet) only says how far along you already are.
  */
 export function rankNotes(now: RankNow, before: RankNotifyState | undefined): { state: RankNotifyState; notes: RankNote[] } {
   const p = nextRankProgress(now);
   const date = now.rank?.lastDate;
-  const avgStep = p ? progressStep(p.avgShare) : 0;
-  const dayStep = p ? progressStep(p.dayShare) : 0;
-  const state: RankNotifyState = { seasonId: now.season?.id, level: now.level, avgStep, dayStep, date };
+  const avgStep = p ? progressStep(p.share) : 0;
+  // 1.23: one big day is hidden, so its steps are never told (dayStep stays 0, kept for older files).
+  const state: RankNotifyState = { seasonId: now.season?.id, level: now.level, avgStep, dayStep: 0, date };
   const notes: RankNote[] = [];
   const def = rankDef(now.level);
   const prev = before && typeof before === 'object' && typeof before.level === 'number' ? before : undefined;
 
-  const progress = (way: 'avg' | 'day'): RankNote | undefined => {
+  const progress = (): RankNote | undefined => {
     if (!p) return undefined;
     const { next } = p;
-    const step = way === 'avg' ? avgStep : dayStep;
     return {
-      title: `${step}% of the way to ${next.name}`,
-      body:
-        way === 'avg'
-          ? `Your ${p.avgDays}-day average is ${Math.floor(p.avg ?? 0)} of ${next.avg} min of timed training a day.`
-          : `One big day: ${Math.floor(p.minutes)} of ${next.dayMinutes} min of timed training and ${p.games} of ${next.dayGames} ranked games today.`,
+      title: `${avgStep}% of the way to ${next.name}`,
+      body: `Your ${p.avgDays}-day average is ${Math.floor(p.avg ?? 0)} of ${next.avg} min of timed training a day.`,
     };
   };
   const add = (n: RankNote | undefined) => n && notes.push(n);
 
   if (!prev) {
-    if (avgStep || dayStep) add(progress(avgStep >= dayStep ? 'avg' : 'day'));
+    if (avgStep) add(progress());
   } else if (prev.seasonId !== state.seasonId) {
     if (now.live) add({ title: `New season: you start as ${def.name}`, body: 'Train to climb back up.' });
   } else if (now.level > prev.level) {
     const ahead = p && p.share >= 0.25 ? ` You're already ${Math.floor(p.share * 100)}% of the way there.` : ' Keep training to climb higher.';
-    // 1.22: a rank won with one big day is only safe for 1 day.
-    const oneDay = now.rank?.oneDay && now.level > 1 ? "Won with one big day, so it's only safe for 1 day: keep training tomorrow. " : '';
+    // 1.22: a rank won with one big day is only safe for 1 day (1.23: said without naming the big day).
+    const oneDay = now.rank?.oneDay && now.level > 1 ? 'Keep training tomorrow to hold on to it. ' : '';
     add({ title: `Ranked up to ${def.name}!`, body: oneDay + (p ? `Next up: ${p.next.name}.${ahead}` : 'The highest rank there is. Now hold on to it.') });
   } else if (now.level < prev.level) {
     add({ title: `You dropped to ${def.name}`, body: `Train a little more to climb back to ${rankDef(now.level + 1).name}.` });
   } else {
-    // Same rank: only steps higher than what was already told (big-day steps start over each day).
+    // Same rank: only steps higher than what was already told.
     const toldAvg = num(prev.avgStep);
-    const toldDay = prev.date === date ? num(prev.dayStep) : 0;
     state.avgStep = Math.max(avgStep, toldAvg);
-    state.dayStep = Math.max(dayStep, toldDay);
-    const newAvg = avgStep > toldAvg ? avgStep : 0;
-    const newDay = dayStep > toldDay ? dayStep : 0;
-    if (newAvg || newDay) add(progress(newAvg >= newDay ? 'avg' : 'day'));
+    if (avgStep > toldAvg) add(progress());
   }
   return { state, notes };
 }
@@ -426,21 +407,18 @@ export function avgName(days: number) {
   return `your ${days}-day average`;
 }
 
-/** How to reach a rank, in words. */
+/** How to reach a rank, in words (1.23: only the average; one big day is hidden). */
 export function reachText(r: RankDef): string {
   if (r.avg === undefined) return 'Where every player starts.';
-  return `${r.avg} min of timed training a day on average over ${r.avgDays} days in a row, or one day with ${r.dayMinutes} min of timed training and ${r.dayGames} ranked games.`;
+  return `${r.avg} min of timed training a day on average over ${r.avgDays} days in a row.`;
 }
 
-/** How a rank can be lost, in words. */
+/** How a rank can be lost, in words (1.23: nothing about one big day, which is hidden). */
 export function holdText(r: RankDef): string {
   const below = rankDef(r.level - 1).name;
-  if (r.hold.kind === 'locked') {
-    if (r.level === 1) return 'The lowest rank.';
-    return `Can't be lost until the season ends, unless you won it with one big day: then your ${r.avgDays}-day average must reach ${r.avg} min a day by the end of the next day, or it drops to ${below}.`;
-  }
+  if (r.hold.kind === 'locked') return r.level === 1 ? 'The lowest rank.' : "Can't be lost until the season ends.";
   const { min, days } = r.hold;
-  const safe = `Safe for ${days === 1 ? 'the first day' : `the first ${days} days`} after you reach it${days > 1 ? ' (only 1 day if you won it with one big day)' : ''}.`;
+  const safe = `Safe for ${days === 1 ? 'the first day' : `the first ${days} days`} after you reach it.`;
   if (days === 1) return `Drops to ${below} after any day with less than ${min} min of timed training. ${safe}`;
   return `Drops to ${below} if ${avgName(days)} falls under ${min} min a day. ${safe}`;
 }

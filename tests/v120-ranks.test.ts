@@ -52,22 +52,19 @@ describe('progress toward the next rank', () => {
     expect(p.avg).toBeUndefined();
   });
 
-  it('follows one big day when it is closer: as far as the training or the games, whichever is behind', () => {
+  it('1.23: leaves one big day out (it is hidden): only the average moves the bar', () => {
     const { data, season } = setup();
     train(season, day(2), 30); // 30 of 60 min
     games(data, season, day(2), 4); // 4 of 10 games
     const p = nextRankProgress(rankNow(data, day(2)))!;
-    expect(p.way).toBe('day');
-    expect(p.share).toBeCloseTo(0.4);
-    expect(p.minutes).toBe(30);
-    expect(p.games).toBe(4);
+    expect(p.share).toBe(0);
+    expect(p).not.toHaveProperty('way');
   });
 
-  it('follows the average when it is closer', () => {
+  it('follows the average', () => {
     const { data, season } = setup();
     for (let n = 1; n <= 3; n++) train(season, day(n), 10); // 10 of 15 min a day
     const p = nextRankProgress(rankNow(data, day(3)))!;
-    expect(p.way).toBe('avg');
     expect(p.avg).toBe(10);
     expect(p.share).toBeCloseTo(10 / 15);
   });
