@@ -4,6 +4,7 @@ import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
 import { RankUpPopup } from './components/RankUpPopup';
+import { RankEmblem } from './components/RankEmblem';
 import { HomePage } from './pages/HomePage';
 import { SeasonPage } from './pages/SeasonPage';
 import { DayPage } from './pages/DayPage';
@@ -150,6 +151,27 @@ function TopAvatar() {
   );
 }
 
+/** 1.20: your rank (emblem and name) next to the profile picture; opens the Ranks page. */
+function TopRank() {
+  const data = useStore((s) => s.data);
+  const active = useStore((s) => s.view.name === 'ranks');
+  const navigate = useStore((s) => s.navigate);
+  const level = useMemo(() => rankNow(data, currentDate(data.settings, todayISO())).level, [data]);
+  const r = rankDef(level);
+  return (
+    <button
+      className={`top-rank ${active ? 'active' : ''}`}
+      style={{ ['--rk' as any]: r.colors[0] }}
+      onClick={() => navigate({ name: 'ranks' })}
+      title={`Your rank: ${r.name}`}
+      aria-label={`Your rank: ${r.name}. Open Ranks`}
+    >
+      <RankEmblem level={level} size={28} title={`Your rank: ${r.name}`} />
+      <span className="top-rank-name">{r.name}</span>
+    </button>
+  );
+}
+
 function Notifications() {
   const [open, setOpen] = useState(false);
   const notifications = useStore((s) => s.data.notifications);
@@ -283,6 +305,7 @@ function TopBar() {
       <LivePill />
       <Notifications />
       <TopAvatar />
+      <TopRank />
     </header>
   );
 }

@@ -1,5 +1,6 @@
 // 1.17: an emblem for each rank. Drawn as SVG so they look sharp at any size. They get fancier as
-// you climb: hexagons → shields → flames and blades → a possessed figure → winged globe → winged sword.
+// you climb: hexagons → shields → a rocket medal → flame wings (1.20) → a horned beast (1.20) → a possessed
+// figure → winged globe → winged sword.
 import { useId, type ReactNode } from 'react';
 import { rankDef } from '../lib/ranks';
 
@@ -128,6 +129,72 @@ const POS_CRACKS =
   'M328 98 C340 130 324 160 338 196 C344 212 346 220 346 226 C346 250 336 268 340 290 C344 312 336 334 342 356 L346 388 M342 356 L330 384 ' +
   'M490 110 C478 140 492 170 478 204 C474 214 471 220 470 226 C470 250 482 268 476 292 C470 316 480 336 474 358 L468 392 M474 358 L488 390';
 
+// 1.20: Passionate, traced over the owner's picture (orange flame colours, own flame in the middle).
+// Drawn in the picture's own pixels (a 217 wide box, middle at x = 108.5) and scaled down to fit.
+// One wing of six feathers rooted round the ring (drawn once and mirrored), a ring open at the top,
+// and a triangle with a flame cut out of it.
+const PAS_WING =
+  'M65 112.5 C57 105 47 95 45 83 C43.5 74 43 64 45.5 57 C41 64 35 78 35 88 C35 96 37 102 37.5 107.5 C33 97 30.5 89 29.5 83.5 ' +
+  'C27 92 26.5 108 29 116 C30.5 121 32 125 33 127.5 C28 122 24 116 22.5 110 C21.5 124 25 138 33 145 C37 148.5 41 152 45.5 155 ' +
+  'C38 152.5 31 149 26.5 144 C26 152 32 161 42 165 C45 166.5 48 168 50 169.5 C45 169 40 167.5 36.5 166 C38 170 44 175 52 177 ' +
+  'C56 178 60 179.5 63 181 C57 180.5 52 179.8 48.5 179.5 C51 183 56 186.5 66 188.5 C72 189.5 78 189.7 84 189.5 A52 52 0 0 1 64 117 Z';
+const PAS_RING = 'M71.5 117 A45.5 45.5 0 1 0 145.5 117 L144.8 117 A43 43 0 1 1 72.2 117 Z';
+const PAS_TRIANGLE =
+  'M108.5 99 L142.5 160 Q143.6 162.5 140.8 162.5 L76.2 162.5 Q73.4 162.5 74.5 160 Z ' +
+  'M108.5 113 C111 122 121.5 129 121.5 141 C121.5 149 115.8 154.5 108.5 154.5 C101.2 154.5 95.5 149 95.5 141 C95.5 134.5 98.5 130.5 101.5 127.5 C102 132 103.5 135 105.8 136.2 C104.6 128 105.5 120 108.5 113 Z';
+const PAS_CORE =
+  'M108.5 127 C110.2 133.5 116.5 137.5 116.5 145 C116.5 150 113 152.5 108.5 152.5 C104 152.5 100.5 150 100.5 145 C100.5 141 103 138.5 105.2 136.4 C105.7 139.6 106.8 141.2 108.1 141.6 C107.4 136.8 107.5 131.5 108.5 127 Z';
+
+// 1.20: Grinder, modelled on the owner's picture in white and light blue: a dark diamond with big curled
+// horns, a beast's mask, rings and bands, three bars on each side, a crest on top and spikes below.
+// Drawn in the picture's own pixels (middle at x = 143) and scaled down to fit. The left half of the
+// sides is drawn once and mirrored.
+const GR_HORN =
+  'M126 101 L125.5 66 C125 59 120 54 113 50.5 C106 47 99 45 92 45.2 C83 45.5 75 49.5 70 56 C65 62 62.3 70 62.2 79 C62 89 65 97 70.5 104 ' +
+  'C75 110 80.5 115 83.5 121 C85.5 126 85.5 131 83.5 137.5 C87.5 133 90.5 127 90 120.5 C89.5 113 85 107 82 101 C79.5 95 78.7 88 79 82 ' +
+  'C79.5 75 83 69.5 88.5 67 C94 64.5 102 64 107 65.5 C110 67 110.8 70 110.8 74 L110.8 96 L113 101 Z';
+/** The dark inside of the horn's curl. */
+const GR_HORN_BACK =
+  'M126 101 L125.5 66 C125 59 120 54 113 50.5 C106 47 99 45 92 45.2 C83 45.5 75 49.5 70 56 C65 62 62.3 70 62.2 79 C62 89 65 97 70.5 104 ' +
+  'C75 110 80.5 115 83.5 121 C85.5 126 85.5 131 83.5 137.5 L104 128 Z';
+const GR_HORN_STRIPE = 'M118.5 98 L118.5 68 C118 60 112 56 104 54.5 C95 53 85 54.5 78.5 59.5 C72 65 69 72 68.8 80 C68.6 90 72 98 77.5 105 C81 109.5 84 114 85.5 120';
+/** The horn's thin inner layer with two little spikes. */
+const GR_HORN_INNER =
+  'M97 66 C102.5 66.5 106 69.5 106.6 75.5 L107 91.5 C107.3 95.5 109.5 98.3 113 99.8 L111.5 102 C106 100.5 102.6 97 102.2 92 L101.6 76 C101.4 71.5 99.8 68 97 66 Z ' +
+  'M101.7 78 L97.6 81.2 L101.8 82.6 Z M101.9 85.5 L98 89 L102 90 Z';
+const GR_FACE =
+  'M143 104 L138 96 L127 95 L117 97 L110 101.5 L111 108.5 L116 114 L112.5 122.5 L119 127 L120 137 L126 143 L132 145.5 L134.5 158.5 L137.5 147 ' +
+  'L140.5 147.5 L143 153 L145.5 147.5 L148.5 147 L151.5 158.5 L154 145.5 L160 143 L166 137 L167 127 L173.5 122.5 L170 114 L175 108.5 ' +
+  'L176 101.5 L169 97 L159 95 L148 96 Z';
+const GR_SOCKETS = 'M118 106.5 L136 111.5 L139 121.5 L123.5 119 Z M168 106.5 L150 111.5 L147 121.5 L162.5 119 Z';
+const GR_EYES = 'M122 110 L134.5 113.5 L136.5 118.5 L126 116.5 Z M164 110 L151.5 113.5 L149.5 118.5 L160 116.5 Z';
+const GR_EYE_CORES = 'M125.5 112.2 L133.5 114.6 L134.6 117 L128 115.6 Z M160.5 112.2 L152.5 114.6 L151.4 117 L158 115.6 Z';
+const GR_FACE_LINES =
+  'M116 114 L125 123.5 M170 114 L161 123.5 M125 137 L131 140.5 L143 141.5 L155 140.5 L161 137 M131.5 140.6 L132.6 145 M137.2 141.2 L137.9 146.4 ' +
+  'M148.8 141.2 L148.1 146.4 M154.5 140.6 L153.4 145';
+const GR_NOSE = 'M139.5 124 L146.5 124 L143 131 Z';
+const GR_GEM = 'M143 104.5 L145.6 108.6 L143 112.7 L140.4 108.6 Z';
+const GR_BARS = 'M16 149.5 L57 149.5 L75 168.5 L33.5 168.5 Z M38 171 L79 171 L97 190 L55.5 190 Z M60 192.5 L101 192.5 L118.5 211 L76.5 211 Z';
+const GR_BAND_UP = 'M57.5 124 L113.5 180.5 L126 180.5';
+const GR_BAND_LOW = 'M60.5 143 L72 160.5 L82.5 163.5 L110.5 192 C116 198 123 203 131 205.5';
+const GR_BRACKET = 'M43.5 83.5 H54.5 V100 M49.5 104 L53.5 109.5 L57.5 104';
+const GR_CREST = 'M125.5 31 L143 9.5 L160.5 31';
+const GR_CREST_IN = 'M137 31 L143 23 L149 31';
+const GR_CREST_ARMS = 'M131 19.5 L104.5 26 M155 19.5 L181.5 26 M92 31.5 H124 M162 31.5 H194 M93 31.5 L106.5 41.5 V31.5 M193 31.5 L179.5 41.5 V31.5';
+const GR_CREST_TRI = 'M119.5 34.5 L126 43.5 L113 43.5 Z M166.5 34.5 L173 43.5 L160 43.5 Z';
+const GR_BOTTOM =
+  'M128 222 Q143 208 158 222 Q143 230 128 222 Z M131 230 L155 230 L143 243 Z M133 245 L139 245 L138.5 261 Z M153 245 L147 245 L147.5 261 Z ' +
+  'M143 245 L145.5 248 L143 251 L140.5 248 Z M113 218 L117.5 219.5 L120 238 Z M173 218 L168.5 219.5 L166 238 Z';
+
+/** A vertical gradient in the drawing's own units (for art drawn in a picture's pixels). */
+const vgrad = (id: string, y1: number, y2: number, stops: [number, string][]) => (
+  <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1={y1} x2="0" y2={y2}>
+    {stops.map(([o, c]) => (
+      <stop key={o} offset={o} stopColor={c} />
+    ))}
+  </linearGradient>
+);
+
 /** A four-pointed sparkle. */
 function sparkle(x: number, y: number, r: number) {
   const k = r * 0.28;
@@ -199,39 +266,136 @@ const ART: Art[] = [
       </g>
     </>
   ),
-  // 5 · Passionate: a burning shield with flames licking out the top.
-  (id, c) => (
+  // 5 · Passionate (1.20, like the owner's picture): flame-coloured wings of six feathers round a ring
+  // that's open at the top, and a triangle with a flame in it, glowing in the middle.
+  (id) => (
     <>
-      <defs>{grad(`${id}fire`, '#ffe08a', c[0])}</defs>
-      <path
-        d="M14 24 C7 21 5 14 7 7 C9 11 11 12 13 12 C12 8 14 4 18 1 C18 6 20 8 23 9 Z M50 24 C57 21 59 14 57 7 C55 11 53 12 51 12 C52 8 50 4 46 1 C46 6 44 8 41 9 Z"
-        fill={`url(#${id}fire)`}
-      />
-      <path d={SHIELD} fill={`url(#${id}f)`} stroke="#ffd27a" strokeWidth="2" />
-      <path d={SHIELD_IN} fill="none" stroke="#ffd27a" strokeOpacity="0.4" strokeWidth="1.5" />
-      <path d={SHIELD_GLOSS} fill="#fff" opacity="0.14" />
-      <path
-        d="M32 15 C34 22.5 42.5 25.5 42.5 36 C42.5 43.5 37.8 48.5 32 48.5 C26.2 48.5 21.5 43.5 21.5 36 C21.5 30.5 24.5 27.5 26.8 24.8 C27.3 28.8 28.8 30.8 30.4 31.4 C29.8 26 30.3 20.3 32 15 Z"
-        fill="#ffd166"
-      />
-      <path
-        d="M32 29.5 C33.6 33.8 37.2 35.8 37.2 40.5 C37.2 43.6 34.9 45.8 32 45.8 C29.1 45.8 26.8 43.6 26.8 40.5 C26.8 37.4 29.4 35.4 30.4 33.3 C30.9 34.8 31.5 35.6 32.3 35.9 C31.8 33.9 31.6 31.6 32 29.5 Z"
-        fill={c[2]}
-      />
+      <defs>
+        {vgrad(`${id}wing`, 57, 190, [
+          [0, '#fff6c4'],
+          [0.32, '#ffc24a'],
+          [0.68, '#ff8a24'],
+          [1, '#ee4a1a'],
+        ])}
+        {vgrad(`${id}ring`, 112, 190, [
+          [0, '#ffd36a'],
+          [0.5, '#ff8f2a'],
+          [1, '#e9461b'],
+        ])}
+        {vgrad(`${id}tri`, 99, 163, [
+          [0, '#fff8d6'],
+          [0.45, '#ffd25e'],
+          [1, '#ff9326'],
+        ])}
+        {vgrad(`${id}core`, 127, 153, [
+          [0, '#fffbe6'],
+          [1, '#ffb43c'],
+        ])}
+        <radialGradient id={`${id}dark`} gradientUnits="userSpaceOnUse" cx="108.5" cy="140" r="44">
+          <stop offset="0" stopColor="#5a1806" stopOpacity="0.95" />
+          <stop offset="0.8" stopColor="#2e0a02" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#2e0a02" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${id}glow`} gradientUnits="userSpaceOnUse" cx="108.5" cy="128" r="85">
+          <stop offset="0" stopColor="#ff9a3c" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#ff9a3c" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g transform="translate(32 32) scale(0.355) translate(-108.5 -123)">
+        <circle className="rk-pulse" cx="108.5" cy="128" r="85" fill={`url(#${id}glow)`} />
+        <circle cx="108.5" cy="140" r="44" fill={`url(#${id}dark)`} />
+        <g id={`${id}pw`}>
+          <path d={PAS_WING} fill={`url(#${id}wing)`} stroke="#8a2400" strokeOpacity="0.45" strokeWidth="1.2" strokeLinejoin="round" />
+        </g>
+        <use href={`#${id}pw`} transform="matrix(-1 0 0 1 217 0)" />
+        <path d={PAS_RING} fill={`url(#${id}ring)`} stroke="#8a2400" strokeOpacity="0.45" strokeWidth="1" strokeLinejoin="round" />
+        <path d={PAS_TRIANGLE} fillRule="evenodd" fill={`url(#${id}tri)`} stroke="#8a2400" strokeOpacity="0.45" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d={PAS_CORE} fill={`url(#${id}core)`} />
+      </g>
     </>
   ),
-  // 6 · Grinder: a steel-blue shield with a gear, blades and rivets.
-  (id, c) => (
+  // 6 · Grinder (1.20, like the owner's picture, in white and light blue): big curled horns over a dark
+  // diamond, a beast's mask with glowing eyes, rings joined by bands, three bars on each side, a crest
+  // on top and spikes below.
+  (id) => (
     <>
-      <path d="M12 16 L2 22 L10 26 L3 32 L12 35 Z M52 16 L62 22 L54 26 L61 32 L52 35 Z" fill={c[1]} stroke={c[0]} strokeWidth="1.2" strokeLinejoin="round" />
-      <path d={SHIELD} fill={`url(#${id}f)`} stroke={c[2]} strokeWidth="2" />
-      <path d={SHIELD_IN} fill="none" stroke={c[2]} strokeOpacity="0.35" strokeWidth="1.5" />
-      <path d={SHIELD_GLOSS} fill="#fff" opacity="0.14" />
-      <circle cx="17.5" cy="17.5" r="1.5" fill={c[2]} />
-      <circle cx="46.5" cy="17.5" r="1.5" fill={c[2]} />
-      <circle cx="32" cy="33" r="12" fill="none" stroke="#fff" strokeWidth="5.5" strokeDasharray="4.4 3.14" />
-      <circle cx="32" cy="33" r="10" fill="#fff" />
-      <circle cx="32" cy="33" r="4.2" fill={c[1]} />
+      <defs>
+        {vgrad(`${id}bg`, 38, 224, [
+          [0, '#1f5a92'],
+          [1, '#071a33'],
+        ])}
+        {vgrad(`${id}horn`, 45, 138, [
+          [0, '#ffffff'],
+          [1, '#c4e8ff'],
+        ])}
+        {vgrad(`${id}face`, 95, 159, [
+          [0, '#ffffff'],
+          [1, '#cdeaff'],
+        ])}
+        {vgrad(`${id}bar`, 149, 211, [
+          [0, '#ffffff'],
+          [1, '#d2efff'],
+        ])}
+        {vgrad(`${id}dot`, 170, 200, [
+          [0, '#ffffff'],
+          [1, '#a9e0ff'],
+        ])}
+        <radialGradient id={`${id}glow`} gradientUnits="userSpaceOnUse" cx="143" cy="128" r="125">
+          <stop offset="0" stopColor="#8fd8ff" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#8fd8ff" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${id}inner`} gradientUnits="userSpaceOnUse" cx="143" cy="125" r="70">
+          <stop offset="0" stopColor="#cdeeff" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#cdeeff" stopOpacity="0" />
+        </radialGradient>
+        <filter id={`${id}blur`} x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="3.5" />
+        </filter>
+        <filter id={`${id}bloom`} x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="5.5" />
+        </filter>
+      </defs>
+      <g transform="translate(32 32) scale(0.248) translate(-143 -133.5)">
+        <circle className="rk-pulse" cx="143" cy="128" r="125" fill={`url(#${id}glow)`} />
+        <g id={`${id}side`}>
+          <path d={GR_BARS} fill={`url(#${id}bar)`} stroke="#9fdcff" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d={GR_BRACKET} fill="none" stroke="#9fdcff" strokeWidth="2.8" />
+        </g>
+        <use href={`#${id}side`} transform="matrix(-1 0 0 1 286 0)" />
+        <path d="M143 38 L236 131 L143 224 L50 131 Z" fill={`url(#${id}bg)`} stroke="#9fdcff" strokeOpacity="0.35" strokeWidth="1.5" />
+        <path d="M143 40 L201 154 L85 154 Z" fill="#9fdcff" opacity="0.14" />
+        <circle cx="143" cy="125" r="70" fill={`url(#${id}inner)`} />
+        <g id={`${id}half`}>
+          <path d={GR_BAND_UP} fill="none" stroke="#9fdcff" strokeWidth="5" />
+          <path d={GR_BAND_LOW} fill="none" stroke="#9fdcff" strokeWidth="4.5" />
+          <circle cx="44.5" cy="131.5" r="14.5" fill="#0b2747" stroke="#9fdcff" strokeWidth="3" />
+          <circle cx="44.5" cy="131.5" r="7" fill={`url(#${id}dot)`} />
+          <path d={GR_HORN_BACK} fill="#0b2747" opacity="0.92" />
+          <path d={GR_HORN} fill="#9fdcff" filter={`url(#${id}bloom)`} opacity="0.95" />
+          <path d={GR_HORN} fill={`url(#${id}horn)`} stroke="#3f86c8" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d={GR_HORN_STRIPE} fill="none" stroke="#9fdcff" strokeWidth="2.4" strokeLinecap="round" />
+          <path d={GR_HORN_INNER} fill={`url(#${id}horn)`} stroke="#3f86c8" strokeWidth="0.8" strokeLinejoin="round" />
+        </g>
+        <use href={`#${id}half`} transform="matrix(-1 0 0 1 286 0)" />
+        <circle cx="143" cy="189" r="18.5" fill="#0b2747" stroke="#9fdcff" strokeWidth="4.5" />
+        <circle cx="143" cy="189" r="10" fill={`url(#${id}dot)`} />
+        <path d={GR_BOTTOM} fill="#9fdcff" />
+        <g transform="translate(143 122) scale(1.08) translate(-143 -122)">
+          <path d={GR_FACE} fill="#9fdcff" filter={`url(#${id}bloom)`} opacity="0.95" />
+          <path d={GR_FACE} fill={`url(#${id}face)`} stroke="#3f86c8" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d={GR_SOCKETS} fill="#0b2747" />
+          <path className="rk-pulse" d={GR_EYES} fill="#7fe0ff" filter={`url(#${id}blur)`} />
+          <path d={GR_EYES} fill="#8fe6ff" />
+          <path d={GR_EYE_CORES} fill="#fff" />
+          <path d={GR_FACE_LINES} fill="none" stroke="#2c5f96" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={GR_NOSE} fill="#0b2747" />
+          <path d={GR_GEM} fill="#8fe6ff" stroke="#2c5f96" strokeWidth="0.8" />
+        </g>
+        <path d={GR_CREST_ARMS} fill="none" stroke="#fff" strokeWidth="2.6" />
+        <path d={GR_CREST_TRI} fill="none" stroke="#9fdcff" strokeWidth="1.8" />
+        <path d={GR_CREST} fill="none" stroke="#fff" strokeWidth="3.6" />
+        <path d={GR_CREST_IN} fill="none" stroke="#9fdcff" strokeWidth="2.2" />
+      </g>
     </>
   ),
   // 7 · Possessed (1.18.1, figure redrawn in 1.19): a dark figure lit from behind, wild hair blown

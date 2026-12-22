@@ -42,7 +42,7 @@ export const RANKS: RankDef[] = [
   { level: 3, name: 'Rookie Trainer', tagline: 'Cones out. Training has begun.', avg: 25, avgDays: 3, dayMinutes: 75, dayGames: 12, hold: { kind: 'locked' }, colors: ['#eef2f7', '#7d8899', '#ff8a3d'] },
   { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, avgDays: 3, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5fd4ff', '#0a5e9c', '#e6f8ff'] },
   { level: 5, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
-  { level: 6, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#6fb4ff', '#1b46b0', '#e3f1ff'] },
+  { level: 6, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
   { level: 7, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
   { level: 8, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, colors: ['#fff3b8', '#d39200', '#ffffff'] },
   { level: 9, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
@@ -273,6 +273,36 @@ export function rankNow(data: AppData, today: string): RankNow {
   const rank = season ? byId.get(season.id) : undefined;
   const level = rank?.level ?? 1;
   return { level, season, rank, live: !!going, nextStart: Math.max(1, level - SEASON_RESET), all };
+}
+
+/** 1.20: how close you are to the next rank (for the bar on the day page). */
+export interface NextRankProgress {
+  next: RankDef;
+  /** 0–1: how far along the closer of the two ways up is. */
+  share: number;
+  /** The closer way: the average over `avgDays` days, or one big day (training + ranked games). */
+  way: 'avg' | 'day';
+  avgDays: number;
+  /** The average over `avgDays` days (unset until the season has that many days). */
+  avg?: number;
+  /** Timed training minutes and ranked games of the current day. */
+  minutes: number;
+  games: number;
+}
+
+/** Progress toward the next rank, or undefined at the top rank or when no season is going on. */
+export function nextRankProgress(now: RankNow): NextRankProgress | undefined {
+  const rank = now.rank;
+  if (!now.live || !rank || now.level >= TOP_LEVEL) return undefined;
+  const next = rankDef(now.level + 1);
+  const avgDays = next.avgDays ?? MAX_AVG_DAYS;
+  const avg = rankAvg(rank, avgDays);
+  const avgShare = avg !== undefined && next.avg ? avg / next.avg : 0;
+  const { minutes, games } = rank.today;
+  // One big day needs both the training and the games: it's as far along as the one that's behind.
+  const dayShare = next.dayMinutes ? Math.min(minutes / next.dayMinutes, next.dayGames ? games / next.dayGames : 1) : 0;
+  const way = dayShare > avgShare ? 'day' : 'avg';
+  return { next, share: Math.min(1, Math.max(0, avgShare, dayShare)), way, avgDays, avg, minutes, games };
 }
 
 /** 59.9 → "59 min": rounded down, so it never shows a number that isn't reached yet. */

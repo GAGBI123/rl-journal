@@ -30,6 +30,7 @@ import { EntryForm } from '../components/EntryForm';
 import { confirmDialog, EmptyState, Modal } from '../components/ui';
 import { DayRoutines, StartRoutineModal } from '../components/DayRoutines';
 import { RunningTimerCard } from '../components/TimerPill';
+import { NextRankBar } from '../components/NextRankBar';
 import { endCurrentDay, MoveEntryModal, reopenEndedDay } from '../components/DayTools';
 import { EntryDetails, entryMatches, looksNotStarted } from '../components/EntryDetails';
 import type { Account, Entry, EntrySort, MatchRecord, MatchSort } from '../../shared/model';
@@ -266,6 +267,7 @@ export function DayPage({ seasonId, dayId }: { seasonId: string; dayId: string }
           </button>
         </div>
       )}
+      {isCurrent && <NextRankBar seasonId={season.id} />}
 
       <div className="day-layout">
         <div className="card entry-form">
