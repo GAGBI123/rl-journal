@@ -93,8 +93,39 @@ jobs:
             release/*.AppImage
             release/latest*.yml
 
-  release:
+  # The Linux desktop the app is made for: CachyOS with KDE on Wayland, Rocket League through Heroic (XWayland).
+  cachyos:
     needs: build
+    runs-on: ubuntu-latest
+    container:
+      image: cachyos/cachyos:latest
+      options: --privileged
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rl-journal-linux
+          path: app
+
+      - name: Install a KDE Wayland session
+        run: |
+          pacman -Syu --noconfirm --needed kwin xorg-xwayland xorg-xwininfo xorg-xprop xdotool xterm nodejs npm dbus gtk3 nss alsa-lib libxss libnotify imagemagick spectacle ttf-dejavu mesa libcap procps-ng 2>&1 | tail -3
+          pacman -Q kwin xorg-xwayland mesa
+
+      - name: Free Play tracking, overlay, shortcuts and away pause
+        run: bash scripts/ci-cachyos.sh app/RL-Journal-x86_64.AppImage cachyos-shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-cachyos-shots
+          if-no-files-found: ignore
+          path: cachyos-shots/
+
+  release:
+    needs: [build, cachyos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

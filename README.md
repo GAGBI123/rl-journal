@@ -169,6 +169,10 @@ Handy for development:
 - `npm run icon` renders `build/icon.svg` (the app icon) to the PNGs the installers use.
 - `RLJ_USER_DATA=<folder>` runs the app with a separate data folder.
 
+### Windows and Linux, always
+
+Every feature and every update has to work on Windows **and** Linux before it's released. The Linux target is CachyOS with KDE Plasma on Wayland, with Rocket League installed through the Heroic Games Launcher (Proton, on XWayland). Anything that touches the overlay, shortcuts, windows, files or the game gets a check on Linux in `.github/workflows/build.yml` (see `scripts/ci-*.sh`), not only on Windows.
+
 ### Releasing
 
 Bump `version` in `package.json`, commit, and run `npm run release`. It tags the commit. GitHub Actions then builds the Windows installer and the Linux AppImage, tests that the app starts, and publishes the release. Installed apps update from there.
