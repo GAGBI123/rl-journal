@@ -51,11 +51,10 @@ jobs:
           timeout 90 xvfb-run -a release/RL-Journal-x86_64.AppImage --no-sandbox 2>&1 | tee smoke.log || true
           grep -q RLJ_SMOKE_OK smoke.log
 
-      # Three checks side by side, each on its own display:
+      # Two checks side by side, each on its own display:
       # - Wayland desktop -> XWayland, the overlay and the map picker above other windows, pause while out of the game
       # - Free Play tracking with Rocket League installed through Heroic, from an update that turned the Stats API off
-      # - the extra buttons of a GameSir Tarantula 8K as shortcuts (a pretend one, plugged in through the kernel)
-      - name: Linux checks (overlay, map picker, Free Play tracking, controller)
+      - name: Linux checks (overlay, map picker, Free Play tracking)
         if: matrix.target == 'linux'
         run: |
           sudo apt-get install -y -qq x11-utils xdotool openbox xterm imagemagick
@@ -68,19 +67,13 @@ jobs:
             timeout 180 xvfb-run -n 91 bash scripts/ci-overlay-check.sh "$app" > overlay.log 2>&1
           ) &
           overlay=$!
-          timeout 150 xvfb-run -n 93 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-controller-check.sh $app linux-shots" > controller.log 2>&1 &
-          controller=$!
           timeout 240 xvfb-run -n 92 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-freeplay-check.sh $app linux-shots" > freeplay.log 2>&1 || true
           wait $overlay || true
-          wait $controller || true
           cat overlay.log
-          echo "================ Controller"
-          cat controller.log
           echo "================ Free Play"
           cat freeplay.log
           grep -q OVERLAY_CHECK_OK overlay.log
           grep -q FREEPLAY_CHECK_OK freeplay.log
-          grep -q CONTROLLER_CHECK_OK controller.log
 
       - name: Keep the screenshots of the Linux checks
         if: always() && matrix.target == 'linux'
@@ -100,13 +93,41 @@ jobs:
             release/*.AppImage
             release/latest*.yml
 
+  # The extra buttons of a GameSir Tarantula 8K as shortcuts: a pretend one, plugged in through the kernel (uhid).
+  # As a normal user, who may not read it at first.
+  controller:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rl-journal-linux
+          path: app
+
+      - name: Controller check
+        run: |
+          sudo apt-get update -qq
+          sudo modprobe uhid || { sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)"; sudo modprobe uhid; }
+          sudo apt-get install -y -qq xvfb x11-utils xdotool openbox xterm
+          npm install --no-save --no-package-lock --ignore-scripts ws > /dev/null 2>&1
+          chmod +x app/RL-Journal-x86_64.AppImage
+          export XDG_SESSION_TYPE=wayland APPIMAGE_EXTRACT_AND_RUN=1
+          timeout 170 xvfb-run -n 93 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-controller-check.sh app/RL-Journal-x86_64.AppImage controller-shots"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-controller-shots
+          if-no-files-found: ignore
+          path: controller-shots/
+
   # The Linux desktop the app is made for: CachyOS with KDE on Wayland, Rocket League through Heroic (XWayland).
   cachyos:
     needs: build
     runs-on: ubuntu-latest
-    container:
-      image: cachyos/cachyos:latest
-      options: --privileged
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -116,13 +137,16 @@ jobs:
           name: rl-journal-linux
           path: app
 
-      - name: Install a KDE Wayland session
-        run: |
-          pacman -Syu --noconfirm --needed kwin xorg-xwayland xorg-xwininfo xorg-xprop xdotool xterm nodejs npm dbus gtk3 nss alsa-lib libxss libnotify imagemagick spectacle ttf-dejavu mesa libcap procps-ng python 2>&1 | tail -3
-          pacman -Q kwin xorg-xwayland mesa
+      # The kernel is the runner's, also inside the container.
+      - name: Let the kernel make pretend controllers
+        run: sudo modprobe uhid || { sudo apt-get update -qq; sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)"; sudo modprobe uhid; }
 
-      - name: Free Play tracking, overlay, shortcuts, away pause and controller
-        run: bash scripts/ci-cachyos.sh app/RL-Journal-x86_64.AppImage cachyos-shots
+      - name: Free Play tracking, overlay, shortcuts, away pause and controller in a KDE Wayland session
+        run: |
+          docker run --rm --privileged -v "$PWD:/work" -w /work cachyos/cachyos:latest bash -c '
+            pacman -Syu --noconfirm --needed kwin xorg-xwayland xorg-xwininfo xorg-xprop xdotool xterm nodejs npm dbus gtk3 nss alsa-lib libxss libnotify imagemagick spectacle ttf-dejavu mesa libcap procps-ng python 2>&1 | tail -3
+            pacman -Q kwin xorg-xwayland mesa
+            bash scripts/ci-cachyos.sh app/RL-Journal-x86_64.AppImage cachyos-shots'
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -132,7 +156,7 @@ jobs:
           path: cachyos-shots/
 
   release:
-    needs: [build, cachyos]
+    needs: [build, controller, cachyos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

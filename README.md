@@ -111,6 +111,11 @@ Your journal is never replaced, not by updates and not by running the installer 
 - While Rocket League is running, a small **overlay at the top of the screen** shows the time left and what it's for, with a pause button that doesn't take focus away from the game.
 - Press **Ctrl + Alt + P** to pause or resume and **Ctrl + Alt + O** to stop and log, also while you're in game (the game keeps the mouse to itself, so shortcuts are the surest way). Set any key or combination you like in Settings (click and press the keys), or turn them off.
 - **Controller shortcuts:** pause, finish and skip with your controller (PlayStation, Xbox and others), also in game. Set them in **Settings → Timer & overlay → Controller**: click, hold the buttons, let go. The game gets the same presses, so pick buttons you don't use in game, or a combo.
+- **GameSir Tarantula 8K on Linux:** its extra buttons (C1–C4, T1–T3, L4, R4, Share) work as shortcuts too, and the game never sees those. The controller has to be in PC mode (hold **Home + X** for 2 seconds). Linux only lets the app read them with permission. If you use [Deadband](https://github.com/broroeror/deadband) you already gave it; otherwise run this once and plug the controller in again:
+
+  ```bash
+  echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3537", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-rl-journal-gamesir.rules && sudo udevadm control --reload-rules && sudo udevadm trigger
+  ```
 - **Pauses while you're out of the game:** switch from Rocket League to another window and the timer pauses; it goes on when you're back. A paused timer flashes, so you don't forget it.
 - The overlay works with Rocket League in **Borderless** or **Windowed** mode. In exclusive Fullscreen, Windows draws the game over every other window, so switch to Borderless (Settings → Video → Display mode) to see it. Drawing inside a fullscreen game would mean hooking into the game process, which anti-cheat doesn't allow. You can turn the overlay off, move it or change its size (0% to 400%; 0% hides it) in **Settings → Timer & overlay**.
 - **Linux:** Wayland doesn't let apps keep a window on top of others, so on a Wayland desktop (KDE, GNOME, …) RL Journal runs through XWayland, like Rocket League under Proton does. There the overlay isn't handled by the window manager and stays above the game, in Borderless and Fullscreen. To keep RL Journal on native Wayland instead (no overlay over the game), start it with `RLJ_WAYLAND=1`.
@@ -207,7 +212,7 @@ This program will not transfer any information to other networked systems unless
 - **Season dates:** when you add a season (and update checks are on), the app downloads the Rocket League season calendar (`seasons.json`) from this GitHub repository, so it knows about new seasons. Nothing is sent.
 - **App icon:** a picture you pick as the app icon is copied into your data folder. On Windows the app also points its own shortcuts (desktop, Start menu, taskbar pins) at it; *Default icon* undoes that.
 - **Game config:** the app changes Rocket League's `TAStatsAPI.ini` / `DefaultStatsAPI.ini` when you click **Enable Stats API**, and keeps a backup of the original file. If a game update turns it off again, the app turns it back on while automatic logging is on.
-- **Window in front and controllers:** to pause the timer while you're out of the game, the app checks which program's window is in front (its name; on Linux, for games started through Proton, also the window's title). With controller shortcuts set, it reads your controllers' buttons while a timer runs. Neither is saved or sent anywhere.
+- **Window in front and controllers:** to pause the timer while you're out of the game, the app checks which program's window is in front (its name; on Linux, for games started through Proton, also the window's title). With controller shortcuts set, it reads your controllers' buttons while a timer runs (on Linux, for the extra buttons of a GameSir Tarantula 8K, directly from the controller; it changes nothing on it). Neither is saved or sent anywhere.
 - **Maps:** loading a map replaces one file of your Rocket League install, `Labs_Underpass_P.upk`, and only when you load a map or start a training that has one. The original is kept in your data folder. Nothing is downloaded or uploaded.
 
 ## Credits
@@ -215,6 +220,8 @@ This program will not transfer any information to other networked systems unless
 The idea for RL Journal came from **Ascènd.** — see **About** in the app for the full (completely unbiased) story.
 
 Fonts: [Inter](https://github.com/rsms/inter) and [Outfit](https://github.com/Outfitio/Outfit-Fonts), both under the SIL Open Font License 1.1 (see `assets/fonts`). Icons: [Lucide](https://lucide.dev).
+
+How the GameSir Tarantula 8K reports its extra buttons was worked out by the [Deadband](https://github.com/broroeror/deadband) project.
 
 ## License
 
