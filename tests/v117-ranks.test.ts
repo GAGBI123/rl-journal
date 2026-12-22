@@ -225,7 +225,8 @@ describe('keeping a rank', () => {
     train(season, day(1), 120);
     games(data, season, day(1), 20);
     for (let n = 2; n <= 10; n++) train(season, day(n), 100);
-    train(season, day(13), 300);
+    // Back above 90 on day 13 (but not so much that the average reaches Kami!'s 120 later on).
+    train(season, day(13), 235);
     for (let n = 14; n <= 25; n++) train(season, day(n), 100);
     const r = seasonRanks(data, day(20))[0];
     expect(r.level).toBe(8);
