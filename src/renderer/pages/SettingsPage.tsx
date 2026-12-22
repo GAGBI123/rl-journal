@@ -902,6 +902,7 @@ export function SettingsPage() {
               <div className="muted small" style={{ marginBottom: 4 }}>
                 Pause, finish and skip with your controller, also in game. Click a button below, then hold the buttons you want together and let go.
                 Rocket League gets the same presses, so pick buttons you don't use in game, or a combo (e.g. the PS / touchpad button, or two stick clicks).
+                {isLinux && ' The extra buttons of a GameSir Tarantula 8K (C1–C4, T1–T3, L4, R4, Share) work too.'}
               </div>
               {(
                 [

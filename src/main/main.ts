@@ -14,6 +14,7 @@ import { isAddTime, isCount, isEnded, isReady, isRunning, type TimerAction, type
 import { TimerService } from './timer';
 import { createForegroundReader, type Foreground, type ForegroundReader } from './gameFocus';
 import { AwayPauser } from '../shared/awayPause';
+import { PadExtraReader } from './padExtra';
 import { PAD_ACTIONS, type PadAction } from '../shared/pad';
 import { OverlayManager, rocketLeagueRunning } from './overlay';
 import { playlistInfo } from '../shared/playlists';
@@ -205,6 +206,9 @@ function padCommand(action: PadAction) {
   }
   void timerCommand('finish', 'controller');
 }
+
+// Linux: buttons the app window can't see (GameSir Tarantula 8K), read while the window asks for them.
+const padExtra = process.platform === 'linux' ? new PadExtraReader((info) => send('pad:extra', info), log) : null;
 
 // Pause while Rocket League isn't the window in front (setting timerPauseAway), checked twice a second while
 // a timer exists. Only the front window's program is looked at.
@@ -778,6 +782,7 @@ function registerIpc() {
   ipcMain.on('pad:press', (_e, action: unknown) => {
     if (PAD_ACTIONS.includes(action as PadAction)) padCommand(action as PadAction);
   });
+  ipcMain.on('pad:extra', (_e, on: unknown) => (on === true ? padExtra?.start() : padExtra?.stop()));
   // A controller the app sees (once per controller and run), to tell from main.log what works.
   ipcMain.on('pad:seen', (_e, info: { style?: unknown; mapping?: unknown; name?: unknown }) =>
     log('controller seen', { style: String(info?.style ?? ''), mapping: String(info?.mapping ?? ''), name: String(info?.name ?? '').slice(0, 80) }),
@@ -847,6 +852,7 @@ app.on('before-quit', (e) => {
   log('before-quit');
   quitting = true;
   live.stop();
+  padExtra?.stop();
   timer.pauseForQuit();
   overlay.destroy();
   picker.destroy();

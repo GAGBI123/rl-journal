@@ -1,7 +1,7 @@
 // Record a controller shortcut: click, hold the buttons on the controller, let go.
 import { useEffect, useRef, useState } from 'react';
-import { Gamepad2, X } from 'lucide-react';
-import { comboTakenBy, PadRecorder, padComboLabel, type PadAction, type PadStyle } from '../../shared/pad';
+import { Copy, Gamepad2, X } from 'lucide-react';
+import { comboTakenBy, PAD_RULE_COMMAND, PadRecorder, padComboLabel, type PadAction, type PadExtraState, type PadStyle } from '../../shared/pad';
 import { currentCombos, readPads, suspendPad } from '../lib/padRuntime';
 import { useStore } from '../store';
 
@@ -11,6 +11,8 @@ export function PadInput(props: { action: PadAction; value: number[]; onChange: 
   const savedStyle = useStore((s) => s.data.settings.padStyle) ?? 'xbox';
   const [recording, setRecording] = useState(false);
   const [live, setLive] = useState<{ held: number[]; style: PadStyle | null; count: number }>({ held: [], style: null, count: 0 });
+  /** Why the GameSir's extra buttons can't be read (stays after recording, to do something about it). */
+  const [extra, setExtra] = useState<PadExtraState>('off');
   const [msg, setMsg] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const stopRef = useRef<() => void>(() => undefined);
   const style = live.style ?? savedStyle;
@@ -32,6 +34,7 @@ export function PadInput(props: { action: PadAction; value: number[]; onChange: 
       const snap = readPads();
       liveStyle = snap.style ?? liveStyle;
       setLive({ held: [...snap.held].sort((a, b) => a - b), style: liveStyle, count: snap.count });
+      if (snap.extra !== 'off') setExtra(snap.extra);
       const combo = rec.frame(snap.held);
       if (combo) {
         stop();
@@ -66,6 +69,7 @@ export function PadInput(props: { action: PadAction; value: number[]; onChange: 
           className={`btn shortcut-key ${recording ? 'recording' : ''}`}
           onClick={() => {
             setMsg(null);
+            setExtra('off');
             if (recording) stopRef.current();
             else setRecording(true);
           }}
@@ -93,11 +97,39 @@ export function PadInput(props: { action: PadAction; value: number[]; onChange: 
           {live.count === 0 ? 'No controller found yet: press any button on it.' : 'Hold the buttons together, then let go. Esc cancels.'}
         </div>
       )}
+      <ExtraButtonsHint state={extra} />
       {msg && !recording && (
         <div className={`tiny ${msg.kind === 'error' ? 'down' : 'up'}`} style={{ marginTop: 6, textAlign: 'right', maxWidth: 300 }}>
           {msg.text}
         </div>
       )}
+    </div>
+  );
+}
+
+/** What to do when the extra buttons of a GameSir Tarantula 8K can't be read (Linux). */
+function ExtraButtonsHint({ state }: { state: PadExtraState }) {
+  const [copied, setCopied] = useState(false);
+  if (state === 'other-mode') {
+    return (
+      <div className="tiny muted pad-hint">
+        To use this GameSir&rsquo;s extra buttons (C1&ndash;C4, T1&ndash;T3, L4, R4), hold <b>Home + X</b> on it for 2 seconds. That&rsquo;s its PC mode.
+      </div>
+    );
+  }
+  if (state !== 'denied') return null;
+  return (
+    <div className="tiny muted pad-hint">
+      This GameSir&rsquo;s extra buttons (C1&ndash;C4, T1&ndash;T3, L4, R4) need permission first. Run this once in a terminal, then unplug the controller and plug it back in:
+      <pre className="code">{PAD_RULE_COMMAND}</pre>
+      <button
+        className="btn small"
+        onClick={() => {
+          void navigator.clipboard.writeText(PAD_RULE_COMMAND).then(() => setCopied(true));
+        }}
+      >
+        <Copy size={13} /> {copied ? 'Copied' : 'Copy'}
+      </button>
     </div>
   );
 }

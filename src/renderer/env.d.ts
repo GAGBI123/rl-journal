@@ -1,7 +1,7 @@
 import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonInfo, StatsApiSetupResult, UpdateStatus } from '../shared/model';
 import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState, PickerKey } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
-import type { PadAction, PadStyle } from '../shared/pad';
+import type { PadAction, PadExtraInfo, PadStyle } from '../shared/pad';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
 export interface StatsApiStatus {
@@ -60,6 +60,9 @@ declare global {
       hotkeySuspend(on: boolean): Promise<void>;
       padPress(action: PadAction): void;
       padSeen(info: { style: PadStyle; mapping: string; name: string }): void;
+      /** Linux: read the buttons the window can't see (or stop); what's held comes through onPadExtra. */
+      padExtra(on: boolean): void;
+      onPadExtra(cb: (info: PadExtraInfo) => void): () => void;
       awaySupported(): Promise<boolean>;
       fetchSeasons(): Promise<RlSeasonInfo[] | null>;
       /** The custom app icon as a data URL, or null for the built-in icon. */

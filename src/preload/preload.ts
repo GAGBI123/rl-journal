@@ -48,6 +48,8 @@ const api = {
   hotkeySuspend: (on: boolean) => ipcRenderer.invoke('hotkey:suspend', on),
   padPress: (action: string) => ipcRenderer.send('pad:press', action),
   padSeen: (info: unknown) => ipcRenderer.send('pad:seen', info),
+  padExtra: (on: boolean) => ipcRenderer.send('pad:extra', on),
+  onPadExtra: on('pad:extra'),
   awaySupported: () => ipcRenderer.invoke('away:supported') as Promise<boolean>,
   fetchSeasons: () => ipcRenderer.invoke('seasons:fetch'),
   iconGet: () => ipcRenderer.invoke('icon:get'),

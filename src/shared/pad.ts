@@ -9,6 +9,27 @@ export const PAD_ACTIONS: PadAction[] = ['pause', 'finish', 'skip'];
 const PLAYSTATION = ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'PS', 'Touchpad'];
 const XBOX = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Xbox', 'Share'];
 
+/**
+ * Buttons that Linux doesn't pass on as gamepad buttons, read from the controller itself (main/padExtra.ts):
+ * the GameSir Tarantula 8K's own. Numbered from 40, above any button the browser reports.
+ */
+export const PAD_EXTRA = { L4: 40, R4: 41, C1: 42, C2: 43, C3: 44, C4: 45, T1: 46, T2: 47, T3: 48, M: 49, Share: 50 } as const;
+const EXTRA_NAMES = new Map<number, string>(Object.entries(PAD_EXTRA).map(([name, index]) => [index, name]));
+export const isExtraButton = (index: number) => EXTRA_NAMES.has(index);
+
+/**
+ * off: not being read · none: no such controller · open: being read · denied: found, but this user may not read it ·
+ * other-mode: found, but it only reports these buttons in PC mode
+ */
+export type PadExtraState = 'off' | 'none' | 'open' | 'denied' | 'other-mode';
+export interface PadExtraInfo {
+  state: PadExtraState;
+  held: number[];
+}
+/** Lets the person at the computer read GameSir controllers (Linux). Works in bash, zsh and fish. */
+export const PAD_RULE_COMMAND =
+  `echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3537", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-rl-journal-gamesir.rules && sudo udevadm control --reload-rules && sudo udevadm trigger`;
+
 /** Which button names a controller uses, from its name ("DualSense Wireless Controller (... Vendor: 054c ...)"). */
 export function padStyle(id: string, mapping?: string): PadStyle {
   if (/054c|dualsense|dualshock|playstation|wireless controller/i.test(id)) return 'playstation';
@@ -18,7 +39,7 @@ export function padStyle(id: string, mapping?: string): PadStyle {
 
 export function buttonLabel(index: number, style: PadStyle) {
   const names = style === 'playstation' ? PLAYSTATION : style === 'xbox' ? XBOX : [];
-  return names[index] ?? `Button ${index + 1}`;
+  return EXTRA_NAMES.get(index) ?? names[index] ?? `Button ${index + 1}`;
 }
 
 /** "PS + D-pad up" */

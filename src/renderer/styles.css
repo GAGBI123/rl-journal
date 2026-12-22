@@ -2549,6 +2549,20 @@ textarea.input.desc {
   font-variant-numeric: tabular-nums;
 }
 
+.pad-hint {
+  margin-top: 8px;
+  max-width: 300px;
+  text-align: right;
+}
+
+.pad-hint .code {
+  margin: 6px 0;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .shortcut-key.recording {
   border-color: var(--blue);
   color: var(--text);

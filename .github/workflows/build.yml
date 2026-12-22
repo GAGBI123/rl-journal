@@ -51,10 +51,11 @@ jobs:
           timeout 90 xvfb-run -a release/RL-Journal-x86_64.AppImage --no-sandbox 2>&1 | tee smoke.log || true
           grep -q RLJ_SMOKE_OK smoke.log
 
-      # Two checks side by side, each on its own display:
+      # Three checks side by side, each on its own display:
       # - Wayland desktop -> XWayland, the overlay and the map picker above other windows, pause while out of the game
       # - Free Play tracking with Rocket League installed through Heroic, from an update that turned the Stats API off
-      - name: Linux checks (overlay, map picker, Free Play tracking)
+      # - the extra buttons of a GameSir Tarantula 8K as shortcuts (a pretend one, plugged in through the kernel)
+      - name: Linux checks (overlay, map picker, Free Play tracking, controller)
         if: matrix.target == 'linux'
         run: |
           sudo apt-get install -y -qq x11-utils xdotool openbox xterm imagemagick
@@ -67,13 +68,19 @@ jobs:
             timeout 180 xvfb-run -n 91 bash scripts/ci-overlay-check.sh "$app" > overlay.log 2>&1
           ) &
           overlay=$!
+          timeout 150 xvfb-run -n 93 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-controller-check.sh $app linux-shots" > controller.log 2>&1 &
+          controller=$!
           timeout 240 xvfb-run -n 92 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-freeplay-check.sh $app linux-shots" > freeplay.log 2>&1 || true
           wait $overlay || true
+          wait $controller || true
           cat overlay.log
+          echo "================ Controller"
+          cat controller.log
           echo "================ Free Play"
           cat freeplay.log
           grep -q OVERLAY_CHECK_OK overlay.log
           grep -q FREEPLAY_CHECK_OK freeplay.log
+          grep -q CONTROLLER_CHECK_OK controller.log
 
       - name: Keep the screenshots of the Linux checks
         if: always() && matrix.target == 'linux'
@@ -111,10 +118,10 @@ jobs:
 
       - name: Install a KDE Wayland session
         run: |
-          pacman -Syu --noconfirm --needed kwin xorg-xwayland xorg-xwininfo xorg-xprop xdotool xterm nodejs npm dbus gtk3 nss alsa-lib libxss libnotify imagemagick spectacle ttf-dejavu mesa libcap procps-ng 2>&1 | tail -3
+          pacman -Syu --noconfirm --needed kwin xorg-xwayland xorg-xwininfo xorg-xprop xdotool xterm nodejs npm dbus gtk3 nss alsa-lib libxss libnotify imagemagick spectacle ttf-dejavu mesa libcap procps-ng python 2>&1 | tail -3
           pacman -Q kwin xorg-xwayland mesa
 
-      - name: Free Play tracking, overlay, shortcuts and away pause
+      - name: Free Play tracking, overlay, shortcuts, away pause and controller
         run: bash scripts/ci-cachyos.sh app/RL-Journal-x86_64.AppImage cachyos-shots
 
       - uses: actions/upload-artifact@v4

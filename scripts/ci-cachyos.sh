@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI (in a CachyOS container): run ci-freeplay-check.sh inside a real KDE Wayland session without a screen (KWin's
+# CI (in a CachyOS container): run ci-freeplay-check.sh and ci-controller-check.sh inside a real KDE Wayland session without a screen (KWin's
 # virtual output), with the app and the stand-in game on XWayland: how Rocket League runs through Heroic / Proton.
 # Usage: ci-cachyos.sh <AppImage> <folder for screenshots>
 set -u
@@ -24,12 +24,16 @@ export SHOT="spectacle -b -n -f -o"
 echo "session: WAYLAND_DISPLAY=\$WAYLAND_DISPLAY DISPLAY=\$DISPLAY"
 for _ in \$(seq 1 20); do xwininfo -root > /dev/null 2>&1 && break; sleep 0.5; done
 timeout 240 bash "$here/ci-freeplay-check.sh" "$appimage" "$shots" > "$HOME/check.log" 2>&1
+pkill -x rl-journal; pkill xterm; pkill -f RocketLeague.exe; sleep 2
+timeout 150 bash "$here/ci-controller-check.sh" "$appimage" "$shots" > "$HOME/controller.log" 2>&1
 SESSION
 chmod +x "$HOME/session.sh"
 export KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1
-timeout 270 dbus-run-session -- "$kwin" --virtual --width 1600 --height 900 --xwayland --no-lockscreen --exit-with-session "$HOME/session.sh" > "$HOME/kwin.log" 2>&1
+timeout 430 dbus-run-session -- "$kwin" --virtual --width 1600 --height 900 --xwayland --no-lockscreen --exit-with-session "$HOME/session.sh" > "$HOME/kwin.log" 2>&1
 echo "kwin exited with $?"
 tail -30 "$HOME/kwin.log"
 echo "================"
 cat "$HOME/check.log"
-grep -q FREEPLAY_CHECK_OK "$HOME/check.log"
+echo "================ Controller"
+cat "$HOME/controller.log"
+grep -q FREEPLAY_CHECK_OK "$HOME/check.log" && grep -q CONTROLLER_CHECK_OK "$HOME/controller.log"
