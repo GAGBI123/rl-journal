@@ -4,6 +4,8 @@ import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
 import { RankUpPopup } from './components/RankUpPopup';
+import { TitlePopup } from './components/TitlePopup';
+import { titleState } from './lib/titles';
 import { RankEmblem } from './components/RankEmblem';
 import { HomePage } from './pages/HomePage';
 import { SeasonPage } from './pages/SeasonPage';
@@ -232,8 +234,9 @@ function Notifications() {
                   const x = d.notifications.find((y) => y.id === n.id);
                   if (x) x.read = true;
                 });
-                if (n.page === 'ranks') {
-                  navigate({ name: 'ranks' });
+                if (n.page) {
+                  // 1.21: Ranks; 1.27: the Profile, for a new title.
+                  navigate({ name: n.page });
                   setOpen(false);
                 } else if (n.target) {
                   const season = findSeason(useStore.getState().data, n.target.seasonId);
@@ -440,6 +443,29 @@ function RankWatcher() {
   return null;
 }
 
+/**
+ * 1.27: the "New item" screen and a notification for each ranked reward title earned, once (the titles
+ * already announced are kept in the settings, so nothing is announced again after a restart).
+ */
+function TitleWatcher() {
+  const data = useStore((s) => s.data);
+  const mutate = useStore((s) => s.mutate);
+  const showTitles = useStore((s) => s.showTitles);
+  const titles = useMemo(() => titleState(data, currentDate(data.settings, todayISO())).titles, [data]);
+  const seen = data.settings.titlesSeen;
+  useEffect(() => {
+    // Oldest season and lowest rank first, so the best one comes last.
+    const fresh = titles.filter((t) => !seen?.includes(t.id)).sort((a, b) => a.season - b.season || a.level - b.level);
+    if (!fresh.length) return;
+    showTitles(fresh);
+    mutate((d) => {
+      d.settings.titlesSeen = [...(d.settings.titlesSeen ?? []), ...fresh.map((t) => t.id)];
+      for (const t of fresh) notify(d, { kind: 'rank', page: 'profile', title: `New title: ${t.text}`, body: `A ranked reward for Season ${t.season}. Show it on your profile.` });
+    });
+  }, [titles, seen, showTitles, mutate]);
+  return null;
+}
+
 export function App() {
   const loaded = useStore((s) => s.loaded);
   const view = useStore((s) => s.view);
@@ -467,6 +493,8 @@ export function App() {
       <Toasts />
       <RankWatcher />
       <RankUpPopup />
+      <TitleWatcher />
+      <TitlePopup />
       <ConfirmHost />
     </div>
   );

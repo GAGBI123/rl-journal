@@ -216,8 +216,8 @@ export interface AppNotification {
   kind: 'sync' | 'info' | 'error' | 'rank';
   /** Optional navigation target. */
   target?: { seasonId: string; dayId?: string };
-  /** 1.21: a page to open instead. */
-  page?: 'ranks';
+  /** 1.21: a page to open instead (1.27: or the Profile, for a new title). */
+  page?: 'ranks' | 'profile';
 }
 
 /**
@@ -255,6 +255,8 @@ export interface Settings {
   systemNotifications: boolean;
   /** 1.21: what the notifications last said about your rank (unset until the first time). */
   rankNotify?: RankNotifyState;
+  /** 1.27: ids of the ranked reward titles already announced (the "New item" screen), so none is shown twice. */
+  titlesSeen?: string[];
   closeToTray: boolean;
   /** Start when the user logs in (Windows and Linux). */
   startWithWindows: boolean;
@@ -377,6 +379,8 @@ export interface Profile {
   name?: string;
   /** Square picture as a small data URL (JPEG, 256 px). */
   picture?: string;
+  /** 1.27: the ranked reward title shown on the profile (its id, see lib/titles.ts). */
+  title?: string;
 }
 
 /** Longest profile name / largest profile picture data URL kept. */
@@ -390,7 +394,8 @@ export function cleanProfile(raw: unknown): Profile | undefined {
   const out: Profile = {};
   if (typeof r.name === 'string' && r.name.trim()) out.name = r.name.trim().slice(0, PROFILE_NAME_MAX);
   if (typeof r.picture === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(r.picture) && r.picture.length <= PROFILE_PICTURE_MAX) out.picture = r.picture;
-  return out.name || out.picture ? out : undefined;
+  if (typeof r.title === 'string' && r.title && r.title.length <= 100) out.title = r.title;
+  return out.name || out.picture || out.title ? out : undefined;
 }
 
 /** Payload sent from the main process when a live match finishes. */

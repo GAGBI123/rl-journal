@@ -1,12 +1,16 @@
 // 1.15: Profile: a name, a picture and how many hours went into each training activity.
 // 1.17: your rank (emblem and name) next to the name.
+// 1.27 (owner's wish): Titles: the ranked reward titles you earned ("S21 GRINDER"); pick one to show under
+// your name, click one to see its "New item" screen again. Still to earn this season: shown greyed out.
 import { useMemo, useRef, useState } from 'react';
-import { CalendarDays, Camera, Clock, Dumbbell, Trash2, Trophy, UserRound } from 'lucide-react';
+import { Award, CalendarDays, Camera, Clock, Dumbbell, Lock, Trash2, Trophy, UserRound } from 'lucide-react';
 import { useStore } from '../store';
 import { currentDate, seasonLabel } from '../lib/journal';
 import { fmtHours, trainingHours } from '../lib/profile';
 import { fmtAvg, rankAvg, rankDef, rankNow } from '../lib/ranks';
-import { todayISO } from '../lib/dates';
+import { formatDate, todayISO } from '../lib/dates';
+import { TITLE_COLORS, TITLE_DAYS, TITLE_LEVELS, shownTitle, titleState, titleText } from '../lib/titles';
+import { TitleText } from '../components/PlayerTitle';
 import { Segmented, confirmDialog } from '../components/ui';
 import { RankEmblem } from '../components/RankEmblem';
 import { PROFILE_NAME_MAX } from '../../shared/model';
@@ -38,6 +42,7 @@ export function ProfilePage() {
   const mutate = useStore((s) => s.mutate);
   const toast = useStore((s) => s.toast);
   const navigate = useStore((s) => s.navigate);
+  const showTitles = useStore((s) => s.showTitles);
   const profile = data.profile ?? {};
   const file = useRef<HTMLInputElement>(null);
   const [scopeId, setScopeId] = useState<string>('all');
@@ -54,6 +59,11 @@ export function ProfilePage() {
   const rank = useMemo(() => rankNow(data, today), [data, today]);
   const rankInfo = rankDef(rank.level);
   const avg7 = rank.rank ? rankAvg(rank.rank, 7) : undefined;
+  const titles = useMemo(() => titleState(data, today), [data, today]);
+  const shown = shownTitle(titles.titles, profile.title);
+  // 1.27: the titles of this season not earned yet (greyed out, with how many days in a row so far).
+  const live = titles.liveSeason;
+  const toEarn = live === undefined ? [] : TITLE_LEVELS.filter((l) => titles.runs[l] !== undefined && !titles.titles.some((t) => t.season === live && t.level === l));
 
   const setProfile = (fn: (p: NonNullable<typeof data.profile>) => void) =>
     mutate((d) => {
@@ -61,7 +71,8 @@ export function ProfilePage() {
       fn(p);
       if (!p.name) delete p.name;
       if (!p.picture) delete p.picture;
-      if (p.name || p.picture) d.profile = p;
+      if (!p.title) delete p.title;
+      if (p.name || p.picture || p.title) d.profile = p;
       else delete d.profile;
     });
 
@@ -122,6 +133,11 @@ export function ProfilePage() {
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             aria-label="Your name"
           />
+          {shown && (
+            <div className="profile-title" style={{ ['--tc' as any]: TITLE_COLORS[shown.level] }} title="The title you show">
+              <TitleText level={shown.level} text={shown.text} />
+            </div>
+          )}
           <div className="muted small" style={{ marginTop: 6 }}>
             {summary.totalMinutes > 0 ? `${fmtHours(summary.totalMinutes)} of training ${scope ? 'this season' : 'in total'}` : 'No training logged yet'}
           </div>
@@ -144,6 +160,55 @@ export function ProfilePage() {
             <div className="muted tiny">{avg7 !== undefined ? `7-day average ${fmtAvg(avg7)}` : 'See how to climb'}</div>
           </div>
         </button>
+      </div>
+
+      <div className="section-title">
+        <h2>
+          <Award size={14} /> Titles
+        </h2>
+        {titles.titles.length > 0 && <span className="muted small">{`${titles.titles.length} earned`}</span>}
+      </div>
+      <div className="card profile-titles">
+        <div className="muted small">
+          Ranked rewards: hold Grinder, Possessed, Ascended or Kami! (or a higher rank) for {TITLE_DAYS} days in a row in a season and you earn its title for that season.
+          {titles.titles.length > 0 ? ' Pick one to show under your name, or click one to see its reward screen again.' : ''}
+        </div>
+        {(titles.titles.length > 0 || toEarn.length > 0) && (
+          <div className="title-grid">
+            {titles.titles.map((t) => (
+              <div key={t.id} className={`title-tile ${shown?.id === t.id ? 'shown' : ''}`} style={{ ['--tc' as any]: TITLE_COLORS[t.level] }}>
+                <button className="title-tile-plate" onClick={() => showTitles([t])} title="See its reward screen again">
+                  <TitleText level={t.level} text={t.text} />
+                </button>
+                <div className="title-tile-foot">
+                  <span className="title-tile-meta">{t.date ? `Earned ${formatDate(t.date)}` : 'Tester title'}</span>
+                  {shown?.id === t.id ? (
+                    <button className="btn small" onClick={() => setProfile((p) => delete p.title)}>
+                      Hide
+                    </button>
+                  ) : (
+                    <button className="btn small primary" onClick={() => setProfile((p) => (p.title = t.id))}>
+                      Show
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {toEarn.map((l) => (
+              <div key={`to-earn-${l}`} className="title-tile locked" style={{ ['--tc' as any]: TITLE_COLORS[l] }}>
+                <div className="title-tile-plate">
+                  <TitleText level={l} text={titleText(live!, l)} />
+                </div>
+                <div className="title-tile-foot">
+                  <span className="title-tile-meta">
+                    <Lock size={12} />
+                    {titles.runs[l] ? `${titles.runs[l]} of ${TITLE_DAYS} days in a row` : `${TITLE_DAYS} days in a row at ${rankDef(l).name}`}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="section-title">

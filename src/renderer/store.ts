@@ -3,6 +3,7 @@ import type { AppData, LiveStatus, LocalPlayer, UpdateStatus } from '../shared/m
 import type { TimerState } from '../shared/timer';
 import { createDefaultData, normalizeData } from './lib/journal';
 import { setTimeFormat, uid } from './lib/format';
+import type { PlayerTitle } from './lib/titles';
 
 /** Tabs of the Settings page. */
 export type SettingsTab = 'appearance' | 'sections' | 'games' | 'timer' | 'app' | 'data';
@@ -41,6 +42,8 @@ interface State {
   rankUp: number | null;
   /** 1.23.1: that rank was won with one big day (the screen starts with "Hard work pays off!"). */
   rankUpBigDay: boolean;
+  /** 1.27: new ranked reward titles waiting for their "New item" screen, first one showing. */
+  titleQueue: PlayerTitle[];
   /** The custom app icon (data URL), or null for the built-in one. */
   appIcon: string | null;
   navigate: (v: View, opts?: { replace?: boolean }) => void;
@@ -51,6 +54,10 @@ interface State {
   dismissToast: (id: string) => void;
   showRankUp: (level: number, bigDay?: boolean) => void;
   closeRankUp: () => void;
+  /** 1.27: show the "New item" screen for these titles (after any already waiting). */
+  showTitles: (titles: PlayerTitle[]) => void;
+  /** Close the screen for the title showing (`all`: for every title waiting). */
+  closeTitle: (all?: boolean) => void;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -82,6 +89,7 @@ export const useStore = create<State>((set, get) => ({
   toasts: [],
   rankUp: null,
   rankUpBigDay: false,
+  titleQueue: [],
   appIcon: null,
   navigate: (v, opts) =>
     set((s) => ({
@@ -111,6 +119,8 @@ export const useStore = create<State>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   showRankUp: (level, bigDay = false) => set({ rankUp: level, rankUpBigDay: bigDay }),
   closeRankUp: () => set({ rankUp: null, rankUpBigDay: false }),
+  showTitles: (titles) => set((s) => ({ titleQueue: [...s.titleQueue, ...titles.filter((t) => !s.titleQueue.some((q) => q.id === t.id))] })),
+  closeTitle: (all = false) => set((s) => ({ titleQueue: all ? [] : s.titleQueue.slice(1) })),
 }));
 
 // Durations everywhere follow Settings → Appearance → Times. Runs before React re-renders.
