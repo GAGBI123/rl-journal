@@ -1,8 +1,8 @@
 // Running timer in the top bar: always visible while a timer exists, with pause / stop / cancel.
 import { useEffect, useRef, useState } from 'react';
-import { Check, ListChecks, Pause, Play, SkipForward, Square, Timer, Watch, X } from 'lucide-react';
+import { Check, ListChecks, Pause, Play, Plus, SkipForward, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store';
-import { displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, type TimerState } from '../../shared/timer';
+import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, parseAddMinutes, type TimerState } from '../../shared/timer';
 import { fmtMinutes } from '../lib/format';
 import { confirmDialog } from './ui';
 import { skippableTimer, skipRoutineItemNow } from '../lib/routineTimer';
@@ -136,9 +136,12 @@ export function TimerPill() {
           </span>
         </button>
         {ended ? (
-          <button className="tp-btn" onClick={actions.finish} title={`Log it (${fmtMinutes(fullMinutes(timer))})`} aria-label="Log the finished timer">
-            <Check size={13} />
-          </button>
+          <>
+            <AddTimeButtons compact />
+            <button className="tp-btn" onClick={actions.finish} title={`Log it (${fmtMinutes(fullMinutes(timer))})`} aria-label="Log the finished timer">
+              <Check size={13} />
+            </button>
+          </>
         ) : (
           <>
             <button className="tp-btn" onClick={actions.toggle} title={ready ? 'Start' : running ? 'Pause' : 'Resume'} aria-label={ready ? 'Start timer' : running ? 'Pause timer' : 'Resume timer'}>
@@ -258,6 +261,7 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
         <button className="btn small primary" onClick={async () => (await actions.finish()) && onDone?.()}>
           <Check size={14} /> Done: log {fmtMinutes(fullMinutes(timer))}
         </button>
+        <AddTimeButtons />
         <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
           <X size={14} /> Discard
         </button>
@@ -342,5 +346,60 @@ export function RunningTimerCard() {
       </div>
       <TimerButtons timer={timer} />
     </div>
+  );
+}
+
+/** The last number typed in for "add time" (the next box starts with it). */
+let lastAddText = '5';
+
+/**
+ * More time for a countdown: type how many minutes. On a finished one it starts again for the extra
+ * minutes. `compact` = a small box and a + button (top bar, routine list).
+ */
+export function AddTimeButtons({ compact = false }: { compact?: boolean }) {
+  const [text, setText] = useState(lastAddText);
+  const minutes = parseAddMinutes(text);
+  const add = () => {
+    if (minutes === null) {
+      useStore.getState().toast({ kind: 'info', title: 'Type the minutes to add', body: `A number above 0, up to ${ADD_TIME_MAX_MINUTES} (for example 3, 2.5 or 1:30).` });
+      return;
+    }
+    lastAddText = text.trim();
+    void window.rlj.timerAdd(minutes);
+  };
+  const label = minutes === null ? 'Type the minutes to add' : `Add ${+minutes.toFixed(2)} more min`;
+  return (
+    <form
+      className={`row add-time ${compact ? 'compact' : ''}`}
+      style={{ gap: compact ? 3 : 6, alignItems: 'center' }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        add();
+      }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <input
+        className="input small"
+        style={{ width: compact ? 40 : 64 }}
+        inputMode="decimal"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        aria-label="Minutes to add"
+        title="Minutes to add (for example 3, 2.5 or 1:30), then press Enter"
+      />
+      {compact ? (
+        <button type="submit" className="add-time-plus" disabled={minutes === null} title={label} aria-label={label}>
+          <Plus size={13} />
+        </button>
+      ) : (
+        <>
+          <span className="small muted">min</span>
+          <button type="submit" className="btn small" disabled={minutes === null} title={label}>
+            <Plus size={14} /> Add time
+          </button>
+        </>
+      )}
+    </form>
   );
 }

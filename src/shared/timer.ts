@@ -56,7 +56,7 @@ export interface TimerCompletion {
   early: boolean;
 }
 
-export type TimerAction = 'pause' | 'resume' | 'toggle' | 'finish' | 'cancel';
+export type TimerAction = 'pause' | 'resume' | 'toggle' | 'finish' | 'cancel' | 'add1' | 'add5' | 'add10';
 /** Where a timer command came from (written to the log, to tell what works in game). */
 export type TimerSource = 'app' | 'overlay' | 'hotkey' | 'controller' | 'away';
 
@@ -137,4 +137,40 @@ export function earlyMinutes(t: TimerState, now = Date.now()) {
   const ms = elapsedMs(t, now);
   if (ms < 30_000) return 0;
   return Math.max(1, Math.round(ms / 60_000));
+}
+
+/** Adding time to a countdown: +1, +5 or +10 minutes. */
+export const ADD_TIME_ACTIONS = { add1: 1, add5: 5, add10: 10 } as const;
+export type AddTimeAction = keyof typeof ADD_TIME_ACTIONS;
+export function isAddTime(action: unknown): action is AddTimeAction {
+  return typeof action === 'string' && Object.prototype.hasOwnProperty.call(ADD_TIME_ACTIONS, action);
+}
+
+/** Most minutes that can be added at once (typed in by the user). */
+export const ADD_TIME_MAX_MINUTES = 600;
+
+/** Minutes typed in for "add time": a number above 0, up to 600; "1:30" means 1½ min. null if it isn't valid. */
+export function parseAddMinutes(input: unknown): number | null {
+  let n: number;
+  if (typeof input === 'number') n = input;
+  else if (typeof input === 'string') {
+    const s = input.trim().replace(',', '.');
+    const clock = /^(\d+):([0-5]?\d)$/.exec(s);
+    n = clock ? Number(clock[1]) + Number(clock[2]) / 60 : /^\d*\.?\d+$/.test(s) ? Number(s) : NaN;
+  } else return null;
+  if (!Number.isFinite(n) || n <= 0 || n > ADD_TIME_MAX_MINUTES) return null;
+  return n;
+}
+
+/**
+ * Give a countdown more time. A finished one starts running again for the extra minutes (it then
+ * logs its full new length); a running, paused or ready one just gets longer.
+ */
+export function extendTimer(t: TimerState, ms: number, now = Date.now()): TimerState {
+  if (isCountUp(t) || isCount(t) || ms <= 0) return t;
+  if (isEnded(t)) {
+    const { endedAt: _endedAt, ...rest } = t;
+    return { ...rest, durationMs: t.durationMs + ms, accumulatedMs: t.durationMs, startedAt: now };
+  }
+  return { ...t, durationMs: t.durationMs + ms };
 }

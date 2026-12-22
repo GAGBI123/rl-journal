@@ -5,6 +5,8 @@ import type { StatsApiSetupResult } from '../shared/model';
 import { linuxRocketLeagueCandidates } from './rlInstallLinux';
 
 const SECTION = '[TAGame.MatchStatsExporter_TA]';
+/** The copy of the ini made before RL Journal changes it for the first time. */
+const BACKUP_SUFFIX = '.rljournal.bak';
 /** Epic's internal name for Rocket League. */
 const EPIC_APP_NAME = 'Sugar';
 const RL_NAME = /rocket\s*league/i;
@@ -241,7 +243,7 @@ export async function setupStatsApi(installDir?: string): Promise<StatsApiSetupR
     return { ok: true, installDir: dir, path: file, webPort: final.WebPort, message: `Stats API is already enabled (WebSocket port ${final.WebPort}).` };
   }
   try {
-    const backup = file + '.rljournal.bak';
+    const backup = file + BACKUP_SUFFIX;
     if (!existsSync(backup)) await fs.copyFile(file, backup);
     await fs.writeFile(file, updated, 'utf8');
   } catch (err: any) {
@@ -265,6 +267,20 @@ export async function setupStatsApi(installDir?: string): Promise<StatsApiSetupR
     needsRestart: true,
     message: `Stats API enabled (WebSocket port ${final.WebPort}). Restart Rocket League for it to take effect.`,
   };
+}
+
+/**
+ * The install to remember when none is yet (set up before 1.10.3, which began to remember it): one whose
+ * Stats API is on, or off again but turned on by RL Journal before (its backup of the ini is still there, or
+ * `usedBefore`: the journal knows a player the game reported). Null = nothing was ever set up here.
+ */
+export async function findSetUpInstall(usedBefore: boolean): Promise<string | null> {
+  const dir = await findRocketLeagueInstall();
+  const file = dir && configFile(dir);
+  if (!dir || !file) return null;
+  if (usedBefore || existsSync(file + BACKUP_SUFFIX)) return dir;
+  const st = await getStatsApiStatus(dir);
+  return st.found && st.enabled ? dir : null;
 }
 
 /**

@@ -4,13 +4,17 @@ import { app } from 'electron';
 import { promises as fs, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  ADD_TIME_ACTIONS,
   earlyMinutes,
+  extendTimer,
   fullMinutes,
+  isAddTime,
   isCount,
   isCountUp,
   isEnded,
   isRunning,
   logsBeforeNext,
+  parseAddMinutes,
   pauseTimer,
   remainingMs,
   resumeTimer,
@@ -85,7 +89,18 @@ export class TimerService {
     return this.timer;
   }
 
-  control(action: TimerAction, source: TimerSource = 'app') {
+  /** Add a typed-in number of minutes to a countdown (also a finished one: it runs again). */
+  addMinutes(minutes: unknown, source: TimerSource = 'app'): TimerState | null {
+    const t = this.timer;
+    const m = parseAddMinutes(minutes);
+    if (!t || m === null || isCount(t) || isCountUp(t)) return t;
+    log('timer add', { minutes: m, source });
+    this.timer = extendTimer(t, Math.round(m * 60_000), Date.now());
+    this.changed();
+    return this.timer;
+  }
+
+  control(action: TimerAction, source: TimerSource = 'app'): TimerState | null {
     const t = this.timer;
     if (!t) {
       log('timer command without a timer', { action, source });
@@ -93,6 +108,15 @@ export class TimerService {
     }
     const now = Date.now();
     if (action !== 'cancel') log('timer', action, { source, running: isRunning(t) });
+    // More time for a countdown (also after it finished: it runs again for the extra minutes).
+    if (isAddTime(action)) {
+      if (isCount(t) || isCountUp(t)) return t;
+      this.timer = extendTimer(t, ADD_TIME_ACTIONS[action] * 60_000, now);
+      this.changed();
+      return this.timer;
+    }
+    // The pause key / ▶ on a finished countdown adds 5 minutes (handy in game).
+    if (isEnded(t) && !isCount(t) && action === 'toggle') return this.control('add5', source);
     // A count has no clock and a finished countdown has nothing left: pausing does nothing, done logs it.
     if ((isCount(t) || isEnded(t)) && (action === 'pause' || action === 'resume' || action === 'toggle')) return t;
     switch (action) {

@@ -2,6 +2,9 @@
 import { cleanCombo } from '../../shared/pad';
 import {
   DATA_VERSION,
+  clampOverlayScale,
+  cleanProfile,
+  OVERLAY_SIZE_PCT,
   type Activity,
   type AppData,
   type Day,
@@ -45,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   updateChecks: true,
   timerOverlay: true,
   overlayPosition: 'top-center',
+  overlayScale: 100,
   timerHotkey: 'Control+Alt+P',
   timerFinishHotkey: 'Control+Alt+O',
   timerSkipHotkey: '',
@@ -67,11 +71,11 @@ export const DEFAULT_SETTINGS: Settings = {
   endDayManually: true,
   theme: 'aurora',
   timeFormat: 'days',
-  settingsRev: 2,
+  settingsRev: 3,
 };
 
 /** Latest one-time settings change (see normalizeData). */
-const SETTINGS_REV = 2;
+const SETTINGS_REV = 3;
 /** When 1.7.0 came out. Its game scores counted goals again when a goal replay showed them. */
 const V170_RELEASED = '2026-11-26T00:20:00.000Z';
 const THEMES = new Set(['aurora', 'classic']);
@@ -155,10 +159,26 @@ export function normalizeData(raw: any): AppData {
     notifications: Array.isArray(raw.notifications) ? raw.notifications : [],
     settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) },
   };
+  // 1.15: profile name + picture.
+  const profile = cleanProfile(raw.profile);
+  if (profile) data.profile = profile;
   for (const k of REMOVED_SETTINGS) delete (data.settings as any)[k];
+  // 1.21: what the notifications last said about your rank: dropped if it's not readable.
+  const rn = (data.settings as any).rankNotify;
+  if (rn !== undefined && (!rn || typeof rn !== 'object' || typeof rn.level !== 'number')) delete data.settings.rankNotify;
+  // 1.27: the titles already announced: only text ids are kept.
+  const ts = (data.settings as any).titlesSeen;
+  if (ts !== undefined) {
+    if (Array.isArray(ts)) data.settings.titlesSeen = ts.filter((x: unknown) => typeof x === 'string');
+    else delete data.settings.titlesSeen;
+  }
   // 1.7: private matches are logged unless the user turns that off (they were ignored by default before).
   const rev = typeof raw.settings?.settingsRev === 'number' ? raw.settings.settingsRev : 0;
   if (rev < 1) data.settings.ignorePrivateMatches = false;
+  // 1.25: Journeyman came in as rank 5, so Passionate and every rank above moved up one place. What the
+  // notifications last said moves with them (else holding Passionate would be told as a new rank up).
+  const told = data.settings.rankNotify;
+  if (rev < 3 && told && told.level >= 5) data.settings.rankNotify = { ...told, level: told.level + 1 };
   // 1.7.1: scores of games logged by 1.7.0 are too high (replayed goals counted again) and can't be
   // worked out afterwards, so they're removed. Wins and losses came from the game and stay.
   if (rev === 1) {
@@ -180,6 +200,12 @@ export function normalizeData(raw: any): AppData {
   data.settings.padSkip = cleanCombo(data.settings.padSkip);
   if (data.settings.timerPauseAway !== false) data.settings.timerPauseAway = true;
   normalizeMapSettings(data.settings);
+  // 1.13: the overlay size is a %; 1.12's Small … Extra large become the same size in %.
+  const oldSize = raw.settings?.overlaySize;
+  if (typeof raw.settings?.overlayScale !== 'number' && typeof oldSize === 'string' && Object.prototype.hasOwnProperty.call(OVERLAY_SIZE_PCT, oldSize))
+    data.settings.overlayScale = OVERLAY_SIZE_PCT[oldSize as keyof typeof OVERLAY_SIZE_PCT];
+  data.settings.overlayScale = clampOverlayScale(data.settings.overlayScale);
+  delete data.settings.overlaySize;
   const colors = data.settings.customColors;
   if (colors && typeof colors === 'object') {
     const clean = Object.fromEntries(Object.entries(colors).filter(([k, v]) => COLOR_KEYS.has(k) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)));

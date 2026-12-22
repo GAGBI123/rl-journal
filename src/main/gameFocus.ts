@@ -1,7 +1,7 @@
 // Which window is in front: Rocket League, one of ours, or something else. Used to pause the timer while
 // you're out of the game. Only the front window's program is looked at (no input, nothing in the game).
 // Windows: GetForegroundWindow → its process's exe. Linux: the X server's _NET_ACTIVE_WINDOW (the game runs
-// under XWayland / X11 through Proton) → its WM_CLASS or process.
+// under XWayland / X11 through Proton) → its WM_CLASS, its title when that's a Proton window, or its process.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -10,6 +10,17 @@ export type ForegroundReader = () => Foreground | null;
 
 const GAME_EXE = /^rocketleague\.exe$/i;
 const GAME_CLASS = /rocketleague|steam_app_252950/i;
+/** What Proton calls a game started outside Steam (Heroic, Lutris): "steam_app_default", "steam_app_0", … */
+const PROTON_CLASS = /steam_app_|steam_proton|\.exe\b|\bwine\b/i;
+
+/**
+ * Linux: is the front window Rocket League, going by its WM_CLASS and, for a Proton window whose class doesn't say
+ * which game it is, its title ("Rocket League (64-bit, DX11, Cooked)")? Null = its process has to tell.
+ */
+export function isGameWindow(wmClass: string, title: () => string): true | null {
+  if (GAME_CLASS.test(wmClass)) return true;
+  return PROTON_CLASS.test(wmClass) && /^\s*rocket\s?league\b/i.test(title()) ? true : null;
+}
 
 export function createForegroundReader(log: (...args: unknown[]) => void): ForegroundReader | null {
   // Tests: the answer comes from a file ("game", "self" or "other").
@@ -110,6 +121,7 @@ function x11Reader(): ForegroundReader | null {
   };
   const ACTIVE = atom('_NET_ACTIVE_WINDOW');
   const PID = atom('_NET_WM_PID');
+  const WM_NAME = 39;
   const WM_CLASS = 67;
   if (!ACTIVE) throw new Error('no _NET_ACTIVE_WINDOW');
 
@@ -140,8 +152,9 @@ function x11Reader(): ForegroundReader | null {
     const win = active.length >= 4 ? active.readUInt32LE(0) : 0;
     // None: a native Wayland window (or nothing) is in front.
     if (!win) return 'other';
-    const cls = property(win, WM_CLASS, 64);
-    if (cls && GAME_CLASS.test(cls.toString('latin1'))) return 'game';
+    // (The game's process can't be looked up when the launcher is a Flatpak: it has its own process numbers.)
+    const cls = property(win, WM_CLASS, 64)?.toString('latin1') ?? '';
+    if (isGameWindow(cls, () => property(win, WM_NAME, 64)?.toString('latin1') ?? '')) return 'game';
     const pidProp = PID ? property(win, PID, 1) : null;
     const pid = pidProp && pidProp.length >= 4 ? pidProp.readUInt32LE(0) : 0;
     if (pid === process.pid) return 'self';

@@ -26,7 +26,7 @@ import { fmtMinutes } from '../lib/format';
 import { afterRoutineAdded, skipRoutineItemNow, startRoutineItemTimer } from '../lib/routineTimer';
 import { confirmDialog, Modal, NumberInput } from './ui';
 import { displayMs, fmtClock, isCount, isEnded, isReady, isRunning } from '../../shared/timer';
-import { useTick } from './TimerPill';
+import { AddTimeButtons, useTick } from './TimerPill';
 import { PlaceChip } from './TrainingPlace';
 import { prepareTraining } from '../mapsRuntime';
 import type { Day, DayRoutine, DayRoutineItem, Season } from '../../shared/model';
@@ -250,9 +250,12 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
               )}
               {!st.done &&
                 (live && isEnded(live) ? (
-                  <button className="icon-btn on-toggle" title="Done: log it" aria-label="Log the finished timer" onClick={() => window.rlj.timerControl('finish')}>
-                    <Check size={15} />
-                  </button>
+                  <>
+                    <AddTimeButtons compact />
+                    <button className="icon-btn on-toggle" title="Done: log it" aria-label="Log the finished timer" onClick={() => window.rlj.timerControl('finish')}>
+                      <Check size={15} />
+                    </button>
+                  </>
                 ) : live && !isCount(live) ? (
                   <button
                     className={`icon-btn ${isReady(live) ? 'on-toggle' : ''}`}

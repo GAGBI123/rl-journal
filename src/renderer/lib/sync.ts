@@ -11,6 +11,7 @@ export interface SyncOutcome {
   notification?: AppNotification;
 }
 
+/** Adds a notification (newest first, the last 150 kept). */
 export function notify(data: AppData, n: Omit<AppNotification, 'id' | 'at' | 'read'>): AppNotification {
   const full: AppNotification = { id: uid(), at: new Date().toISOString(), read: false, ...n };
   data.notifications.unshift(full);

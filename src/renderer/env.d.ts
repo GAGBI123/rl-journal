@@ -34,6 +34,7 @@ declare global {
       /** Null when cancelled; dir is null when the picked folder isn't (near) a Rocket League install. */
       statsApiChooseDir(): Promise<{ picked: string; dir: string | null } | null>;
       onStatsApiReenabled(cb: (p: { rlRunning: boolean }) => void): () => void;
+      onStatsApiFound(cb: (p: { installDir: string; webPort?: number }) => void): () => void;
       statsApiReveal(file: string): Promise<void>;
       notify(n: { title: string; body: string }): Promise<void>;
       applySettings(s: MainSettings): Promise<void>;
@@ -49,9 +50,11 @@ declare global {
       timerGet(): Promise<TimerState | null>;
       timerStart(t: TimerStart): Promise<TimerState>;
       timerControl(action: TimerAction): Promise<TimerState | null>;
+      timerAdd(minutes: number): Promise<TimerState | null>;
       onTimerState(cb: (t: TimerState | null) => void): () => void;
       onTimerComplete(cb: (c: TimerCompletion) => void): () => void;
       onOverlayHint(cb: (hint: string) => void): () => void;
+      onOverlayScale(cb: (scale: number) => void): () => void;
       overlayPress(action: TimerAction | 'skip'): Promise<TimerState | null>;
       hotkeyCheck(accel: string): Promise<'ok' | 'taken' | 'invalid'>;
       hotkeySuspend(on: boolean): Promise<void>;

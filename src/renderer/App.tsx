@@ -1,8 +1,12 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Map as MapIcon, Moon, RotateCcw, Settings, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Map as MapIcon, Medal, Moon, RotateCcw, Settings, TriangleAlert, UserRound, X } from 'lucide-react';
 import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
+import { RankUpPopup } from './components/RankUpPopup';
+import { TitlePopup } from './components/TitlePopup';
+import { titleState } from './lib/titles';
+import { RankEmblem } from './components/RankEmblem';
 import { HomePage } from './pages/HomePage';
 import { SeasonPage } from './pages/SeasonPage';
 import { DayPage } from './pages/DayPage';
@@ -13,13 +17,16 @@ import { RoutinesPage } from './pages/RoutinesPage';
 import { MapsPage } from './pages/MapsPage';
 import { PromptPill } from './components/PromptPill';
 import { AboutPage } from './pages/AboutPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { RanksPage } from './pages/RanksPage';
+import { rankDef, rankNotes, rankNow, wonWithBigDay } from './lib/ranks';
 import { applyTheme } from './lib/theme';
 import logo from '../../build/icon.svg';
 import { canEndDay, currentDate, dayForDate, dayNumber, findSeason, reopenableDate, seasonLabel } from './lib/journal';
 import { endCurrentDay, reopenEndedDay } from './components/DayTools';
 import { relativeTime, todayISO } from './lib/dates';
 import { playlistInfo } from '../shared/playlists';
-import { accountForPlayer } from './lib/sync';
+import { accountForPlayer, notify } from './lib/sync';
 
 function Sidebar() {
   const view = useStore((s) => s.view);
@@ -32,6 +39,8 @@ function Sidebar() {
   const reopenable = !endable && reopenableDate(data.settings, calendarToday);
   const items: { icon: typeof House; label: string; view: View; match: View['name'][] }[] = [
     { icon: House, label: 'Seasons', view: { name: 'home' }, match: ['home', 'season', 'day'] },
+    { icon: UserRound, label: 'Profile', view: { name: 'profile' }, match: ['profile'] },
+    { icon: Medal, label: 'Ranks', view: { name: 'ranks' }, match: ['ranks'] },
     { icon: ListChecks, label: 'Routines', view: { name: 'routines' }, match: ['routines'] },
     { icon: MapIcon, label: 'Maps', view: { name: 'maps' }, match: ['maps'] },
     { icon: BarChart3, label: 'Statistics', view: { name: 'stats' }, match: ['stats'] },
@@ -134,6 +143,40 @@ function UpdatePill() {
   return null;
 }
 
+/** 1.16: the profile picture in the top-right corner; opens the Profile page. */
+function TopAvatar() {
+  const picture = useStore((s) => s.data.profile?.picture);
+  const name = useStore((s) => s.data.profile?.name);
+  const active = useStore((s) => s.view.name === 'profile');
+  const navigate = useStore((s) => s.navigate);
+  return (
+    <button className={`top-avatar ${active ? 'active' : ''}`} onClick={() => navigate({ name: 'profile' })} title={name ? `${name} · Profile` : 'Profile'} aria-label="Open your profile">
+      {picture ? <img src={picture} alt="" draggable={false} /> : <UserRound size={17} />}
+    </button>
+  );
+}
+
+/** 1.20: your rank (emblem and name) next to the profile picture; opens the Ranks page. */
+function TopRank() {
+  const data = useStore((s) => s.data);
+  const active = useStore((s) => s.view.name === 'ranks');
+  const navigate = useStore((s) => s.navigate);
+  const level = useMemo(() => rankNow(data, currentDate(data.settings, todayISO())).level, [data]);
+  const r = rankDef(level);
+  return (
+    <button
+      className={`top-rank ${active ? 'active' : ''}`}
+      style={{ ['--rk' as any]: r.colors[0] }}
+      onClick={() => navigate({ name: 'ranks' })}
+      title={`Your rank: ${r.name}`}
+      aria-label={`Your rank: ${r.name}. Open Ranks`}
+    >
+      <RankEmblem level={level} size={28} title={`Your rank: ${r.name}`} />
+      <span className="top-rank-name">{r.name}</span>
+    </button>
+  );
+}
+
 function Notifications() {
   const [open, setOpen] = useState(false);
   const notifications = useStore((s) => s.data.notifications);
@@ -184,7 +227,7 @@ function Notifications() {
               )}
             </div>
           </div>
-          {notifications.length === 0 && <div className="muted small" style={{ padding: '10px 10px 16px' }}>No notifications yet. Synced games will show up here.</div>}
+          {notifications.length === 0 && <div className="muted small" style={{ padding: '10px 10px 16px' }}>No notifications yet. Synced games and your rank progress will show up here.</div>}
           {notifications.slice(0, 40).map((n) => (
             <div
               key={n.id}
@@ -194,7 +237,11 @@ function Notifications() {
                   const x = d.notifications.find((y) => y.id === n.id);
                   if (x) x.read = true;
                 });
-                if (n.target) {
+                if (n.page) {
+                  // 1.21: Ranks; 1.27: the Profile, for a new title.
+                  navigate({ name: n.page });
+                  setOpen(false);
+                } else if (n.target) {
                   const season = findSeason(useStore.getState().data, n.target.seasonId);
                   if (season) {
                     const day = n.target.dayId && season.days.find((x) => x.id === n.target!.dayId);
@@ -205,7 +252,7 @@ function Notifications() {
               }}
             >
               <div className="n-icon">
-                {n.kind === 'error' ? <TriangleAlert size={15} /> : n.kind === 'sync' ? <CheckCircle2 size={15} /> : <Info size={15} />}
+                {n.kind === 'error' ? <TriangleAlert size={15} /> : n.kind === 'sync' ? <CheckCircle2 size={15} /> : n.kind === 'rank' ? <Medal size={15} /> : <Info size={15} />}
               </div>
               <div style={{ minWidth: 0 }}>
                 <div className="n-title">{n.title}</div>
@@ -237,6 +284,8 @@ function TopBar() {
         if (d) out.push(`Day ${dayNumber(s, d)}`);
       }
     }
+    if (view.name === 'profile') out.push('Profile');
+    if (view.name === 'ranks') out.push('Ranks');
     if (view.name === 'routines') out.push('Routines');
     if (view.name === 'maps') out.push('Maps');
     if (view.name === 'stats') out.push('Statistics');
@@ -266,6 +315,8 @@ function TopBar() {
       <TimerPill />
       <LivePill />
       <Notifications />
+      <TopAvatar />
+      <TopRank />
     </header>
   );
 }
@@ -346,6 +397,10 @@ function CurrentPage() {
       return <MapsPage />;
     case 'stats':
       return <StatsPage initialSeasonId={view.seasonId} />;
+    case 'profile':
+      return <ProfilePage />;
+    case 'ranks':
+      return <RanksPage />;
     case 'routines':
       return <RoutinesPage />;
     case 'accounts':
@@ -355,6 +410,67 @@ function CurrentPage() {
     case 'about':
       return <AboutPage />;
   }
+}
+
+/** 1.17: a message when your rank changes while the app is open (and when a new season starts). */
+function RankWatcher() {
+  const data = useStore((s) => s.data);
+  const toast = useStore((s) => s.toast);
+  const showRankUp = useStore((s) => s.showRankUp);
+  const now = useMemo(() => rankNow(data, currentDate(data.settings, todayISO())), [data]);
+  const seen = useRef<{ season?: string; level: number } | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { season: now.season?.id, level: now.level };
+    if (!before || (before.season === now.season?.id && before.level === now.level)) return;
+    const r = rankDef(now.level);
+    if (before.season !== now.season?.id) {
+      if (now.live) toast({ kind: 'info', title: `New season: you start as ${r.name}`, body: 'Train to climb back up.', view: { name: 'ranks' } });
+    } else if (now.level > before.level) {
+      // 1.19: a rank up gets the big "Congratulations!" screen instead of a toast (1.23.1: its words say
+      // "Hard work pays off!" first when the rank was won with one big day).
+      showRankUp(now.level, wonWithBigDay(now, now.level));
+    } else {
+      toast({ kind: 'info', title: `You dropped to ${r.name}`, body: 'Train a little more to climb back.', view: { name: 'ranks' } });
+    }
+  }, [now, toast, showRankUp]);
+
+  // 1.21: rank ups, drops, a new season and progress toward the next rank also go to the notifications,
+  // each told once (what was told is kept in the settings, so it isn't told again after a restart).
+  const mutate = useStore((s) => s.mutate);
+  const told = data.settings.rankNotify;
+  useEffect(() => {
+    const { state, notes } = rankNotes(now, told);
+    if (!notes.length && JSON.stringify(state) === JSON.stringify(told ?? null)) return;
+    mutate((d) => {
+      for (const n of notes) notify(d, { kind: 'rank', page: 'ranks', ...n });
+      d.settings.rankNotify = state;
+    });
+  }, [now, told, mutate]);
+  return null;
+}
+
+/**
+ * 1.27: the "New item" screen and a notification for each ranked reward title earned, once (the titles
+ * already announced are kept in the settings, so nothing is announced again after a restart).
+ */
+function TitleWatcher() {
+  const data = useStore((s) => s.data);
+  const mutate = useStore((s) => s.mutate);
+  const showTitles = useStore((s) => s.showTitles);
+  const titles = useMemo(() => titleState(data, currentDate(data.settings, todayISO())).titles, [data]);
+  const seen = data.settings.titlesSeen;
+  useEffect(() => {
+    // Oldest season and lowest rank first, so the best one comes last.
+    const fresh = titles.filter((t) => !seen?.includes(t.id)).sort((a, b) => a.season - b.season || a.level - b.level);
+    if (!fresh.length) return;
+    showTitles(fresh);
+    mutate((d) => {
+      d.settings.titlesSeen = [...(d.settings.titlesSeen ?? []), ...fresh.map((t) => t.id)];
+      for (const t of fresh) notify(d, { kind: 'rank', page: 'profile', title: `New title: ${t.text}`, body: `A ranked reward for Season ${t.season}. Show it on your profile.` });
+    });
+  }, [titles, seen, showTitles, mutate]);
+  return null;
 }
 
 export function App() {
@@ -382,6 +498,10 @@ export function App() {
         </main>
       </div>
       <Toasts />
+      <RankWatcher />
+      <RankUpPopup />
+      <TitleWatcher />
+      <TitlePopup />
       <ConfirmHost />
     </div>
   );

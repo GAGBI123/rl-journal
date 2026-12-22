@@ -224,9 +224,26 @@ export interface AppNotification {
   title: string;
   body: string;
   read: boolean;
-  kind: 'sync' | 'info' | 'error';
+  /** 'rank' (1.21): rank ups, drops and progress toward the next rank. */
+  kind: 'sync' | 'info' | 'error' | 'rank';
   /** Optional navigation target. */
   target?: { seasonId: string; dayId?: string };
+  /** 1.21: a page to open instead (1.27: or the Profile, for a new title). */
+  page?: 'ranks' | 'profile';
+}
+
+/**
+ * 1.21: what the notifications last said about your rank, so nothing is said twice (also after a
+ * restart). Kept in the settings.
+ */
+export interface RankNotifyState {
+  seasonId?: string;
+  level: number;
+  /** Highest progress step (25 / 50 / 75 / 90 %) toward the next rank told with the average, this climb. */
+  avgStep: number;
+  /** Highest step told with one big day of training + ranked games, on `date`. */
+  dayStep: number;
+  date?: string;
 }
 
 export interface LocalPlayer {
@@ -248,6 +265,10 @@ export interface Settings {
   /** Record wins and losses for auto-logged Honor Duels. */
   trackResultsHonorDuel: boolean;
   systemNotifications: boolean;
+  /** 1.21: what the notifications last said about your rank (unset until the first time). */
+  rankNotify?: RankNotifyState;
+  /** 1.27: ids of the ranked reward titles already announced (the "New item" screen), so none is shown twice. */
+  titlesSeen?: string[];
   closeToTray: boolean;
   /** Start when the user logs in (Windows and Linux). */
   startWithWindows: boolean;
@@ -258,6 +279,10 @@ export interface Settings {
   /** Show the small timer overlay on top of Rocket League while a timer runs. */
   timerOverlay: boolean;
   overlayPosition: OverlayPosition;
+  /** How big the in-game timer overlay is, in % of its normal size (1.13; 100 = normal). */
+  overlayScale: number;
+  /** 1.12 only: the size picked from 4 sizes. Turned into overlayScale when the file is loaded. */
+  overlaySize?: OverlaySize;
   /** Global shortcut that pauses / resumes the timer, also while in game ('' = off). Electron accelerator. */
   timerHotkey: string;
   /** Global shortcut that stops the timer / stopwatch and logs the time so far ('' = off). */
@@ -355,6 +380,20 @@ export interface RlSeasonInfo {
 
 export type OverlayPosition = 'top-left' | 'top-center' | 'top-right';
 
+/** 1.12's overlay sizes (Small … Extra large) and the % each one became in 1.13. */
+export type OverlaySize = 'small' | 'medium' | 'large' | 'xlarge';
+export const OVERLAY_SIZE_PCT: Record<OverlaySize, number> = { small: 80, medium: 100, large: 130, xlarge: 160 };
+
+/** Overlay size limits, in %. 0% means the overlay isn't shown at all. */
+export const OVERLAY_SCALE_MIN = 0;
+export const OVERLAY_SCALE_MAX = 400;
+
+/** A whole % between the limits (100 for anything that isn't a number). */
+export function clampOverlayScale(pct: unknown): number {
+  const n = typeof pct === 'number' && Number.isFinite(pct) ? Math.round(pct) : 100;
+  return Math.min(OVERLAY_SCALE_MAX, Math.max(OVERLAY_SCALE_MIN, n));
+}
+
 /** Settings the main process needs (sent whenever they change). */
 export interface MainSettings {
   closeToTray: boolean;
@@ -363,12 +402,18 @@ export interface MainSettings {
   updateChecks: boolean;
   timerOverlay: boolean;
   overlayPosition: OverlayPosition;
+  /** Overlay size in % (1.13). */
+  overlayScale?: number;
   timerHotkey: string;
   timerFinishHotkey: string;
   timerSkipHotkey: string;
   timerPauseAway: boolean;
   /** The install whose Stats API is kept on after game updates ('' = none: auto-logging off or no folder known). */
   statsApiDir?: string;
+  /** Auto-logging is on but no install is remembered yet: look for one that was set up before. */
+  statsApiFind?: boolean;
+  /** The game was connected before (it reported who plays), so its Stats API had been turned on. */
+  statsApiUsed?: boolean;
   maps: MapsConfig;
 }
 
@@ -382,6 +427,32 @@ export interface AppData {
   matches: MatchRecord[];
   notifications: AppNotification[];
   settings: Settings;
+  /** 1.15: the Profile page (a name and a picture). Missing until the user sets one. */
+  profile?: Profile;
+}
+
+/** The player's profile (Profile page). */
+export interface Profile {
+  name?: string;
+  /** Square picture as a small data URL (JPEG, 256 px). */
+  picture?: string;
+  /** 1.27: the ranked reward title shown on the profile (its id, see lib/titles.ts). */
+  title?: string;
+}
+
+/** Longest profile name / largest profile picture data URL kept. */
+export const PROFILE_NAME_MAX = 40;
+export const PROFILE_PICTURE_MAX = 1_500_000;
+
+/** A clean profile, or undefined if there's nothing valid in it. */
+export function cleanProfile(raw: unknown): Profile | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: Profile = {};
+  if (typeof r.name === 'string' && r.name.trim()) out.name = r.name.trim().slice(0, PROFILE_NAME_MAX);
+  if (typeof r.picture === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(r.picture) && r.picture.length <= PROFILE_PICTURE_MAX) out.picture = r.picture;
+  if (typeof r.title === 'string' && r.title && r.title.length <= 100) out.title = r.title;
+  return out.name || out.picture || out.title ? out : undefined;
 }
 
 /** Payload sent from the main process when a live match finishes. */

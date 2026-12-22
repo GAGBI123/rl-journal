@@ -4,13 +4,13 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getDataFolder, loadData, saveData } from './storage';
 import { LiveGameClient } from './liveGame';
-import { ensureStatsApiOn, findRocketLeagueInstall, getStatsApiStatus, resolveInstallDir, setupStatsApi } from './statsApiConfig';
+import { ensureStatsApiOn, findSetUpInstall, findRocketLeagueInstall, getStatsApiStatus, resolveInstallDir, setupStatsApi } from './statsApiConfig';
 import { Updater } from './updater';
 import { integrateAppImage, onWayland, onX11, relaunchUnderXWayland, setLinuxAutostart } from './linux';
 import { log } from './log';
 import { scheduleRelaunchAfterWindowsUpdate } from './relaunch';
 import type { LiveMatchResult, MainSettings } from '../shared/model';
-import { isCount, isEnded, isReady, isRunning, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
+import { isAddTime, isCount, isEnded, isReady, isRunning, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
 import { createForegroundReader, type Foreground, type ForegroundReader } from './gameFocus';
 import { AwayPauser } from '../shared/awayPause';
@@ -80,9 +80,14 @@ function send(channel: string, payload: unknown) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
+let lastLive = '';
 const live = new LiveGameClient({
   onStatus: (s) => {
     send('live:status', s);
+    // One line per change, to see later what the game told the app (Free Play = playlist 9).
+    const now = s.state === 'connected' ? (s.inMatch ? `playlist ${s.playlistId ?? '?'}` : 'in the menus') : s.state;
+    if (now !== lastLive && now !== 'playlist ?') log('game connection:', now);
+    if (now !== 'playlist ?') lastLive = now;
     overlay.update();
   },
   onPlayers: (p) => send('live:players', p),
@@ -111,6 +116,26 @@ const live = new LiveGameClient({
 let statsApiDir = '';
 let statsApiState = '';
 let statsApiChecking = false;
+let statsApiFind = false;
+let statsApiUsed = false;
+/** No install is remembered (set up before 1.10.3): find it and have the app remember it, then it's kept on too. */
+async function findStatsApi() {
+  // Test profiles only look when they bring their own install.
+  if (!statsApiFind || statsApiChecking || (process.env.RLJ_USER_DATA && !process.env.RLJ_RL_DIR && !process.env.RLJ_FIND_INSTALL)) return;
+  statsApiChecking = true;
+  try {
+    const installDir = await findSetUpInstall(statsApiUsed).catch(() => null);
+    const st = installDir ? await getStatsApiStatus(installDir).catch(() => null) : null;
+    const state = installDir ? 'install found' : 'no install that was set up';
+    if (state !== statsApiState) log('stats api', { state });
+    statsApiState = state;
+    if (!installDir) return;
+    statsApiFind = false;
+    send('statsapi:found', { installDir, webPort: st?.found ? st.webPort || undefined : undefined });
+  } finally {
+    statsApiChecking = false;
+  }
+}
 async function keepStatsApiOn(reason: string) {
   if (!statsApiDir || statsApiChecking || live.getStatus().state === 'connected') return;
   statsApiChecking = true;
@@ -123,7 +148,10 @@ async function keepStatsApiOn(reason: string) {
     statsApiChecking = false;
   }
 }
-setInterval(() => void keepStatsApiOn('check'), 3 * 60_000).unref();
+setInterval(() => {
+  void keepStatsApiOn('check');
+  void findStatsApi();
+}, 3 * 60_000).unref();
 
 // Pause / resume hotkey: registered only while a timer exists, so it works in game (where the
 // game captures the mouse and clicks can't reach the overlay) without blocking the keys otherwise.
@@ -152,8 +180,9 @@ function syncHotkey() {
   // While the overlay asks something, the pause shortcut answers yes and the done shortcut no.
   const asking = !!overlay.getPrompt()?.accept && !hotkeysSuspended;
   const active = !!t && !hotkeysSuspended;
-  // A count (amount on the overlay) or a finished countdown can't be paused: only the done shortcut is taken.
-  const pausable = active && !isCount(t) && !isEnded(t);
+  // A count (amount on the overlay) can't be paused: only the done shortcut is taken. On a finished
+  // countdown the pause shortcut adds 5 minutes (unless it's the same key as done).
+  const pausable = active && !isCount(t) && (!isEnded(t) || finishHotkey !== timerHotkey);
   registeredHotkey = registerKey(pausable || asking ? timerHotkey : '', registeredHotkey, () => (overlay.getPrompt()?.accept ? answerPrompt(true, 'hotkey') : timerCommand('toggle', 'hotkey')));
   const fin = (active || asking) && (finishHotkey !== timerHotkey || !(pausable || asking)) ? finishHotkey : '';
   registeredFinish = registerKey(fin, registeredFinish, () => (overlay.getPrompt()?.accept ? answerPrompt(false, 'hotkey') : timerCommand('finish', 'hotkey')));
@@ -171,7 +200,7 @@ function padCommand(action: PadAction) {
   if (!t) return;
   if (action === 'skip') return void skipCommand('controller');
   if (action === 'pause') {
-    if (isCount(t) || isEnded(t)) return;
+    if (isCount(t)) return; // on a finished countdown it adds 5 minutes
     return void timerCommand('toggle', 'controller');
   }
   void timerCommand('finish', 'controller');
@@ -230,7 +259,10 @@ function answerPrompt(yes: boolean, source: TimerSource) {
   send('overlay:answer', { id: p.id, yes });
 }
 
+let lastPrompt = '';
 function setPrompt(p: OverlayPrompt | null) {
+  if (p && p.id !== lastPrompt) log('overlay prompt', { kind: p.kind, tone: p.tone });
+  lastPrompt = p?.id ?? '';
   overlay.setPrompt(p);
   syncHotkey();
   overlay.update();
@@ -274,7 +306,7 @@ function skipCommand(source: TimerSource) {
 }
 function timerCommand(action: TimerAction, source: TimerSource) {
   const now = Date.now();
-  if ((action === 'toggle' || action === 'finish') && now - (lastCommand.get(action) ?? 0) < 400) return timer.get();
+  if ((action === 'toggle' || action === 'finish' || isAddTime(action)) && now - (lastCommand.get(action) ?? 0) < 400) return timer.get();
   lastCommand.set(action, now);
   const result = timer.control(action, source);
   if (source !== 'app') overlay.flash(action);
@@ -309,7 +341,7 @@ const overlay = new OverlayManager({
   hint: () => {
     // A question on the overlay uses the same shortcuts: say what they do there instead.
     if (overlay.getPrompt()?.accept) return '';
-    return [registeredHotkey && `${keyLabel(registeredHotkey)}: ${isReady(timer.get()) ? 'start' : 'pause'}`, registeredFinish && `${keyLabel(registeredFinish)}: done`]
+    return [registeredHotkey && `${keyLabel(registeredHotkey)}: ${isReady(timer.get()) ? 'start' : isEnded(timer.get()) ? '+5 min' : 'pause'}`, registeredFinish && `${keyLabel(registeredFinish)}: done`]
       .filter(Boolean)
       .join(' · ');
   },
@@ -676,7 +708,7 @@ function registerIpc() {
     syncHotkey();
     awayOn = s.timerPauseAway !== false;
     syncAwayWatch();
-    overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center');
+    overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center', s.overlayScale ?? 100);
     configureMaps(s.maps);
     const dir = typeof s.statsApiDir === 'string' ? s.statsApiDir : '';
     if (dir !== statsApiDir) {
@@ -684,6 +716,11 @@ function registerIpc() {
       statsApiState = '';
       void keepStatsApiOn('start');
     }
+    const find = s.statsApiFind === true && !dir;
+    const look = find && !statsApiFind;
+    statsApiFind = find;
+    statsApiUsed = s.statsApiUsed === true;
+    if (look) void findStatsApi();
     if (!app.isPackaged) return;
     if (isWin) app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] });
     else void setLinuxAutostart(!!s.startWithWindows);
@@ -732,6 +769,7 @@ function registerIpc() {
   ipcMain.handle('timer:get', () => timer.get());
   ipcMain.handle('timer:start', (_e, t) => timer.start(t));
   ipcMain.handle('timer:control', (_e, action: TimerAction) => timerCommand(action, 'app'));
+  ipcMain.handle('timer:add', (_e, minutes: unknown) => timer.addMinutes(minutes, 'app'));
   ipcMain.handle('overlay:press', (_e, action: TimerAction | 'skip') => (action === 'skip' ? skipCommand('overlay') : timerCommand(action, 'overlay')));
   ipcMain.on('overlay:set-skippable', (_e, on: unknown) => {
     overlay.setSkippable(on === true);

@@ -1,0 +1,687 @@
+// 1.17: an emblem for each rank. Drawn as SVG so they look sharp at any size. They get fancier as
+// you climb: hexagons → shields → a rocket medal → a compass medal (1.25) → flame wings (1.20) → a horned
+// beast (1.20) → a possessed figure → winged globe → winged sword.
+import { useId, type ReactNode } from 'react';
+import { rankDef } from '../lib/ranks';
+
+type Colors = [string, string, string];
+type Art = (id: string, c: Colors) => ReactNode;
+
+const HEX = 'M32 4 L56 17.5 V46.5 L32 60 L8 46.5 V17.5 Z';
+const HEX_IN = 'M32 10 L50.5 20.5 V43.5 L32 54 L13.5 43.5 V20.5 Z';
+const HEX_GLOSS = 'M32 6.3 L54 18.7 V27 C40 23 24 23 10 27 V18.7 Z';
+const SHIELD = 'M32 4 L54 11 V30 C54 44.5 44.5 54.5 32 60 C19.5 54.5 10 44.5 10 30 V11 Z';
+const SHIELD_IN = 'M32 9 L49 14.5 V30 C49 41.5 41.5 49.5 32 54.5 C22.5 49.5 15 41.5 15 30 V14.5 Z';
+const SHIELD_GLOSS = 'M32 6.2 L52 12.5 V24 C40 20 24 20 12 24 V12.5 Z';
+
+/** A star with `points` points around (x, y): also the jagged rim of a round medal. */
+function star(x: number, y: number, outer: number, inner: number, points = 5) {
+  let d = '';
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 ? inner : outer;
+    const a = (Math.PI * i) / points - Math.PI / 2;
+    d += `${i ? 'L' : 'M'}${(x + r * Math.cos(a)).toFixed(2)} ${(y + r * Math.sin(a)).toFixed(2)} `;
+  }
+  return d + 'Z';
+}
+const ROSETTE = star(32, 32, 30, 26.5, 16);
+
+/**
+ * One feather: a long leaf from (x, y) pointing `deg` degrees (0 = right, 180 = left, 270 = up). With
+ * `bend` the tip curls round (clockwise) by that share of its length; `shift` moves it sideways (the same
+ * way), for a shine along one edge.
+ */
+function feather(x: number, y: number, deg: number, len: number, w: number, bend = 0, shift = 0) {
+  const a = (deg * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const p = (u: number, v: number) => `${(x + u * cos - (v + shift) * sin).toFixed(2)} ${(y + u * sin + (v + shift) * cos).toFixed(2)}`;
+  const b = bend * len;
+  return `M${p(0, -w * 0.3)} C${p(len * 0.35, -w * 0.62 + b * 0.12)} ${p(len * 0.78, -w * 0.52 + b * 0.6)} ${p(len, b)} C${p(len * 0.84, w * 0.4 + b * 0.55)} ${p(len * 0.35, w * 0.6 + b * 0.1)} ${p(0, w * 0.3)} Z`;
+}
+
+/**
+ * 1.19.2 (Ascended): a tall left wing that hugs the middle, like a laurel. Feathers are rooted along a
+ * curve from the bottom (`from`) to the top (`to`) and turn from `degFrom` to `degTo`; the top one is
+ * drawn first so each feather overlaps the one above it. With `shine` (1.19.3, Kami!) every feather is
+ * followed by a thin white shine along its edge: the list goes feather, shine, feather, shine…
+ */
+function tallWing(from: [number, number], ctrl: [number, number], to: [number, number], degFrom: number, degTo: number, lens: number[], w: number, bend: number, shine = false) {
+  const n = lens.length;
+  return lens
+    .map((len, i) => {
+      const t = n > 1 ? i / (n - 1) : 0;
+      const q = (k: 0 | 1) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * ctrl[k] + t * t * to[k];
+      const deg = degFrom + (degTo - degFrom) * t;
+      const f = feather(q(0), q(1), deg, len, w, bend);
+      return shine ? [f, feather(q(0), q(1), deg, len * 0.9, w * 0.42, bend, w * 0.2)] : [f];
+    })
+    .reverse()
+    .flat();
+}
+const ASC_WING_BACK = tallWing([22.5, 49], [15, 36], [21.5, 21], 160, 245, [8, 10, 11, 12, 12, 11.5, 10.5, 9], 4.6, 0.12);
+const ASC_WING_FRONT = tallWing([24, 47], [19.5, 35], [23.5, 24], 168, 240, [6, 7.5, 8.5, 9, 9, 8.5, 7.5], 4, 0.1);
+
+/** 1.19.2 (Kami!): pointed petals swirling out of (x, y), `count` of them, starting at `start` degrees. */
+function petals(x: number, y: number, count: number, start: number, len: number, w: number, twist: number) {
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    const a = ((start + (360 / count) * i - 90) * Math.PI) / 180;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const p = (u: number, v: number) => `${(x + u * cos - v * sin).toFixed(2)} ${(y + u * sin + v * cos).toFixed(2)}`;
+    const tw = twist * len;
+    d += `M${p(0, 0)} C${p(len * 0.3, -w)} ${p(len * 0.75, -w * 0.6 + tw * 0.5)} ${p(len, tw)} C${p(len * 0.75, w * 0.6 + tw * 0.5)} ${p(len * 0.3, w)} ${p(0, 0)} Z `;
+  }
+  return d;
+}
+const KAMI_PETALS_BACK = petals(32, 35.5, 8, 0, 9.6, 2.7, 0.14);
+const KAMI_PETALS_FRONT = petals(32, 35.5, 8, 22.5, 6.4, 2.2, 0.14);
+
+// 1.19.3: Kami!'s wings, like the owner's picture: a tall, rounded fan of long two-tone feathers coming
+// out from behind the medal.
+const KAMI_WING = tallWing([24, 46.5], [16.5, 37], [22, 26], 170, 245, [12, 15, 17, 18, 18, 17, 15, 12.5], 6.4, 0.2, true);
+
+/** Thin rays out from the middle, one every 360 / count degrees starting at `start`. */
+function rays(count: number, start: number, len: number, half: number) {
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    const a = ((start + (360 / count) * i) * Math.PI) / 180;
+    const p = (u: number, v: number) => `${(32 + v * Math.cos(a) + u * Math.sin(a)).toFixed(2)} ${(32 + v * Math.sin(a) - u * Math.cos(a)).toFixed(2)}`;
+    d += `M32 32 L${p(len, -half)} L${p(len, half)} Z `;
+  }
+  return d;
+}
+const RAYS_LONG = rays(8, 0, 31.5, 1.7);
+
+/** 1.25 (Journeyman): `count` short ticks round a compass ring centred on (x, y), from radius r1 to r2. */
+function ticks(x: number, y: number, r1: number, r2: number, count: number) {
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    const a = (Math.PI * 2 * i) / count;
+    d += `M${(x + r1 * Math.sin(a)).toFixed(2)} ${(y - r1 * Math.cos(a)).toFixed(2)} L${(x + r2 * Math.sin(a)).toFixed(2)} ${(y - r2 * Math.cos(a)).toFixed(2)} `;
+  }
+  return d;
+}
+const JM_TICKS = ticks(32, 29, 22.6, 24.6, 16);
+const RAYS_SHORT = rays(8, 22.5, 26, 1.1);
+
+// 1.19: Possessed, traced over the owner's picture in a 780 × 780 box (scaled down to fit the emblem).
+// Black flames rising and curling on both sides.
+const POS_FLAMES =
+  'M-40 820 C-20 720 40 680 30 590 C20 510 70 470 56 400 C44 340 84 300 74 230 C68 180 96 140 84 70 C124 120 140 180 126 240 C116 290 150 330 160 390 C170 450 138 490 156 560 C172 620 220 660 226 820 Z ' +
+  'M150 620 C136 560 170 520 162 470 C156 430 176 400 206 386 C216 382 224 378 228 370 C236 398 222 416 210 432 C194 454 208 480 202 520 C196 556 168 584 164 620 Z ' +
+  'M120 230 C104 180 136 130 120 70 C112 34 128 0 122 -50 C160 -10 176 40 162 90 C150 134 170 180 150 230 Z ' +
+  'M870 820 C850 720 790 680 800 590 C810 510 760 470 774 400 C786 340 746 300 756 230 C762 180 734 140 746 70 C706 120 690 180 704 240 C714 290 680 330 670 390 C660 450 692 490 674 560 C658 620 610 660 604 820 Z ' +
+  'M680 620 C694 560 660 520 668 470 C674 430 654 400 624 386 C614 382 606 378 602 370 C594 398 608 416 620 432 C636 454 622 480 628 520 C634 556 662 584 666 620 Z ' +
+  'M710 230 C726 180 694 130 710 70 C718 34 702 0 708 -50 C670 -10 654 40 668 90 C680 134 660 180 680 230 Z ' +
+  'M256 432 C244 420 250 402 266 400 C262 412 270 420 256 432 Z M574 404 C586 392 580 374 564 372 C568 384 560 392 574 404 Z';
+// The figure: a big messy mop of hair just above the eyes (tufts leaning right on top, wisps sticking
+// out at the sides), a long neck and rough, furry shoulders.
+const POS_FIGURE =
+  'M80 840 L120 690 C128 640 140 610 160 585 ' +
+  'L152 572 L178 566 L174 550 L200 548 L200 532 L226 532 L232 515 L255 517 L266 500 L288 502 L300 486 L322 486 L340 470 ' +
+  'C346 440 348 400 346 362 C330 352 304 335 292 312 ' +
+  'Q266 312 232 322 Q262 304 282 300 Q246 292 206 290 Q248 282 274 280 Q254 272 236 268 Q256 266 270 262 ' +
+  'Q236 256 192 252 Q236 244 266 242 Q240 230 214 226 Q244 220 262 218 Q232 208 200 186 Q236 190 252 188 ' +
+  'Q236 172 226 156 Q244 166 256 164 Q236 146 214 120 Q246 134 262 136 Q250 110 244 78 Q264 98 276 104 ' +
+  'Q272 84 270 64 Q284 78 292 80 Q290 52 300 18 Q314 44 324 54 ' +
+  'C326 30 334 6 358 -10 C350 12 356 28 368 40 C382 20 396 -6 420 -20 C414 4 418 22 428 34 Q440 14 452 2 Q452 20 460 30 ' +
+  'C478 18 492 0 512 -6 C504 14 504 30 510 42 C532 30 552 16 572 14 C556 32 548 48 544 62 ' +
+  'C566 66 590 60 612 62 C590 78 576 90 570 100 Q590 104 604 114 Q588 120 580 124 ' +
+  'C600 126 622 126 640 132 C618 144 600 152 588 158 Q608 168 628 178 Q606 186 590 188 ' +
+  'C610 198 632 206 648 216 C624 220 602 220 588 220 Q604 236 624 256 Q600 252 580 248 ' +
+  'Q592 270 610 300 Q586 288 568 282 Q568 310 574 340 Q556 322 538 318 ' +
+  'C518 334 500 348 490 362 C488 400 490 440 494 470 ' +
+  'L512 480 L520 466 L540 480 L552 468 L568 488 L584 482 L598 502 L614 500 L624 520 L642 524 L650 544 L668 550 ' +
+  'C690 590 705 640 712 690 L740 840 Z';
+/** Cracks of light running down through the eyes. */
+const POS_CRACKS =
+  'M328 98 C340 130 324 160 338 196 C344 212 346 220 346 226 C346 250 336 268 340 290 C344 312 336 334 342 356 L346 388 M342 356 L330 384 ' +
+  'M490 110 C478 140 492 170 478 204 C474 214 471 220 470 226 C470 250 482 268 476 292 C470 316 480 336 474 358 L468 392 M474 358 L488 390';
+
+// 1.20: Passionate, traced over the owner's picture (orange flame colours, own flame in the middle).
+// Drawn in the picture's own pixels (a 217 wide box, middle at x = 108.5) and scaled down to fit.
+// One wing of six feathers rooted round the ring (drawn once and mirrored), a ring open at the top,
+// and a triangle with a flame cut out of it.
+const PAS_WING =
+  'M65 112.5 C57 105 47 95 45 83 C43.5 74 43 64 45.5 57 C41 64 35 78 35 88 C35 96 37 102 37.5 107.5 C33 97 30.5 89 29.5 83.5 ' +
+  'C27 92 26.5 108 29 116 C30.5 121 32 125 33 127.5 C28 122 24 116 22.5 110 C21.5 124 25 138 33 145 C37 148.5 41 152 45.5 155 ' +
+  'C38 152.5 31 149 26.5 144 C26 152 32 161 42 165 C45 166.5 48 168 50 169.5 C45 169 40 167.5 36.5 166 C38 170 44 175 52 177 ' +
+  'C56 178 60 179.5 63 181 C57 180.5 52 179.8 48.5 179.5 C51 183 56 186.5 66 188.5 C72 189.5 78 189.7 84 189.5 A52 52 0 0 1 64 117 Z';
+const PAS_RING = 'M71.5 117 A45.5 45.5 0 1 0 145.5 117 L144.8 117 A43 43 0 1 1 72.2 117 Z';
+const PAS_TRIANGLE =
+  'M108.5 99 L142.5 160 Q143.6 162.5 140.8 162.5 L76.2 162.5 Q73.4 162.5 74.5 160 Z ' +
+  'M108.5 113 C111 122 121.5 129 121.5 141 C121.5 149 115.8 154.5 108.5 154.5 C101.2 154.5 95.5 149 95.5 141 C95.5 134.5 98.5 130.5 101.5 127.5 C102 132 103.5 135 105.8 136.2 C104.6 128 105.5 120 108.5 113 Z';
+const PAS_CORE =
+  'M108.5 127 C110.2 133.5 116.5 137.5 116.5 145 C116.5 150 113 152.5 108.5 152.5 C104 152.5 100.5 150 100.5 145 C100.5 141 103 138.5 105.2 136.4 C105.7 139.6 106.8 141.2 108.1 141.6 C107.4 136.8 107.5 131.5 108.5 127 Z';
+
+// 1.20: Grinder, modelled on the owner's picture in white and light blue: a dark diamond with big curled
+// horns, a beast's mask, rings and bands, three bars on each side, a crest on top and spikes below.
+// Drawn in the picture's own pixels (middle at x = 143) and scaled down to fit. The left half of the
+// sides is drawn once and mirrored.
+const GR_HORN =
+  'M126 101 L125.5 66 C125 59 120 54 113 50.5 C106 47 99 45 92 45.2 C83 45.5 75 49.5 70 56 C65 62 62.3 70 62.2 79 C62 89 65 97 70.5 104 ' +
+  'C75 110 80.5 115 83.5 121 C85.5 126 85.5 131 83.5 137.5 C87.5 133 90.5 127 90 120.5 C89.5 113 85 107 82 101 C79.5 95 78.7 88 79 82 ' +
+  'C79.5 75 83 69.5 88.5 67 C94 64.5 102 64 107 65.5 C110 67 110.8 70 110.8 74 L110.8 96 L113 101 Z';
+/** The dark inside of the horn's curl. */
+const GR_HORN_BACK =
+  'M126 101 L125.5 66 C125 59 120 54 113 50.5 C106 47 99 45 92 45.2 C83 45.5 75 49.5 70 56 C65 62 62.3 70 62.2 79 C62 89 65 97 70.5 104 ' +
+  'C75 110 80.5 115 83.5 121 C85.5 126 85.5 131 83.5 137.5 L104 128 Z';
+const GR_HORN_STRIPE = 'M118.5 98 L118.5 68 C118 60 112 56 104 54.5 C95 53 85 54.5 78.5 59.5 C72 65 69 72 68.8 80 C68.6 90 72 98 77.5 105 C81 109.5 84 114 85.5 120';
+/** The horn's thin inner layer with two little spikes. */
+const GR_HORN_INNER =
+  'M97 66 C102.5 66.5 106 69.5 106.6 75.5 L107 91.5 C107.3 95.5 109.5 98.3 113 99.8 L111.5 102 C106 100.5 102.6 97 102.2 92 L101.6 76 C101.4 71.5 99.8 68 97 66 Z ' +
+  'M101.7 78 L97.6 81.2 L101.8 82.6 Z M101.9 85.5 L98 89 L102 90 Z';
+const GR_FACE =
+  'M143 104 L138 96 L127 95 L117 97 L110 101.5 L111 108.5 L116 114 L112.5 122.5 L119 127 L120 137 L126 143 L132 145.5 L134.5 158.5 L137.5 147 ' +
+  'L140.5 147.5 L143 153 L145.5 147.5 L148.5 147 L151.5 158.5 L154 145.5 L160 143 L166 137 L167 127 L173.5 122.5 L170 114 L175 108.5 ' +
+  'L176 101.5 L169 97 L159 95 L148 96 Z';
+const GR_SOCKETS = 'M118 106.5 L136 111.5 L139 121.5 L123.5 119 Z M168 106.5 L150 111.5 L147 121.5 L162.5 119 Z';
+const GR_EYES = 'M122 110 L134.5 113.5 L136.5 118.5 L126 116.5 Z M164 110 L151.5 113.5 L149.5 118.5 L160 116.5 Z';
+const GR_EYE_CORES = 'M125.5 112.2 L133.5 114.6 L134.6 117 L128 115.6 Z M160.5 112.2 L152.5 114.6 L151.4 117 L158 115.6 Z';
+const GR_FACE_LINES =
+  'M116 114 L125 123.5 M170 114 L161 123.5 M125 137 L131 140.5 L143 141.5 L155 140.5 L161 137 M131.5 140.6 L132.6 145 M137.2 141.2 L137.9 146.4 ' +
+  'M148.8 141.2 L148.1 146.4 M154.5 140.6 L153.4 145';
+const GR_NOSE = 'M139.5 124 L146.5 124 L143 131 Z';
+const GR_GEM = 'M143 104.5 L145.6 108.6 L143 112.7 L140.4 108.6 Z';
+const GR_BARS = 'M16 149.5 L57 149.5 L75 168.5 L33.5 168.5 Z M38 171 L79 171 L97 190 L55.5 190 Z M60 192.5 L101 192.5 L118.5 211 L76.5 211 Z';
+const GR_BAND_UP = 'M57.5 124 L113.5 180.5 L126 180.5';
+const GR_BAND_LOW = 'M60.5 143 L72 160.5 L82.5 163.5 L110.5 192 C116 198 123 203 131 205.5';
+const GR_BRACKET = 'M43.5 83.5 H54.5 V100 M49.5 104 L53.5 109.5 L57.5 104';
+const GR_CREST = 'M125.5 31 L143 9.5 L160.5 31';
+const GR_CREST_IN = 'M137 31 L143 23 L149 31';
+const GR_CREST_ARMS = 'M131 19.5 L104.5 26 M155 19.5 L181.5 26 M92 31.5 H124 M162 31.5 H194 M93 31.5 L106.5 41.5 V31.5 M193 31.5 L179.5 41.5 V31.5';
+const GR_CREST_TRI = 'M119.5 34.5 L126 43.5 L113 43.5 Z M166.5 34.5 L173 43.5 L160 43.5 Z';
+const GR_BOTTOM =
+  'M128 222 Q143 208 158 222 Q143 230 128 222 Z M131 230 L155 230 L143 243 Z M133 245 L139 245 L138.5 261 Z M153 245 L147 245 L147.5 261 Z ' +
+  'M143 245 L145.5 248 L143 251 L140.5 248 Z M113 218 L117.5 219.5 L120 238 Z M173 218 L168.5 219.5 L166 238 Z';
+
+/** A vertical gradient in the drawing's own units (for art drawn in a picture's pixels). */
+const vgrad = (id: string, y1: number, y2: number, stops: [number, string][]) => (
+  <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1={y1} x2="0" y2={y2}>
+    {stops.map(([o, c]) => (
+      <stop key={o} offset={o} stopColor={c} />
+    ))}
+  </linearGradient>
+);
+
+/** A four-pointed sparkle. */
+function sparkle(x: number, y: number, r: number) {
+  const k = r * 0.28;
+  return `M${x} ${y - r} L${x + k} ${y - k} L${x + r} ${y} L${x + k} ${y + k} L${x} ${y + r} L${x - k} ${y + k} L${x - r} ${y} L${x - k} ${y - k} Z`;
+}
+
+const grad = (id: string, from: string, to: string) => (
+  <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stopColor={from} />
+    <stop offset="1" stopColor={to} />
+  </linearGradient>
+);
+
+const ART: Art[] = [
+  // 1 · Not Invested: a dull hexagon with a flat line.
+  (id, c) => (
+    <>
+      <path d={HEX} fill={`url(#${id}f)`} stroke={c[2]} strokeOpacity="0.35" strokeWidth="2" />
+      <path d={HEX_IN} fill="none" stroke="#fff" strokeOpacity="0.1" strokeWidth="1.5" />
+      <path d={HEX_GLOSS} fill="#fff" opacity="0.07" />
+      <path d="M17 33 H47" stroke={c[2]} strokeWidth="3.5" strokeLinecap="round" opacity="0.75" />
+    </>
+  ),
+  // 2 · Casual: a copper hexagon, and the line starts to beat.
+  (id, c) => (
+    <>
+      <path d={HEX} fill={`url(#${id}f)`} stroke={c[2]} strokeWidth="2" />
+      <path d={HEX_IN} fill="none" stroke={c[2]} strokeOpacity="0.35" strokeWidth="1.5" />
+      <path d={HEX_GLOSS} fill="#fff" opacity="0.12" />
+      <path d="M15 34 H23.5 L27.5 25 L32.5 42 L36.5 29.5 L39.5 34 H49" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  // 3 · Rookie Trainer: a silver shield with a training cone.
+  (id) => (
+    <>
+      <defs>{grad(`${id}cone`, '#ffa260', '#e2561b')}</defs>
+      <path d={SHIELD} fill={`url(#${id}f)`} stroke="#fff" strokeOpacity="0.75" strokeWidth="2" />
+      <path d={SHIELD_IN} fill="none" stroke="#3b4252" strokeOpacity="0.3" strokeWidth="1.5" />
+      <path d={SHIELD_GLOSS} fill="#fff" opacity="0.2" />
+      <path d="M32 15 L42 44 H22 Z" fill={`url(#${id}cone)`} />
+      <path d="M28.21 26 H35.79 L37.17 30 H26.83 Z M25.45 34 H38.55 L39.93 38 H24.07 Z" fill="#fff" />
+      <rect x="18.5" y="43.5" width="27" height="5" rx="2" fill="#c7471a" />
+    </>
+  ),
+  // 4 · Enthusiast (1.18): a blue medal with a rocket taking off.
+  (id, c) => (
+    <>
+      <defs>
+        {grad(`${id}fire`, '#fff3b0', '#ff7a2e')}
+        {grad(`${id}body`, '#ffffff', '#d6ebf8')}
+      </defs>
+      <path d={ROSETTE} fill={`url(#${id}f)`} stroke={c[2]} strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="32" cy="32" r="22" fill={c[1]} opacity="0.3" />
+      <circle cx="32" cy="32" r="22" fill="none" stroke={c[2]} strokeOpacity="0.5" strokeWidth="1.4" />
+      <path d="M10.8 26 A22 22 0 0 1 53.2 26 C42 21.5 22 21.5 10.8 26 Z" fill="#fff" opacity="0.14" />
+      <path d={sparkle(18.5, 19.5, 2.6)} fill="#fff" opacity="0.9" />
+      <path d={sparkle(46.5, 45, 2)} fill="#fff" opacity="0.75" />
+      <circle cx="44" cy="17" r="1" fill="#fff" opacity="0.7" />
+      <circle cx="16" cy="40" r="0.9" fill="#fff" opacity="0.6" />
+      <g transform="rotate(40 32 32) translate(32 32) scale(0.8) translate(-32 -33)">
+        <path d="M26.5 45 C27 50 29.5 53.5 32 58.5 C34.5 53.5 37 50 37.5 45 Z" fill={`url(#${id}fire)`} />
+        <path d="M29 45 C29.5 48.5 30.8 50.5 32 53.5 C33.2 50.5 34.5 48.5 35 45 Z" fill="#fffbe6" />
+        <path d="M24.5 31 L16.5 41 L17 47.5 L24.5 42.5 Z M39.5 31 L47.5 41 L47 47.5 L39.5 42.5 Z" fill="#ff6b4a" stroke="#b8381f" strokeWidth="0.8" strokeLinejoin="round" />
+        <path d="M32 8.5 C38.8 14.2 40.6 23 40.6 31 V44.5 H23.4 V31 C23.4 23 25.2 14.2 32 8.5 Z" fill={`url(#${id}body)`} stroke={c[1]} strokeOpacity="0.45" strokeWidth="1" />
+        <path d="M32 8.5 C35.6 11.5 37.7 15.2 38.9 19.5 H25.1 C26.3 15.2 28.4 11.5 32 8.5 Z" fill="#ff6b4a" />
+        <circle cx="32" cy="27.5" r="4.8" fill="#9be7ff" stroke="#0a3f66" strokeWidth="1.8" />
+        <circle cx="30.5" cy="26" r="1.3" fill="#fff" opacity="0.85" />
+        <rect x="26.5" y="44.2" width="11" height="2.8" rx="0.8" fill="#55625b" />
+      </g>
+    </>
+  ),
+  // 5 · Journeyman (1.25): a compass medal on a ribbon: a guiding star over mountains and a winding road,
+  // for the journey. 1.26 (owner's wish): diamond coloured (icy white and blue, a rainbow sheen on the ring)
+  // with a cut diamond on top.
+  (id, c) => (
+    <>
+      <defs>
+        {grad(`${id}sky`, '#173f66', '#071a30')}
+        {grad(`${id}mtn`, '#f4fdff', '#8fd3f0')}
+        {grad(`${id}hill`, '#4f9fd0', '#1a4a75')}
+        {grad(`${id}road`, '#ffffff', '#c9ecff')}
+        {grad(`${id}rib`, '#a8e8ff', '#2b6c9f')}
+        {grad(`${id}gold`, '#ffffff', '#a6e9ff')}
+        <clipPath id={`${id}disc`}>
+          <circle cx="32" cy="29" r="20" />
+        </clipPath>
+        <filter id={`${id}blur`} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.3" />
+        </filter>
+      </defs>
+      <path
+        d="M19.5 43 L13.5 58.5 L18.6 56 L21.2 61.5 L27.5 46.5 Z M44.5 43 L50.5 58.5 L45.4 56 L42.8 61.5 L36.5 46.5 Z"
+        fill={`url(#${id}rib)`}
+        stroke={c[1]}
+        strokeWidth="0.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="32" cy="29" r="25.6" fill={`url(#${id}f)`} stroke={c[2]} strokeWidth="1.4" />
+      <path d={JM_TICKS} stroke={c[2]} strokeOpacity="0.75" strokeWidth="1.1" strokeLinecap="round" />
+      <path d="M9.2 23 A23.6 23.6 0 0 1 54.8 23 C42 18.6 22 18.6 9.2 23 Z" fill="#fff" opacity="0.16" />
+      <path d="M14.6 44.6 A23.6 23.6 0 0 0 24 51.4" fill="none" stroke="#f3c8ff" strokeOpacity="0.55" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M52.6 18.2 A23.6 23.6 0 0 1 55 25" fill="none" stroke="#c8fff0" strokeOpacity="0.6" strokeWidth="1.3" strokeLinecap="round" />
+      <circle cx="32" cy="29" r="20" fill={`url(#${id}sky)`} stroke={c[1]} strokeWidth="1" />
+      <g clipPath={`url(#${id}disc)`}>
+        <circle cx="19" cy="18" r="0.7" fill="#fff" opacity="0.8" />
+        <circle cx="45.5" cy="16.5" r="0.6" fill="#fff" opacity="0.7" />
+        <circle cx="41" cy="23" r="0.5" fill="#fff" opacity="0.6" />
+        <circle cx="23.5" cy="24.5" r="0.45" fill="#fff" opacity="0.55" />
+        <path d="M8 44 L20.5 30.5 L25.5 35.5 L33 25.5 L40.5 34 L44.5 30 L57 44 Z" fill={`url(#${id}mtn)`} />
+        <path
+          d="M33 25.5 L30 29.6 L31.7 29 L33 30.8 L34.5 29.1 L36 29.8 Z M20.5 30.5 L18.6 32.6 L20 32.2 L21 33.5 L22 32.4 L22.8 32.9 Z M44.5 30 L43 31.7 L44.2 31.4 L45 32.4 L45.8 31.5 L46.4 31.9 Z"
+          fill="#ffffff"
+        />
+        <path d="M8 44 Q20 36.2 32 39.6 Q44 36.2 57 44 L57 52 L8 52 Z" fill={`url(#${id}hill)`} />
+        <path
+          d="M27 48 C29.5 44.5 34.8 43.6 33.5 40.4 C32.8 38.6 31.9 37.9 32.6 36.2 L33.2 36.2 C33 37.9 34 38.6 34.9 40.4 C36.8 44 33 45.2 37.5 48 Z"
+          fill={`url(#${id}road)`}
+        />
+      </g>
+      <circle className="rk-pulse" cx="32" cy="16.8" r="4.6" fill="#e8fbff" opacity="0.6" filter={`url(#${id}blur)`} />
+      <path d={star(32, 16.8, 6.4, 1.5, 4)} fill={`url(#${id}gold)`} stroke="#3f86b8" strokeWidth="0.5" strokeLinejoin="round" />
+      <path d={star(32, 16.8, 3.4, 0.9, 4)} transform="rotate(45 32 16.8)" fill="#fff" opacity="0.85" />
+      <path d="M28.6 3.6 L30.4 1.2 H33.6 L35.4 3.6 L32 7.6 Z" fill={`url(#${id}gold)`} stroke="#3f86b8" strokeWidth="0.5" strokeLinejoin="round" />
+      <path d="M28.6 3.6 H35.4 M30.4 1.2 L31.2 3.6 L32 7.6 L32.8 3.6 L33.6 1.2" fill="none" stroke="#3f86b8" strokeWidth="0.35" strokeLinejoin="round" />
+      <path d="M15 45.5 Q32 51.5 49 45.5 L47.8 51.5 Q32 57 16.2 51.5 Z" fill={`url(#${id}rib)`} stroke={c[2]} strokeWidth="1" strokeLinejoin="round" />
+      <path d="M18 48.8 Q32 53.8 46 48.8" fill="none" stroke={c[2]} strokeOpacity="0.45" strokeWidth="0.6" strokeDasharray="1.2 1.2" />
+      <path d={sparkle(51, 12, 2.2)} fill="#fff" opacity="0.85" />
+      <path d={sparkle(12.5, 40, 1.6)} fill="#fff" opacity="0.7" />
+    </>
+  ),
+  // 6 · Passionate (1.20, like the owner's picture): flame-coloured wings of six feathers round a ring
+  // that's open at the top, and a triangle with a flame in it, glowing in the middle.
+  (id) => (
+    <>
+      <defs>
+        {vgrad(`${id}wing`, 57, 190, [
+          [0, '#fff6c4'],
+          [0.32, '#ffc24a'],
+          [0.68, '#ff8a24'],
+          [1, '#ee4a1a'],
+        ])}
+        {vgrad(`${id}ring`, 112, 190, [
+          [0, '#ffd36a'],
+          [0.5, '#ff8f2a'],
+          [1, '#e9461b'],
+        ])}
+        {vgrad(`${id}tri`, 99, 163, [
+          [0, '#fff8d6'],
+          [0.45, '#ffd25e'],
+          [1, '#ff9326'],
+        ])}
+        {vgrad(`${id}core`, 127, 153, [
+          [0, '#fffbe6'],
+          [1, '#ffb43c'],
+        ])}
+        <radialGradient id={`${id}dark`} gradientUnits="userSpaceOnUse" cx="108.5" cy="140" r="44">
+          <stop offset="0" stopColor="#5a1806" stopOpacity="0.95" />
+          <stop offset="0.8" stopColor="#2e0a02" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#2e0a02" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${id}glow`} gradientUnits="userSpaceOnUse" cx="108.5" cy="128" r="85">
+          <stop offset="0" stopColor="#ff9a3c" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#ff9a3c" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g transform="translate(32 32) scale(0.355) translate(-108.5 -123)">
+        <circle className="rk-pulse" cx="108.5" cy="128" r="85" fill={`url(#${id}glow)`} />
+        <circle cx="108.5" cy="140" r="44" fill={`url(#${id}dark)`} />
+        <g id={`${id}pw`}>
+          <path d={PAS_WING} fill={`url(#${id}wing)`} stroke="#8a2400" strokeOpacity="0.45" strokeWidth="1.2" strokeLinejoin="round" />
+        </g>
+        <use href={`#${id}pw`} transform="matrix(-1 0 0 1 217 0)" />
+        <path d={PAS_RING} fill={`url(#${id}ring)`} stroke="#8a2400" strokeOpacity="0.45" strokeWidth="1" strokeLinejoin="round" />
+        <path d={PAS_TRIANGLE} fillRule="evenodd" fill={`url(#${id}tri)`} stroke="#8a2400" strokeOpacity="0.45" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d={PAS_CORE} fill={`url(#${id}core)`} />
+      </g>
+    </>
+  ),
+  // 7 · Grinder (1.20, like the owner's picture, in white and light blue): big curled horns over a dark
+  // diamond, a beast's mask with glowing eyes, rings joined by bands, three bars on each side, a crest
+  // on top and spikes below.
+  (id) => (
+    <>
+      <defs>
+        {vgrad(`${id}bg`, 38, 224, [
+          [0, '#1f5a92'],
+          [1, '#071a33'],
+        ])}
+        {vgrad(`${id}horn`, 45, 138, [
+          [0, '#ffffff'],
+          [1, '#c4e8ff'],
+        ])}
+        {vgrad(`${id}face`, 95, 159, [
+          [0, '#ffffff'],
+          [1, '#cdeaff'],
+        ])}
+        {vgrad(`${id}bar`, 149, 211, [
+          [0, '#ffffff'],
+          [1, '#d2efff'],
+        ])}
+        {vgrad(`${id}dot`, 170, 200, [
+          [0, '#ffffff'],
+          [1, '#a9e0ff'],
+        ])}
+        <radialGradient id={`${id}glow`} gradientUnits="userSpaceOnUse" cx="143" cy="128" r="125">
+          <stop offset="0" stopColor="#8fd8ff" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#8fd8ff" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${id}inner`} gradientUnits="userSpaceOnUse" cx="143" cy="125" r="70">
+          <stop offset="0" stopColor="#cdeeff" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#cdeeff" stopOpacity="0" />
+        </radialGradient>
+        <filter id={`${id}blur`} x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="3.5" />
+        </filter>
+        <filter id={`${id}bloom`} x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="5.5" />
+        </filter>
+      </defs>
+      <g transform="translate(32 32) scale(0.248) translate(-143 -133.5)">
+        <circle className="rk-pulse" cx="143" cy="128" r="125" fill={`url(#${id}glow)`} />
+        <g id={`${id}side`}>
+          <path d={GR_BARS} fill={`url(#${id}bar)`} stroke="#9fdcff" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d={GR_BRACKET} fill="none" stroke="#9fdcff" strokeWidth="2.8" />
+        </g>
+        <use href={`#${id}side`} transform="matrix(-1 0 0 1 286 0)" />
+        <path d="M143 38 L236 131 L143 224 L50 131 Z" fill={`url(#${id}bg)`} stroke="#9fdcff" strokeOpacity="0.35" strokeWidth="1.5" />
+        <path d="M143 40 L201 154 L85 154 Z" fill="#9fdcff" opacity="0.14" />
+        <circle cx="143" cy="125" r="70" fill={`url(#${id}inner)`} />
+        <g id={`${id}half`}>
+          <path d={GR_BAND_UP} fill="none" stroke="#9fdcff" strokeWidth="5" />
+          <path d={GR_BAND_LOW} fill="none" stroke="#9fdcff" strokeWidth="4.5" />
+          <circle cx="44.5" cy="131.5" r="14.5" fill="#0b2747" stroke="#9fdcff" strokeWidth="3" />
+          <circle cx="44.5" cy="131.5" r="7" fill={`url(#${id}dot)`} />
+          <path d={GR_HORN_BACK} fill="#0b2747" opacity="0.92" />
+          <path d={GR_HORN} fill="#9fdcff" filter={`url(#${id}bloom)`} opacity="0.95" />
+          <path d={GR_HORN} fill={`url(#${id}horn)`} stroke="#3f86c8" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d={GR_HORN_STRIPE} fill="none" stroke="#9fdcff" strokeWidth="2.4" strokeLinecap="round" />
+          <path d={GR_HORN_INNER} fill={`url(#${id}horn)`} stroke="#3f86c8" strokeWidth="0.8" strokeLinejoin="round" />
+        </g>
+        <use href={`#${id}half`} transform="matrix(-1 0 0 1 286 0)" />
+        <circle cx="143" cy="189" r="18.5" fill="#0b2747" stroke="#9fdcff" strokeWidth="4.5" />
+        <circle cx="143" cy="189" r="10" fill={`url(#${id}dot)`} />
+        <path d={GR_BOTTOM} fill="#9fdcff" />
+        <g transform="translate(143 122) scale(1.08) translate(-143 -122)">
+          <path d={GR_FACE} fill="#9fdcff" filter={`url(#${id}bloom)`} opacity="0.95" />
+          <path d={GR_FACE} fill={`url(#${id}face)`} stroke="#3f86c8" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d={GR_SOCKETS} fill="#0b2747" />
+          <path className="rk-pulse" d={GR_EYES} fill="#7fe0ff" filter={`url(#${id}blur)`} />
+          <path d={GR_EYES} fill="#8fe6ff" />
+          <path d={GR_EYE_CORES} fill="#fff" />
+          <path d={GR_FACE_LINES} fill="none" stroke="#2c5f96" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={GR_NOSE} fill="#0b2747" />
+          <path d={GR_GEM} fill="#8fe6ff" stroke="#2c5f96" strokeWidth="0.8" />
+        </g>
+        <path d={GR_CREST_ARMS} fill="none" stroke="#fff" strokeWidth="2.6" />
+        <path d={GR_CREST_TRI} fill="none" stroke="#9fdcff" strokeWidth="1.8" />
+        <path d={GR_CREST} fill="none" stroke="#fff" strokeWidth="3.6" />
+        <path d={GR_CREST_IN} fill="none" stroke="#9fdcff" strokeWidth="2.2" />
+      </g>
+    </>
+  ),
+  // 8 · Possessed (1.18.1, figure redrawn in 1.19): a dark figure lit from behind, wild hair blown
+  // upward, glowing eyes with cracks of light running through them, black flames rising around it, in
+  // a red glow.
+  (id, c) => (
+    <>
+      <defs>
+        <radialGradient id={`${id}light`} cx="0.5" cy="0.6" r="0.64">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.34" stopColor="#ffe3e5" />
+          <stop offset="0.52" stopColor="#ff6b74" />
+          <stop offset="0.68" stopColor={c[0]} />
+          <stop offset="0.88" stopColor="#4a000c" />
+          <stop offset="1" stopColor="#0a0004" />
+        </radialGradient>
+        <clipPath id={`${id}disc`}>
+          <circle cx="32" cy="32" r="29" />
+        </clipPath>
+        <filter id={`${id}glow`} x="-100%" y="-100%" width="300%" height="300%">
+          <feGaussianBlur stdDeviation="1.6" />
+        </filter>
+        <filter id={`${id}soft`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="0.28" />
+        </filter>
+      </defs>
+      <circle className="rk-pulse" cx="32" cy="32" r="31" fill={c[0]} opacity="0.5" filter={`url(#${id}glow)`} />
+      <g clipPath={`url(#${id}disc)`}>
+        <rect x="0" y="0" width="64" height="64" fill={`url(#${id}light)`} />
+        <g filter={`url(#${id}soft)`}>
+          <g transform="translate(32 6) scale(0.08) translate(-415 0)">
+            <path d={POS_FLAMES} fill="#050507" />
+            <path d={POS_FIGURE} fill="#050507" />
+          </g>
+        </g>
+        <g filter={`url(#${id}glow)`} opacity="0.7">
+          <path d={POS_CRACKS} transform="translate(32 6) scale(0.08) translate(-415 0)" fill="none" stroke={c[0]} strokeWidth="12" strokeLinejoin="round" />
+        </g>
+        <path d={POS_CRACKS} transform="translate(32 6) scale(0.08) translate(-415 0)" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinejoin="round" strokeLinecap="round" opacity="0.75" />
+        <g filter={`url(#${id}glow)`}>
+          <ellipse cx="26.8" cy="24" rx="3.4" ry="2.4" fill={c[0]} />
+          <ellipse cx="36.4" cy="24" rx="3.4" ry="2.4" fill={c[0]} />
+          <ellipse cx="26.8" cy="24" rx="2.2" ry="1.25" fill="#fff" />
+          <ellipse cx="36.4" cy="24" rx="2.2" ry="1.25" fill="#fff" />
+        </g>
+        <ellipse cx="26.8" cy="24" rx="2.2" ry="1.15" fill="#fff" />
+        <ellipse cx="36.4" cy="24" rx="2.2" ry="1.15" fill="#fff" />
+        <circle cx="14" cy="13" r="0.8" fill="#fff" opacity="0.8" />
+        <circle cx="50" cy="9.5" r="0.7" fill="#fff" opacity="0.7" />
+        <circle cx="10.5" cy="40" r="0.6" fill={c[2]} />
+        <circle cx="54" cy="42" r="0.7" fill={c[2]} />
+      </g>
+      <circle cx="32" cy="32" r="29.5" fill="none" stroke={c[0]} strokeWidth="1.6" />
+      <circle cx="32" cy="32" r="31.4" fill="none" stroke={c[0]} strokeWidth="0.6" opacity="0.5" />
+    </>
+  ),
+  // 9 · Ascended (1.19): a golden globe with a flame on a dark banner, a blade below, a star on top and
+  // big white-gold wings.
+  (id, c) => (
+    <>
+      <defs>
+        {grad(`${id}wb`, '#ffffff', '#e8ad32')}
+        {grad(`${id}wf`, '#ffffff', '#f5cf72')}
+        {grad(`${id}flame`, '#fff8dc', '#efb93c')}
+        {grad(`${id}ban`, '#4d3300', '#1a1000')}
+        {grad(`${id}blade`, '#ffffff', '#f3cf6b')}
+        <radialGradient id={`${id}globe`} cx="0.36" cy="0.3" r="0.8">
+          <stop offset="0" stopColor="#fffbe6" />
+          <stop offset="0.3" stopColor="#ffe27a" />
+          <stop offset="0.7" stopColor={c[1]} />
+          <stop offset="1" stopColor="#6b3f00" />
+        </radialGradient>
+        <clipPath id={`${id}ball`}>
+          <circle cx="32" cy="32.5" r="9.2" />
+        </clipPath>
+        <filter id={`${id}blur`} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.6" />
+        </filter>
+      </defs>
+      <circle className="rk-pulse" cx="32" cy="30" r="20" fill={c[0]} opacity="0.5" filter={`url(#${id}blur)`} />
+      <g id={`${id}wing`} stroke={c[1]} strokeOpacity="0.8" strokeWidth="0.6" strokeLinejoin="round">
+        {ASC_WING_BACK.map((d, i) => <path key={i} d={d} fill={`url(#${id}wb)`} />)}
+        {ASC_WING_FRONT.map((d, i) => <path key={'f' + i} d={d} fill={`url(#${id}wf)`} />)}
+      </g>
+      <use href={`#${id}wing`} transform="matrix(-1 0 0 1 64 0)" />
+      <path d="M20.5 10 H43.5 L41.5 14 V44.5 L32 51 L22.5 44.5 V14 Z" fill={`url(#${id}ban)`} stroke="#ffd76a" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M25 15.5 H39 V43.5 L32 48.3 L25 43.5 Z" fill="none" stroke="#ffd76a" strokeOpacity="0.35" strokeWidth="0.7" />
+      <path d="M24 11.6 H40 L32 20.5 Z" fill={`url(#${id}f)`} opacity="0.45" />
+      <rect x="19.5" y="8.6" width="25" height="3" rx="1.2" fill={`url(#${id}f)`} stroke="#8a5a00" strokeWidth="0.5" />
+      <path d="M29.8 40 H34.2 V54.5 L32 61.5 L29.8 54.5 Z" fill={`url(#${id}blade)`} stroke="#8a5a00" strokeWidth="0.6" strokeLinejoin="round" />
+      <path d="M32 46 V58.5" stroke="#fff" strokeWidth="0.6" opacity="0.8" />
+      <circle cx="32" cy="32.5" r="9.2" fill={`url(#${id}globe)`} stroke="#7a4b00" strokeWidth="0.8" />
+      <g clipPath={`url(#${id}ball)`} fill="#9a5f00" opacity="0.55">
+        <path d="M24.5 29.5 C26.5 26.5 30.5 26.4 31.6 28.6 C32.6 30.6 29.8 32.4 30.8 34.6 C31.8 37.6 28.8 39.8 26.8 37.8 C24.8 35.8 23.6 32.6 24.5 29.5 Z" />
+        <path d="M34 25.6 C37.2 24.8 40.4 27.6 40.6 31 C38.6 31.2 36.6 30.2 35.4 32 C34.2 30.2 32.8 27.8 34 25.6 Z" />
+        <path d="M35.2 34.8 C38.2 33.8 40.6 36 40 38.6 C38.6 40.8 35.4 40.8 34.8 38.2 C34.5 37 34.6 35.8 35.2 34.8 Z" />
+      </g>
+      <ellipse cx="28.6" cy="28.4" rx="3.6" ry="2.2" fill="#fff" opacity="0.55" transform="rotate(-30 28.6 28.4)" />
+      <path d="M29.3 22 H34.7 L33.7 24.2 H30.3 Z" fill={`url(#${id}f)`} stroke="#7a4b00" strokeWidth="0.5" strokeLinejoin="round" />
+      <path className="rk-pulse" d="M32 13.5 C35.6 17.5 36 20 34.2 22.4 H29.8 C28 20 28.4 17.5 32 13.5 Z" fill="#fff6c8" filter={`url(#${id}blur)`} />
+      <path d="M32 14.5 C35 18 35.4 20.2 33.9 22.2 H30.1 C28.6 20.2 29 18 32 14.5 Z" fill={`url(#${id}flame)`} stroke="#8a5a00" strokeWidth="0.5" strokeLinejoin="round" />
+      <path d="M32 17.5 C33.4 19.2 33.5 20.6 32.8 22 H31.2 C30.5 20.6 30.6 19.2 32 17.5 Z" fill="#fff" />
+      <circle className="rk-pulse" cx="32" cy="5" r="4.5" fill="#fff6c8" filter={`url(#${id}blur)`} />
+      <path d={star(32, 5.2, 3.8, 1.6)} fill={`url(#${id}f)`} stroke="#8a5a00" strokeWidth="0.5" strokeLinejoin="round" />
+    </>
+  ),
+  // 10 · Kami! (1.19, medal redrawn in 1.19.2): a sword through a thick golden medal with glowing pink
+  // petals swirling round a bright star, sitting in a gold holder, white-gold wings, a crest of red
+  // flames and a red glow.
+  (id, c) => (
+    <>
+      <defs>
+        {grad(`${id}gold`, '#fff0b0', '#e0a400')}
+        {grad(`${id}wb`, '#ffb35a', '#d0202a')}
+        {grad(`${id}blade`, '#fff6d0', '#ff9a2e')}
+        {grad(`${id}crest`, '#ffcf70', '#b0000f')}
+        {grad(`${id}red`, '#ff8a8a', '#c0101e')}
+        <radialGradient id={`${id}glow`}>
+          <stop offset="0.3" stopColor={c[0]} stopOpacity="0.8" />
+          <stop offset="1" stopColor={c[0]} stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${id}core`} cx="32" cy="35.5" r="9.4" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#ff7aa0" />
+          <stop offset="0.5" stopColor="#b0124a" />
+          <stop offset="1" stopColor="#4a0018" />
+        </radialGradient>
+        <radialGradient id={`${id}pb`} cx="32" cy="35.5" r="9" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#fff1f4" />
+          <stop offset="0.35" stopColor="#ff8fb0" />
+          <stop offset="0.75" stopColor="#e0306a" />
+          <stop offset="1" stopColor="#8a0030" />
+        </radialGradient>
+        <radialGradient id={`${id}pf`} cx="32" cy="35.5" r="6.6" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.45" stopColor="#ffc2d4" />
+          <stop offset="1" stopColor="#ff5c8a" />
+        </radialGradient>
+        <filter id={`${id}blur`} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.4" />
+        </filter>
+      </defs>
+      <circle className="rk-pulse" cx="32" cy="32" r="31" fill={`url(#${id}glow)`} />
+      <g className="rk-rays" fill={c[2]}>
+        <path d={RAYS_LONG} opacity="0.35" />
+        <path d={RAYS_SHORT} opacity="0.22" />
+      </g>
+      <path
+        d="M17 22 C11 17 9.5 10 12 3.5 C14.5 8.5 18 10.5 22.5 11 C22 7 24 3.5 27.5 1.5 C27.5 6 29.5 8.5 32 9.5 C34.5 8.5 36.5 6 36.5 1.5 C40 3.5 42 7 41.5 11 C46 10.5 49.5 8.5 52 3.5 C54.5 10 53 17 47 22 Z"
+        fill={c[0]}
+        filter={`url(#${id}blur)`}
+      />
+      <path
+        d="M17 22 C11 17 9.5 10 12 3.5 C14.5 8.5 18 10.5 22.5 11 C22 7 24 3.5 27.5 1.5 C27.5 6 29.5 8.5 32 9.5 C34.5 8.5 36.5 6 36.5 1.5 C40 3.5 42 7 41.5 11 C46 10.5 49.5 8.5 52 3.5 C54.5 10 53 17 47 22 Z"
+        fill={`url(#${id}crest)`}
+        stroke={c[1]}
+        strokeWidth="0.6"
+        strokeLinejoin="round"
+      />
+      <g id={`${id}wing`} stroke={c[1]} strokeOpacity="0.8" strokeWidth="0.6" strokeLinejoin="round">
+        {KAMI_WING.map((d, i) => (i % 2 ? <path key={i} d={d} fill="#fff8ec" stroke="none" opacity="0.9" /> : <path key={i} d={d} fill={`url(#${id}wb)`} />))}
+      </g>
+      <use href={`#${id}wing`} transform="matrix(-1 0 0 1 64 0)" />
+      <path d="M29.4 19 H34.6 V51 L32 62.5 L29.4 51 Z" fill="none" stroke={c[0]} strokeWidth="3" filter={`url(#${id}blur)`} />
+      <path d="M29.4 19 H34.6 V51 L32 62.5 L29.4 51 Z" fill={`url(#${id}blade)`} stroke="#8a2a00" strokeWidth="0.6" strokeLinejoin="round" />
+      <path d="M32 21 V59" stroke="#fff" strokeWidth="0.6" opacity="0.8" />
+      <rect x="30.6" y="8.4" width="2.8" height="7.6" rx="0.6" fill={c[1]} stroke="#ffd75e" strokeWidth="0.5" />
+      <path d="M30.6 10.4 L33.4 11.4 M30.6 12.6 L33.4 13.6" stroke="#ffd75e" strokeWidth="0.5" />
+      <path
+        d="M20.5 16.8 C24 14.8 28 15.6 32 15.6 C36 15.6 40 14.8 43.5 16.8 L42.5 19.6 C39 18.4 35.5 19 32 19 C28.5 19 25 18.4 21.5 19.6 Z"
+        fill={`url(#${id}gold)`}
+        stroke="#7a4b00"
+        strokeWidth="0.6"
+        strokeLinejoin="round"
+      />
+      <circle cx="21" cy="18.2" r="1.3" fill={c[0]} stroke="#7a4b00" strokeWidth="0.4" />
+      <circle cx="43" cy="18.2" r="1.3" fill={c[0]} stroke="#7a4b00" strokeWidth="0.4" />
+      <circle cx="32" cy="6.6" r="2.2" fill={`url(#${id}gold)`} stroke="#7a4b00" strokeWidth="0.5" />
+      <circle cx="32" cy="6.6" r="1.1" fill={c[0]} />
+      <circle cx="32" cy="35.5" r="12" fill={`url(#${id}gold)`} stroke="#7a4b00" strokeWidth="0.8" />
+      <circle cx="32" cy="35.5" r="10.9" fill="none" stroke="#a86f00" strokeOpacity="0.6" strokeWidth="0.5" />
+      <path d="M22.6 30 C24 26.6 27 24.4 30 23.9 M41.4 30 C40 26.6 37 24.4 34 23.9" fill="none" stroke="#fff6c8" strokeOpacity="0.7" strokeWidth="0.7" strokeLinecap="round" />
+      <circle cx="32" cy="35.5" r="9.4" fill={`url(#${id}core)`} stroke="#7a4b00" strokeWidth="0.6" />
+      <path d={KAMI_PETALS_BACK} fill={`url(#${id}pb)`} stroke="#7a0030" strokeOpacity="0.5" strokeWidth="0.3" strokeLinejoin="round" />
+      <path d={KAMI_PETALS_FRONT} fill={`url(#${id}pf)`} stroke="#b0124a" strokeOpacity="0.5" strokeWidth="0.3" strokeLinejoin="round" />
+      <path d="M30 19.4 H34 L33.2 29 L32 31.6 L30.8 29 Z" fill={`url(#${id}red)`} stroke={c[1]} strokeWidth="0.5" strokeLinejoin="round" />
+      <path d="M32 20.2 V29.4" stroke="#ffd0d0" strokeWidth="0.5" opacity="0.8" />
+      <circle className="rk-pulse" cx="32" cy="35.5" r="5" fill="#fff6c8" filter={`url(#${id}blur)`} />
+      <path d={sparkle(32, 35.5, 6)} fill="#fff3b0" />
+      <path d={star(32, 35.5, 3.6, 0.9, 4)} transform="rotate(45 32 35.5)" fill="#fff" opacity="0.9" />
+      <circle cx="32" cy="35.5" r="1.3" fill="#fff" />
+      <path d="M21.4 40.4 C23.6 47.6 40.4 47.6 42.6 40.4 L43.4 43.2 C40.6 51.4 23.4 51.4 20.6 43.2 Z" fill={`url(#${id}gold)`} stroke="#7a4b00" strokeWidth="0.6" strokeLinejoin="round" />
+      <path d="M22.4 43.4 C25.4 48.8 38.6 48.8 41.6 43.4" fill="none" stroke="#7a4b00" strokeOpacity="0.5" strokeWidth="0.5" />
+    </>
+  ),
+];
+
+export function RankEmblem(props: {
+  level: number;
+  size?: number;
+  /** Slow glow / rays on the big emblems (off when the system asks for less motion). */
+  animated?: boolean;
+  /** Greyed out (a rank not reached yet). */
+  dim?: boolean;
+  className?: string;
+  title?: string;
+}) {
+  const id = 'rk' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const r = rankDef(props.level);
+  const c = r.colors;
+  const size = props.size ?? 48;
+  const cls = ['rank-emblem', `rk-${r.level}`, props.animated ? 'animated' : '', props.dim ? 'dim' : '', props.className ?? ''].filter(Boolean).join(' ');
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} className={cls} style={{ ['--rk' as any]: c[0] }} role="img" aria-label={props.title ?? r.name}>
+      <title>{props.title ?? r.name}</title>
+      <defs>{grad(`${id}f`, c[0], c[1])}</defs>
+      {ART[r.level - 1](id, c)}
+    </svg>
+  );
+}

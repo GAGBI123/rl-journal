@@ -27,6 +27,7 @@ const api = {
   statsApiChooseDir: () => ipcRenderer.invoke('statsapi:choose-dir'),
   statsApiReveal: (file: string) => ipcRenderer.invoke('statsapi:reveal', file),
   onStatsApiReenabled: on('statsapi:reenabled'),
+  onStatsApiFound: on('statsapi:found'),
   notify: (n: { title: string; body: string }) => ipcRenderer.invoke('notify', n),
   applySettings: (s: unknown) => ipcRenderer.invoke('app:settings', s),
   version: () => ipcRenderer.invoke('app:version'),
@@ -41,6 +42,7 @@ const api = {
   timerGet: () => ipcRenderer.invoke('timer:get'),
   timerStart: (t: unknown) => ipcRenderer.invoke('timer:start', t),
   timerControl: (action: string) => ipcRenderer.invoke('timer:control', action),
+  timerAdd: (minutes: number) => ipcRenderer.invoke('timer:add', minutes),
   overlayPress: (action: string) => ipcRenderer.invoke('overlay:press', action),
   hotkeyCheck: (accel: string) => ipcRenderer.invoke('hotkey:check', accel) as Promise<'ok' | 'taken' | 'invalid'>,
   hotkeySuspend: (on: boolean) => ipcRenderer.invoke('hotkey:suspend', on),
@@ -84,6 +86,7 @@ const api = {
   pickerDrag: (phase: 'start' | 'move' | 'end') => ipcRenderer.send('picker:drag', phase),
   /** Where a file dropped on the window is on disk. */
   pathForFile: (f: File) => webUtils.getPathForFile(f),
+  onOverlayScale: on('overlay:scale'),
 };
 
 contextBridge.exposeInMainWorld('rlj', api);

@@ -46,12 +46,32 @@ describe('ready and finished timers in the timer service', () => {
     const ended = svc.get()!;
     expect(ended.endedAt).toBe(t.startedAt! + 120_000);
     expect(ended).toMatchObject({ startedAt: null, accumulatedMs: 120_000 });
-    expect(svc.control('toggle', 'hotkey')).toBe(ended); // nothing to pause
+    expect(svc.control('pause', 'hotkey')).toBe(ended); // nothing to pause (toggle adds 5 minutes since 1.13)
     vi.advanceTimersByTime(10 * 60_000);
     expect(done).toHaveLength(0);
     svc.control('finish', 'overlay');
     expect(svc.get()).toBeNull();
     expect(done).toEqual([{ timer: ended, minutes: 2, early: false }]);
+    vi.useRealTimers();
+  });
+
+  it('1.13: the pause key on a finished timer adds 5 minutes; done then logs the whole time', () => {
+    vi.useFakeTimers();
+    const done: TimerCompletion[] = [];
+    const svc = new TimerService({ onState: () => undefined, onComplete: (c) => done.push(c) });
+    svc.start({ ...BASE, durationMs: 120_000 });
+    vi.advanceTimersByTime(125_000);
+    expect(svc.get()!.endedAt).toBeTruthy();
+    const more = svc.control('toggle', 'hotkey')!;
+    expect(more.endedAt).toBeUndefined();
+    expect(more.startedAt).not.toBeNull();
+    expect(more.durationMs).toBe(7 * 60_000);
+    vi.advanceTimersByTime(5 * 60_000 + 1000);
+    expect(svc.get()!.endedAt).toBeTruthy();
+    svc.control('add1', 'app');
+    vi.advanceTimersByTime(61_000);
+    svc.control('finish', 'overlay');
+    expect(done.map((c) => [c.minutes, c.early])).toEqual([[8, false]]);
     vi.useRealTimers();
   });
 

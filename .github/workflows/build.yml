@@ -51,15 +51,37 @@ jobs:
           timeout 90 xvfb-run -a release/RL-Journal-x86_64.AppImage --no-sandbox 2>&1 | tee smoke.log || true
           grep -q RLJ_SMOKE_OK smoke.log
 
-      - name: Overlay check (Wayland desktop -> XWayland, overlay and map picker above other windows)
+      # Two checks side by side, each on its own display:
+      # - Wayland desktop -> XWayland, the overlay and the map picker above other windows, pause while out of the game
+      # - Free Play tracking with Rocket League installed through Heroic, from an update that turned the Stats API off
+      - name: Linux checks (overlay, map picker, Free Play tracking)
         if: matrix.target == 'linux'
         run: |
-          sudo apt-get install -y -qq x11-utils xdotool
-          export RLJ_SMOKE_TEST=1 RLJ_SMOKE_OVERLAY=1 RLJ_USER_DATA="$RUNNER_TEMP/rlj-overlay" XDG_SESSION_TYPE=wayland
+          sudo apt-get install -y -qq x11-utils xdotool openbox xterm imagemagick
+          export XDG_SESSION_TYPE=wayland
           # A stand-in for the game, so the overlay sees "RocketLeague.exe" running.
           bash -c 'exec -a RocketLeague.exe sleep 300' &
-          timeout 180 xvfb-run -a bash scripts/ci-overlay-check.sh release/RL-Journal-x86_64.AppImage 2>&1 | tee overlay.log || true
+          app=release/RL-Journal-x86_64.AppImage
+          (
+            export RLJ_SMOKE_TEST=1 RLJ_SMOKE_OVERLAY=1 RLJ_USER_DATA="$RUNNER_TEMP/rlj-overlay"
+            timeout 180 xvfb-run -n 91 bash scripts/ci-overlay-check.sh "$app" > overlay.log 2>&1
+          ) &
+          overlay=$!
+          timeout 240 xvfb-run -n 92 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-freeplay-check.sh $app linux-shots" > freeplay.log 2>&1 || true
+          wait $overlay || true
+          cat overlay.log
+          echo "================ Free Play"
+          cat freeplay.log
           grep -q OVERLAY_CHECK_OK overlay.log
+          grep -q FREEPLAY_CHECK_OK freeplay.log
+
+      - name: Keep the screenshots of the Linux checks
+        if: always() && matrix.target == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-check-shots
+          if-no-files-found: ignore
+          path: linux-shots/
 
       - uses: actions/upload-artifact@v4
         with:
@@ -82,6 +104,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
+          pattern: rl-journal-*
           path: out
           merge-multiple: true
 

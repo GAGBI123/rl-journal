@@ -4,7 +4,7 @@
 // RL Journal window itself is not the active window. It never takes focus away from the game.
 import { BrowserWindow, screen } from 'electron';
 import { execFile } from 'node:child_process';
-import type { OverlayPosition } from '../shared/model';
+import { clampOverlayScale, type OverlayPosition } from '../shared/model';
 import type { OverlayPrompt } from '../shared/prompt';
 import type { TimerState } from '../shared/timer';
 import { log } from './log';
@@ -44,6 +44,8 @@ export class OverlayManager {
   private win: BrowserWindow | null = null;
   private enabled = true;
   private position: OverlayPosition = 'top-center';
+  /** Size in % of the normal size. */
+  private size = 100;
   private rlRunning = false;
   private poll: NodeJS.Timeout | null = null;
   private lastState = '';
@@ -53,11 +55,15 @@ export class OverlayManager {
 
   constructor(private hooks: OverlayHooks) {}
 
-  configure(enabled: boolean, position: OverlayPosition) {
-    const moved = position !== this.position;
+  configure(enabled: boolean, position: OverlayPosition, scalePct = 100) {
+    const size = clampOverlayScale(scalePct);
+    const resized = size !== this.size;
+    const moved = position !== this.position || resized;
     this.enabled = enabled;
     this.position = position;
-    if (moved && this.win) this.place();
+    this.size = size;
+    if (resized && size > 0) this.sendScale();
+    if (moved && size > 0 && this.win && !this.win.isDestroyed()) this.place();
     this.update();
   }
 
@@ -85,7 +91,8 @@ export class OverlayManager {
   update() {
     const timer = this.hooks.getTimer();
     const prompt = this.hooks.pickerOpen() ? null : this.prompt;
-    const wanted = this.enabled && (!!timer || !!prompt);
+    // 0% size: nothing to show.
+    const wanted = this.enabled && this.size > 0 && (!!timer || !!prompt);
     if (wanted && !this.poll) {
       void this.checkGame();
       this.poll = setInterval(() => void this.checkGame(), 4000);
@@ -97,7 +104,7 @@ export class OverlayManager {
     const focused = this.hooks.mainWindowFocused();
     const show = wanted && game && !focused;
     // One main.log line per change, to see why the overlay did or didn't show.
-    const state = !wanted ? (this.enabled ? 'nothing to show' : 'turned off') : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal is focused';
+    const state = !wanted ? (!this.enabled ? 'turned off' : this.size <= 0 ? 'size 0%' : 'nothing to show') : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal is focused';
     if (state !== this.lastState) {
       if (this.lastState || state !== 'nothing to show') log('overlay', state);
       this.lastState = state;
@@ -142,8 +149,8 @@ export class OverlayManager {
   private ensure() {
     if (this.win && !this.win.isDestroyed()) return this.win;
     const win = new BrowserWindow({
-      width: WIDTH,
-      height: HEIGHT,
+      width: this.width(),
+      height: this.height(),
       show: false,
       frame: false,
       transparent: true,
@@ -170,6 +177,7 @@ export class OverlayManager {
       win.webContents.send('overlay:prompt', this.hooks.pickerOpen() ? null : this.prompt);
       win.webContents.send('overlay:hint', this.hooks.hint());
       win.webContents.send('overlay:skippable', this.skippable);
+      this.sendScale();
     });
     win.on('closed', () => {
       if (this.win === win) this.win = null;
@@ -179,16 +187,35 @@ export class OverlayManager {
     return win;
   }
 
-  private place() {
-    if (!this.win) return;
-    // Rocket League normally runs on the main display.
-    const { bounds } = screen.getPrimaryDisplay();
-    const x =
-      this.position === 'top-left' ? bounds.x + 16 : this.position === 'top-right' ? bounds.x + bounds.width - WIDTH - 16 : bounds.x + Math.round((bounds.width - WIDTH) / 2);
-    // Only as tall as what it shows: the window takes the clicks of everything it covers.
+  private width() {
+    return Math.round(WIDTH * (this.size / 100));
+  }
+
+  /** Only as tall as what it shows (timer, question or both): the window takes the clicks of everything it covers. */
+  private height() {
     const prompt = this.prompt && !this.hooks.pickerOpen() ? PROMPT_HEIGHT : 0;
     const height = (this.hooks.getTimer() ? HEIGHT : 0) + prompt || HEIGHT;
-    this.win.setBounds({ x, y: bounds.y + 10, width: WIDTH, height });
+    return Math.round(height * (this.size / 100));
+  }
+
+  /** The overlay page zooms itself to fill the (bigger or smaller) window. */
+  private sendScale() {
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:scale', this.size / 100);
+  }
+
+  private place() {
+    if (!this.win || this.win.isDestroyed()) return;
+    const w = this.width();
+    const h = this.height();
+    // Rocket League normally runs on the main display.
+    const { bounds } = screen.getPrimaryDisplay();
+    const x = this.position === 'top-left' ? bounds.x + 16 : this.position === 'top-right' ? bounds.x + bounds.width - w - 16 : bounds.x + Math.round((bounds.width - w) / 2);
+    const [cw, ch] = this.win.getSize();
+    // Some systems ignore a new size on a window that can't be resized, so allow it for a moment.
+    const resize = cw !== w || ch !== h;
+    if (resize) this.win.setResizable(true);
+    this.win.setBounds({ x, y: bounds.y + 10, width: w, height: h });
+    if (resize) this.win.setResizable(false);
   }
 
   destroy() {

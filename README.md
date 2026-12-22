@@ -65,6 +65,25 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 ![Day](docs/screenshots/day.png)
 
+### Profile
+
+- Your **profile picture** and **name**. The picture also shows in the top-right corner; click it to open your profile.
+- **Training hours per activity** (Free play, Dribbling, …), all time or per season, with totals: hours trained, days trained, hours per training day and your most trained activity.
+- Your **rank** (emblem and name) next to your name.
+- **Titles**: the ranked reward titles you earned (like *SEASON 21 GRINDER*); pick one to show under your name.
+
+### Ranks
+
+- **10 ranks**, each with its own emblem: Not Invested, Casual, Rookie Trainer, Enthusiast, Journeyman, Passionate, Grinder, Possessed, Ascended and Kami!.
+- Climb with your **training average** (the last 3 days for Casual, Rookie Trainer, Enthusiast and Journeyman, the last 7 days for Passionate and Grinder). Reach a higher rank's average and you jump straight to it.
+- **Grinder** also needs an average of 5 **ranked games** a day over those 7 days. Only ranked games the app logged from Rocket League count. Keeping a rank only needs training.
+- Only training timed with the **timer or stopwatch** (routine items run with their timer included) counts. Time typed in by hand doesn't.
+- The ranks up to Enthusiast can't be lost during a season. Journeyman, Passionate and Grinder drop one rank if your average falls more than 5 min a day under what they need (Journeyman: your last 3 days; Passionate and Grinder: your last 7 days). Never below Enthusiast. A rank you just reached is safe for as long as it's judged on (Journeyman: 3 days, Passionate and Grinder: 7).
+- **Possessed, Ascended and Kami!**: if you want to enter the domain of the gods, you should figure out how to do so yourself!
+- Every new season starts **3 ranks below** where you finished.
+- The **Ranks** page shows your rank, what the next rank needs, how to keep yours, every rank and your rank history per season. You get a message when you rank up or drop.
+- **Ranked reward titles**: hold Grinder, Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn its title for that season, like *SEASON 21 GRINDER*, each rank in its own colour. A "New item" screen shows your name with your new title; show it on your Profile.
+
 ### Training routines
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
 - Start it on any day: it shows as a checklist. Tick items off, or press **Start** to run their timers. With **Auto-next** on, the next item is set up as soon as one is done (its [map](#maps) too), so you can stay in game and press start when you're ready.
@@ -88,11 +107,12 @@ Your journal is never replaced, not by updates and not by running the installer 
 - **Stopwatch:** don't know how long you'll train? Click **Stopwatch**. It counts up from 0, and when you stop it the time you trained is added to the day.
 - **Free Play tracking:** after a minute in Free Play, RL Journal offers to track it, in the overlay and in the app. Say yes and a stopwatch runs from when you started. It pauses when you leave, goes on if you come back within a minute, and is logged if you don't. Turn it off, or choose what it's logged as, in **Settings → Timer & overlay**.
 - Pause, resume, stop (logs the time so far) or cancel from the top bar, or from the timer card on the day page.
+- **Need more time?** When a timer reaches 0:00 it waits for you: type how many minutes to add in the top bar, the routine list or the timer popup (press **+** / **Add time**), or press **+5** on the overlay to keep going, or the pause shortcut in game for 5 more minutes. The whole time is logged when you press done.
 - While Rocket League is running, a small **overlay at the top of the screen** shows the time left and what it's for, with a pause button that doesn't take focus away from the game.
 - Press **Ctrl + Alt + P** to pause or resume and **Ctrl + Alt + O** to stop and log, also while you're in game (the game keeps the mouse to itself, so shortcuts are the surest way). Set any key or combination you like in Settings (click and press the keys), or turn them off.
 - **Controller shortcuts:** pause, finish and skip with your controller (PlayStation, Xbox and others), also in game. Set them in **Settings → Timer & overlay → Controller**: click, hold the buttons, let go. The game gets the same presses, so pick buttons you don't use in game, or a combo.
 - **Pauses while you're out of the game:** switch from Rocket League to another window and the timer pauses; it goes on when you're back. A paused timer flashes, so you don't forget it.
-- The overlay works with Rocket League in **Borderless** or **Windowed** mode. In exclusive Fullscreen, Windows draws the game over every other window, so switch to Borderless (Settings → Video → Display mode) to see it. Drawing inside a fullscreen game would mean hooking into the game process, which anti-cheat doesn't allow. You can turn the overlay off or move it in **Settings → Timer & overlay**.
+- The overlay works with Rocket League in **Borderless** or **Windowed** mode. In exclusive Fullscreen, Windows draws the game over every other window, so switch to Borderless (Settings → Video → Display mode) to see it. Drawing inside a fullscreen game would mean hooking into the game process, which anti-cheat doesn't allow. You can turn the overlay off, move it or change its size (0% to 400%; 0% hides it) in **Settings → Timer & overlay**.
 - **Linux:** Wayland doesn't let apps keep a window on top of others, so on a Wayland desktop (KDE, GNOME, …) RL Journal runs through XWayland, like Rocket League under Proton does. There the overlay isn't handled by the window manager and stays above the game, in Borderless and Fullscreen. To keep RL Journal on native Wayland instead (no overlay over the game), start it with `RLJ_WAYLAND=1`.
 
 ### Automatic game logging
@@ -183,7 +203,7 @@ This program will not transfer any information to other networked systems unless
 - **Season dates:** when you add a season (and update checks are on), the app downloads the Rocket League season calendar (`seasons.json`) from this GitHub repository, so it knows about new seasons. Nothing is sent.
 - **App icon:** a picture you pick as the app icon is copied into your data folder. On Windows the app also points its own shortcuts (desktop, Start menu, taskbar pins) at it; *Default icon* undoes that.
 - **Game config:** the app changes Rocket League's `TAStatsAPI.ini` / `DefaultStatsAPI.ini` when you click **Enable Stats API**, and keeps a backup of the original file. If a game update turns it off again, the app turns it back on while automatic logging is on.
-- **Window in front and controllers:** to pause the timer while you're out of the game, the app checks which program's window is in front (its name only). With controller shortcuts set, it reads your controllers' buttons while a timer runs. Neither is saved or sent anywhere.
+- **Window in front and controllers:** to pause the timer while you're out of the game, the app checks which program's window is in front (its name; on Linux, for games started through Proton, also the window's title). With controller shortcuts set, it reads your controllers' buttons while a timer runs. Neither is saved or sent anywhere.
 - **Maps:** loading a map replaces one file of your Rocket League install, `Labs_Underpass_P.upk`, and only when you load a map or start a training that has one. The original is kept in your data folder. Nothing is downloaded or uploaded.
 
 ## Credits

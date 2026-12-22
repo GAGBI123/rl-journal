@@ -67,6 +67,13 @@ export function startSyncRuntime() {
     }
   });
   window.rlj.onLivePlayers((p) => useStore.setState({ livePlayers: p }));
+  // The install set up before the app remembered it: keep it, so its Stats API stays on after game updates.
+  window.rlj.onStatsApiFound(({ installDir, webPort }) => {
+    useStore.getState().mutate((d) => {
+      if (!d.settings.rlInstallDir) d.settings.rlInstallDir = installDir;
+      if (webPort) d.settings.liveGamePort = webPort;
+    });
+  });
   // A Rocket League update turned the Stats API off and the main process turned it back on.
   window.rlj.onStatsApiReenabled(({ rlRunning }) => {
     let note: AppNotification | undefined;
@@ -100,11 +107,14 @@ export function startSyncRuntime() {
       updateChecks: s.updateChecks,
       timerOverlay: s.timerOverlay,
       overlayPosition: s.overlayPosition,
+      overlayScale: s.overlayScale,
       timerHotkey: s.timerHotkey,
       timerFinishHotkey: s.timerFinishHotkey,
       timerSkipHotkey: s.timerSkipHotkey,
       timerPauseAway: s.timerPauseAway,
       statsApiDir: s.liveGameEnabled ? s.rlInstallDir ?? '' : '',
+      statsApiFind: s.liveGameEnabled && !s.rlInstallDir,
+      statsApiUsed: !!s.lastLocalPlayer,
       maps: {
         dir: s.mapsDir,
         installDir: s.mapsInstallDir || s.rlInstallDir || '',

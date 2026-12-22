@@ -34,8 +34,9 @@ async function legendaryInstalls(home: string): Promise<string[]> {
   for (const f of files) {
     try {
       const j = JSON.parse(await fs.readFile(f, 'utf8'));
-      for (const v of Object.values<any>(j)) {
-        if (/rocket\s*league/i.test(v?.title ?? '') && v?.install_path) out.push(String(v.install_path));
+      for (const [appName, v] of Object.entries<any>(j)) {
+        // "Sugar" is Epic's own name for Rocket League.
+        if ((appName === 'Sugar' || /rocket\s*league/i.test(v?.title ?? '')) && v?.install_path) out.push(String(v.install_path));
       }
     } catch {
       /* not installed */

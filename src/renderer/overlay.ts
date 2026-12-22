@@ -9,6 +9,8 @@ const $ = (id: string) => document.getElementById(id)!;
 const PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
 
+const PLUS5 = '<span class="plus">+5</span>';
+
 let timer: TimerState | null = null;
 /** The app says the routine item of this timer can be skipped. */
 let skippable = false;
@@ -27,7 +29,7 @@ function render() {
   pill.classList.toggle('count', count);
   pill.classList.toggle('ended', ended);
   pill.classList.toggle('ready', ready);
-  $('toggle').classList.toggle('hidden', count || ended);
+  $('toggle').classList.toggle('hidden', count);
   if (count) {
     pill.classList.remove('paused');
     pill.style.setProperty('--c', timer.color ?? '#3b82f6');
@@ -48,13 +50,17 @@ function render() {
     $('label').textContent = timer.label;
     $('time').textContent = '0:00';
     const state = $('state');
-    state.textContent = 'DONE · PRESS ✓ TO LOG';
+    state.textContent = 'DONE · ✓ LOG · +5 MORE';
     state.classList.add('sw');
     state.classList.remove('hidden');
     ($('bar') as HTMLDivElement).style.width = '100%';
     ($('bar') as HTMLDivElement).style.opacity = '1';
     $('done').title = 'Log it';
     $('done').setAttribute('aria-label', 'Log the finished timer');
+    // ▶ becomes "+5": five more minutes (the pause shortcut does the same).
+    const add = $('toggle');
+    if (add.innerHTML !== PLUS5) add.innerHTML = PLUS5;
+    add.title = 'Add 5 more minutes';
     return;
   }
   const running = isRunning(timer);
@@ -150,6 +156,10 @@ window.rlj.onOverlayHint((hint) => {
 });
 
 window.rlj.onOverlayPrompt(renderPrompt);
+// Bigger or smaller overlay (Settings → Timer): the window is resized and the page zooms to match.
+window.rlj.onOverlayScale((scale) => {
+  if (typeof scale === 'number' && scale > 0) document.documentElement.style.setProperty('zoom', String(scale));
+});
 
 window.rlj.onTimerState((t) => {
   timer = t;
