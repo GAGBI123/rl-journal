@@ -24,7 +24,7 @@ node "$here/ci-freeplay-seed.mjs" "$RLJ_USER_DATA"
 
 finish() { touch "$pad/stop"; [ -n "${app:-}" ] && kill "$app" 2>/dev/null; pkill -f "remote-debugging-port=$port" 2>/dev/null; }
 trap finish EXIT
-fail() { echo "FAIL: $1"; echo "---- main.log"; cat "$log" 2>/dev/null; echo "---- controller"; cat "$work/pad.log" 2>/dev/null; echo "---- app"; tail -20 "$work/app.log" 2>/dev/null; page "document.body.innerText.slice(0, 300)" controller-failed; exit 1; }
+fail() { echo "FAIL: $1"; echo "---- main.log"; cat "$log" 2>/dev/null; echo "---- controller"; cat "$work/pad.log" 2>/dev/null; echo "---- app"; tail -20 "$work/app.log" 2>/dev/null; page "[...document.querySelectorAll('.shortcut-key')].pop()?.scrollIntoView({ block: 'center' })" controller-failed; exit 1; }
 # has <seconds> <text> [file]
 has() { for _ in $(seq 1 $(($1 * 4))); do grep -qF -- "$2" "${3:-$log}" 2>/dev/null && return 0; sleep 0.25; done; return 1; }
 count() { grep -cF -- "$1" "${2:-$log}" 2>/dev/null; }
@@ -33,7 +33,7 @@ page() {
   node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify([{ eval: process.argv[2], wait: 400, ...(process.argv[3] ? { shot: process.argv[3] } : {}) }]))' "$work/step.json" "$1" "${2:-}"
   timeout 20 node "$here/cdp.mjs" $port "$shots" "$work/step.json" 2>&1
 }
-shows() { for _ in $(seq 1 12); do page "document.body.innerText" | grep -qF -- "$1" && return 0; sleep 0.3; done; return 1; }
+shows() { for _ in $(seq 1 12); do page "document.body.innerText.includes('$1')" | grep -q 'eval: true' && return 0; sleep 0.3; done; return 1; }
 press() { echo "$1" > "$pad/press.new" && mv "$pad/press.new" "$pad/press"; sleep 0.6; }
 click() { page "(() => { const b = [...document.querySelectorAll('$1')]$2; b.click(); return 'clicked ' + b.textContent; })()"; }
 
