@@ -1,0 +1,58 @@
+# Brings updates of the friend's version (github.com/ascneded/rl-journal) in as pull requests.
+# Every hour: new commits there -> merge them on a branch friend/<commit>, keeping our name, version, icon, update
+# address, workflow files and release notes (.github/scripts/friend-merge.mjs), and open a pull request.
+# If they clash with our code, an issue lists the files instead.
+#
+# It never merges into main, tags or releases.
+#
+# Their code is not run here: this job can write to the repo, so it only uses git and text. The tests, builds and
+# Linux checks run in build.yml on the new branch, which can only read. The branch always has our build.yml.
+# So keep secrets and write access out of the jobs that build.yml runs on a branch.
+name: Friend updates
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: friend-updates
+
+jobs:
+  look:
+    if: github.repository == 'GAGBI123/rl-journal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the branch friend/<commit>
+      pull-requests: write
+      issues: write
+      actions: write # start build.yml on the branch (a pull request opened from here doesn't start it)
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Look for new commits and try the merge
+        id: merge
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/ascneded/rl-journal.git +refs/heads/main:refs/friend/main
+          node .github/scripts/friend-merge.mjs --out "$RUNNER_TEMP/friend"
+          if [ -f "$RUNNER_TEMP/friend/body.md" ]; then cat "$RUNNER_TEMP/friend/body.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Open a pull request or an issue
+        if: steps.merge.outputs.status != 'none'
+        env:
+          STATUS: ${{ steps.merge.outputs.status }}
+          BRANCH: ${{ steps.merge.outputs.branch }}
+          TITLE: ${{ steps.merge.outputs.title }}
+          COMMIT: ${{ steps.merge.outputs.commit }}
+        run: bash .github/scripts/friend-publish.sh "$RUNNER_TEMP/friend/body.md"
