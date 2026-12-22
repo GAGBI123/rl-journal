@@ -69,6 +69,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
 - Start it on any day: it shows as a checklist. Tick items off, or press **Start** to run their timers. With **Auto-next** on, the next item is set up as soon as one is done (its [map](#maps) too), so you can stay in game and press start when you're ready.
 - Each completed item adds its time or amount to the day like any other entry.
+- **Skip** a training for now (on the routine, the timer or the overlay): the routine goes on, and comes back to what you skipped once the rest is done, in order.
 - Whatever you log that day for an item's activity counts towards it, before or after you add the routine: items you already did are ticked off, partly done ones show what's left, and if you did more, the item shows what you really did. Ticking an item only adds what's still missing, so nothing is counted twice.
 
 ### Maps
@@ -76,7 +77,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - **Load map** puts a map in place of Underpass. Then open **Training → Free Play → Underpass** in Rocket League. Only you see it, and only offline: it's a file on your computer.
 - If the game has Underpass open, the map waits and loads by itself once you're back in the main menu.
 - The original Underpass is always kept. **Restore the original** puts it back, and it also happens when RL Journal quits (you can turn that off). Game updates are noticed, so an old copy never replaces a newer one.
-- **In-game map picker:** press **F3** (or any shortcut you set) to pick a map over the game, with the mouse or the arrow keys, in Borderless or Windowed mode.
+- **In-game map picker:** press **F3** (or any shortcut you set) to pick a map over the game, with the mouse or the arrow keys, in Borderless or Windowed mode (on Linux, fullscreen too: the picker doesn't take the game's focus).
 - **A map for each training:** give a training its own map, or Free Play, from **Settings → Sections & activities**, the entry form or the map's card. When you start it, or a routine moves on to it, the map is loaded and the overlay tells you to open it. Prefer to be asked first? Set **When a training with a map starts** to *Ask me*. Rocket League doesn't let apps start Free Play, so that click stays yours.
 - **Coming from RL Map Loader?** Your maps folder, favorites, pictures and shortcut are taken over the first time RL Journal starts. Quit the old app afterwards, so the two don't share a shortcut.
 

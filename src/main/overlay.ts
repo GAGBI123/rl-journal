@@ -9,7 +9,7 @@ import type { OverlayPrompt } from '../shared/prompt';
 import type { TimerState } from '../shared/timer';
 import { log } from './log';
 
-const WIDTH = 372;
+const WIDTH = 400;
 const HEIGHT = 92;
 const PROMPT_HEIGHT = 84;
 
