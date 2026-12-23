@@ -1,4 +1,4 @@
-// 1.31: the friend's 1.28.0 – 1.30.0 merged in. Our pause while out of the game stays (Windows and Linux) and takes over
+// 1.32: the friend's 1.28.0 – 1.31.1 merged in. Our pause while out of the game stays (Windows and Linux) and takes over
 // the one thing theirs did on top: a timer started while the game is open in the background waits for it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';

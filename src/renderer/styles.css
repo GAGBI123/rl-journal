@@ -1311,6 +1311,17 @@ select.input option {
   padding: 14px 16px;
 }
 
+/* The day's training time: click to switch between minutes only and hours + minutes. */
+.summary-strip .v-switch {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 /* ------------------------------------------------------------- day */
 
 .day-layout {

@@ -322,6 +322,9 @@ export interface Settings {
   mapsImported?: boolean;
   /** Day page: the tracked matches card is open (remembered when the user opens or closes it). */
   dayMatchesOpen: boolean;
+  /** Day page: the Training box shows minutes only (96 min), not hours and minutes (1.31.1, off by
+   * default; click the time to switch). 1.31.0 saved it as `dayTrainingMinutes`, on by default: ignored. */
+  dayMinutesOnly: boolean;
   /** Day page: how the tracked matches are sorted. */
   dayMatchesSort: MatchSort;
   /** Day page: how the entries of the games section(s) are sorted. */

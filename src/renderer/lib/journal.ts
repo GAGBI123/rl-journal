@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mapFavorites: [],
   mapImages: {},
   dayMatchesOpen: true,
+  dayMinutesOnly: false,
   dayMatchesSort: 'recent',
   dayGamesSort: 'logged',
   endDayManually: true,
