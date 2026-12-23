@@ -59,6 +59,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Don't want to see your wins and losses on a day? **Hide record** on that day hides them (saved per day).
 - **Sort the tracked matches** of a day: most recent, oldest first, by game mode (Ranked 1s, 2s, 3s, then casual, then Honor Duels and private matches), by account, by result or by most points. Games from different accounts have their account's color.
 - A tracked game that shouldn't be there (not yours, cancelled, …)? Delete it from the day's **Tracked matches** list: the game and its win or loss come off that day's count too. Games with no touches, points or goals are marked *Didn't start?* so they're easy to spot.
+- The day's **Training** box shows the time in minutes only (96 min). Click the time to switch to hours and minutes (1h 36m) and back.
 - While you type, you see how it compares to **yesterday**, **your average**, the **season average** and your **best day**, including when you set a new personal best.
 - Games start with **Ranked 1s / 2s / 3s**, **Casual 1s / 2s / 3s** and **Honor Duel**. Add your own and put them in any order in Settings.
 

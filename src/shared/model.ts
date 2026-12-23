@@ -281,6 +281,8 @@ export interface Settings {
   timerSound: boolean;
   /** Day page: the tracked matches card is open (remembered when the user opens or closes it). */
   dayMatchesOpen: boolean;
+  /** Day page: the Training box shows minutes only (96 min), not hours and minutes (1.31; click it to switch). */
+  dayTrainingMinutes: boolean;
   /** Day page: how the tracked matches are sorted. */
   dayMatchesSort: MatchSort;
   /** Day page: how the entries of the games section(s) are sorted. */
