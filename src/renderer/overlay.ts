@@ -3,7 +3,7 @@
 // as "ready" until it's started; a countdown that reached 0 flashes at 0:00 until done is pressed.
 // Below the timer: a prompt (track this Free Play? · a training's map being loaded).
 import type { OverlayPrompt } from '../shared/prompt';
-import { displayMs, elapsedMs, fmtClock, fmtCount, isCount, isCountUp, isEnded, isReady, isRunning, type TimerState } from '../shared/timer';
+import { displayMs, elapsedMs, fmtClock, fmtCount, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, type TimerState } from '../shared/timer';
 
 const $ = (id: string) => document.getElementById(id)!;
 const PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
@@ -71,7 +71,7 @@ function render() {
   $('time').textContent = fmtClock(displayMs(timer));
   // Paused shows PAUSED; a running stopwatch shows STOPWATCH so it's clear the time counts up.
   const state = $('state');
-  state.textContent = ready ? 'READY · PRESS ▶' : running ? 'STOPWATCH' : timer.pausedBy === 'away' ? 'PAUSED · OUT OF GAME' : 'PAUSED';
+  state.textContent = ready ? 'READY · PRESS ▶' : running ? 'STOPWATCH' : isWaitingForGame(timer) ? 'WAITING FOR GAME' : timer.pausedBy === 'away' ? 'PAUSED · OUT OF GAME' : 'PAUSED';
   state.classList.toggle('sw', running);
   state.classList.toggle('rd', ready);
   state.classList.toggle('hidden', running && !up);

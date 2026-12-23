@@ -3,12 +3,13 @@
 // nothing about it.
 // 1.24: ranked games now show up in the average rules from Grinder up (the owner's wish), so the pages may
 // say "ranked games"; one big day itself stays hidden.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// 1.28: one big day is switched off in the app; switched back on here to check it stays hidden when it's on.
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { addToDay, createDefaultData, createSeason, newEntry } from '../src/renderer/lib/journal';
 import { addDays } from '../src/renderer/lib/dates';
-import { RANKS, holdText, nextRankProgress, rankDef, rankNotes, rankNow, reachText } from '../src/renderer/lib/ranks';
+import { BIG_DAY, RANKS, holdText, nextRankProgress, rankDef, rankNotes, rankNow, reachText } from '../src/renderer/lib/ranks';
 import { useStore } from '../src/renderer/store';
 import { RanksPage } from '../src/renderer/pages/RanksPage';
 import { NextRankBar } from '../src/renderer/components/NextRankBar';
@@ -65,6 +66,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// 1.28: the app has the one big day way switched off "for now". These tests still check how it works when it's
+// on (and use it to set up a rank quickly), so they switch it back on. v128-rank-rules.test.ts checks the app
+// the way it is now.
+beforeAll(() => {
+  BIG_DAY.on = true;
+});
+afterAll(() => {
+  BIG_DAY.on = false;
+});
+
 describe('one big day is hidden', () => {
   it('still works behind the scenes', () => {
     const { data, season } = setup();
@@ -79,7 +90,7 @@ describe('one big day is hidden', () => {
       expect(reachText(r)).not.toMatch(HIDDEN);
       expect(holdText(r)).not.toMatch(HIDDEN);
     }
-    expect(reachText(rankDef(6))).toBe('60 min of timed training a day on average over 7 days in a row.');
+    expect(reachText(rankDef(6))).toBe('60 min of timed training and 3 ranked games a day on average over 7 days in a row.'); // 1.28
     for (const r of RANKS.filter((x) => x.avgGames === undefined)) expect(reachText(r)).not.toMatch(/ranked games/i);
     expect(holdText(rankDef(4))).toBe("Can't be lost until the season ends.");
     expect(holdText(rankDef(6))).toBe('Drops to Journeyman if your 7-day average falls under 55 min a day. Safe for the first 7 days after you reach it.');

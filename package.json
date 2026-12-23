@@ -1,7 +1,7 @@
 {
   "name": "rl-journal",
   "productName": "RL Journal",
-  "version": "1.28.1",
+  "version": "1.31.0",
   "description": "Rocket League training & games journal with season tracking, statistics and automatic game logging.",
   "author": "RL Journal",
   "license": "MIT",

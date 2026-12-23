@@ -44,6 +44,11 @@ export class TimerService {
     try {
       const t = JSON.parse(readFileSync(file(), 'utf8')) as TimerState;
       if (t && typeof t.durationMs === 'number' && t.activityId) {
+        // Left by the friend's app (same data folder), which has its own name for "paused while out of the game".
+        const theirs = t as TimerState & { autoPaused?: boolean; awayOk?: boolean };
+        if (theirs.autoPaused && !isRunning(t)) t.pausedBy = 'away';
+        delete theirs.autoPaused;
+        delete theirs.awayOk;
         this.timer = t;
         log('timer restored', { activity: t.activityName, running: isRunning(t) });
         this.schedule();
@@ -166,6 +171,21 @@ export class TimerService {
     this.timer = { ...pauseTimer(t, when), pausedBy: 'away' };
     log('timer paused', { source: 'away' });
     this.changed();
+  }
+
+  /**
+   * Just started from outside the game: with Rocket League open behind another window, the clock waits until
+   * the game is in front. Resuming it by hand runs it anyway.
+   */
+  async waitForGame(inBackground: () => Promise<boolean>) {
+    const t = this.timer;
+    if (!t || t.startedAt === null || isCount(t)) return;
+    const startedAt = t.startedAt;
+    if (!(await inBackground())) return;
+    // Paused, resumed, finished or replaced meanwhile: the user has decided.
+    if (this.timer?.id !== t.id || this.timer.startedAt !== startedAt) return;
+    log('timer waits for Rocket League');
+    this.pauseAway(startedAt);
   }
 
   /** Back in Rocket League: a timer paused for being away goes on. */

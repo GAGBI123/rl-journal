@@ -140,7 +140,9 @@ export function freeplayTick(now = Date.now()) {
     );
   } else if (!offer && prompt?.kind === 'freeplay') showPrompt(null);
 
-  const what = follower.tick(timer?.follows === 'freeplay' ? { id: timer.id, running: isRunning(timer) } : null, inside, now);
+  // Paused while you're out of the game: the app starts it again itself, once you're back in front of it.
+  const going = !!timer && (isRunning(timer) || timer.pausedBy === 'away');
+  const what = follower.tick(timer?.follows === 'freeplay' ? { id: timer.id, running: going } : null, inside, now);
   if (what) void window.rlj.timerControl(what);
 }
 

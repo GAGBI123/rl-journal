@@ -1,5 +1,5 @@
 // 1.20: on the current day, a bar that shows how close you are to the next rank. Click it to open Ranks.
-// 1.23: only the average is shown (one big day is hidden). 1.24: and the ranked games average from Grinder up.
+// 1.23: only the average is shown (one big day is hidden). 1.24: and the ranked games average from Grinder up (1.28: from Passionate up).
 // 1.26 (owner's wish): toward a secret rank (Possessed, Ascended, Kami!) no numbers, just GODS_TEXT.
 import { useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
@@ -37,7 +37,7 @@ export function NextRankBar({ seasonId }: { seasonId: string }) {
     p.avg !== undefined
       ? `${p.avgDays}-day timed training average: ${Math.floor(p.avg)} of ${next.avg} min a day`
       : `${p.avgDays}-day timed training average: ${next.avg} min a day (counts from day ${p.avgDays} of the season)`;
-  // 1.24: Grinder and up also need an average of ranked games.
+  // 1.24: Grinder and up also need an average of ranked games (1.28: Passionate too).
   const gamesText =
     next.avgGames === undefined
       ? undefined

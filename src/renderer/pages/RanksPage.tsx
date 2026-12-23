@@ -2,7 +2,7 @@
 // 1.18: averages over 3 / 7 days to climb, 7 / 2 / 1 days to keep; no "rank X of 9" numbers.
 // 1.19: click your emblem to see the rank-up screen again.
 // 1.23 (owner's wish): one big day still works but is hidden: this page only shows the average rules.
-// 1.24: from Grinder up the next rank also shows its ranked games average.
+// 1.24: from Grinder up the next rank also shows its ranked games average (1.28: from Passionate up).
 // 1.25: Journeyman between Enthusiast and Passionate; the help text names its ranks from RANKS.
 // 1.26 (owner's wish): Possessed, Ascended and Kami! are secret: no numbers for them anywhere on this page.
 import { useMemo } from 'react';
@@ -116,7 +116,7 @@ export function RanksPage() {
   const avg7 = rank ? rankAvg(rank, 7) : undefined;
   const nextDays = next?.avgDays ?? 7;
   const nextAvg = rank ? rankAvg(rank, nextDays) : undefined;
-  // 1.24: Grinder and up also need an average of ranked games.
+  // 1.24: Grinder and up also need an average of ranked games (1.28: Passionate too).
   const nextGames = rank && next?.avgGames !== undefined ? rankGamesAvg(rank, nextDays) : undefined;
   const gamesRanks = OPEN.filter((r) => r.avgGames !== undefined);
   // What your rank is judged on (1.22: with one big day early in a season, the days it has so far).

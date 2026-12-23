@@ -13,7 +13,7 @@ import type { LiveMatchResult, MainSettings } from '../shared/model';
 import { isAddTime, isCount, isEnded, isReady, isRunning, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
 import { createForegroundReader, type Foreground, type ForegroundReader } from './gameFocus';
-import { AwayPauser } from '../shared/awayPause';
+import { AwayPauser, type Where } from '../shared/awayPause';
 import { PadExtraReader } from './padExtra';
 import { PAD_ACTIONS, type PadAction } from '../shared/pad';
 import { OverlayManager, rocketLeagueRunning } from './overlay';
@@ -234,7 +234,8 @@ function syncAwayWatch() {
     away.reset();
   }
 }
-function awayTick() {
+/** In the game or somewhere else (null = can't tell). The map picker is part of being in game. */
+function whereNow(): Where | null {
   let fg: Foreground | null = null;
   try {
     fg = readForeground()?.() ?? null;
@@ -242,11 +243,18 @@ function awayTick() {
     if (!awayFailed) log('game focus check failed', String(err));
     awayFailed = true;
   }
-  // The map picker is part of being in game.
-  const sample = fg === null ? null : fg === 'game' || (fg === 'self' && picker.isOpen()) ? 'game' : 'away';
+  return fg === null ? null : fg === 'game' || (fg === 'self' && picker.isOpen()) ? 'game' : 'away';
+}
+/** Rocket League is open, but another window is in front (and the pause for that is on). */
+async function gameInBackground() {
+  if (!awayOn || whereNow() !== 'away') return false;
+  const open = live.getStatus().state === 'connected' || (await rocketLeagueRunning());
+  return open && awayOn && whereNow() === 'away';
+}
+function awayTick() {
   const t = timer.get();
   const r = away.tick(
-    sample,
+    whereNow(),
     t ? { running: isRunning(t), pausable: !isCount(t) && !isEnded(t), pausedByAway: t.pausedBy === 'away', startedAt: t.startedAt } : null,
     Date.now(),
   );
@@ -312,7 +320,9 @@ function timerCommand(action: TimerAction, source: TimerSource) {
   const now = Date.now();
   if ((action === 'toggle' || action === 'finish' || isAddTime(action)) && now - (lastCommand.get(action) ?? 0) < 400) return timer.get();
   lastCommand.set(action, now);
+  const wasReady = isReady(timer.get());
   const result = timer.control(action, source);
+  if (wasReady) void timer.waitForGame(gameInBackground);
   if (source !== 'app') overlay.flash(action);
   return result;
 }
@@ -771,7 +781,11 @@ function registerIpc() {
   ipcMain.handle('update:install', () => updater.installNow());
 
   ipcMain.handle('timer:get', () => timer.get());
-  ipcMain.handle('timer:start', (_e, t) => timer.start(t));
+  ipcMain.handle('timer:start', (_e, t) => {
+    const started = timer.start(t);
+    void timer.waitForGame(gameInBackground);
+    return started;
+  });
   ipcMain.handle('timer:control', (_e, action: TimerAction) => timerCommand(action, 'app'));
   ipcMain.handle('timer:add', (_e, minutes: unknown) => timer.addMinutes(minutes, 'app'));
   ipcMain.handle('overlay:press', (_e, action: TimerAction | 'skip') => (action === 'skip' ? skipCommand('overlay') : timerCommand(action, 'overlay')));

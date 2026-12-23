@@ -1,12 +1,13 @@
 // 1.23.1 (owner's wish): a rank won with one big day gets "Hard work pays off! Keep showing up!" on the
 // rank-up screen, then "Congratulations! You have now reached:". A rank won with the average keeps the
 // normal screen.
-import { describe, expect, it, vi } from 'vitest';
+// 1.28: one big day is switched off in the app; switched back on here to check the screen still works.
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { addToDay, createDefaultData, createSeason, newEntry } from '../src/renderer/lib/journal';
 import { addDays } from '../src/renderer/lib/dates';
-import { rankNow, wonWithBigDay } from '../src/renderer/lib/ranks';
+import { BIG_DAY, rankNow, wonWithBigDay } from '../src/renderer/lib/ranks';
 import { useStore } from '../src/renderer/store';
 import { RankUpPopup } from '../src/renderer/components/RankUpPopup';
 import type { AppData, Season } from '../src/shared/model';
@@ -39,6 +40,16 @@ function games(data: AppData, season: Season, date: string, amount: number) {
   }
   d.entries.push(e);
 }
+
+// 1.28: the app has the one big day way switched off "for now". These tests still check how it works when it's
+// on (and use it to set up a rank quickly), so they switch it back on. v128-rank-rules.test.ts checks the app
+// the way it is now.
+beforeAll(() => {
+  BIG_DAY.on = true;
+});
+afterAll(() => {
+  BIG_DAY.on = false;
+});
 
 /** The rank-up screen for `level`, drawn outside the app window (it reads the store's first state). */
 function popup(level: number, bigDay: boolean) {

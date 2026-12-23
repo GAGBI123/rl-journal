@@ -81,10 +81,10 @@ describe('rank notifications', () => {
 
   it('tells a rank up, with how far along the next rank already is', () => {
     const { data, season } = setup();
-    // 7-day average 70: Passionate, and 70 of 75 toward Grinder (1.24: with its 5 ranked games a day already there).
+    // 7-day average 70: Passionate, and 70 of 75 toward Grinder (1.24: with its ranked games already there; 1.28: 8 a day).
     for (let n = 1; n <= 7; n++) {
       train(season, day(n), 70);
-      games(data, season, day(n), 5);
+      games(data, season, day(n), 8);
     }
     // Journeyman (rank 5 since 1.25) came on day 3 with the 3-day average.
     const { state, notes } = rankNotes(rankNow(data, day(7)), told(season, 5, { date: day(6) }));

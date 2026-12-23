@@ -881,6 +881,23 @@ function sectionStats(data: AppData): StatDef[] {
   return out;
 }
 
+/**
+ * The only stats the Statistics page offers (1.30, owner's wish: just the critical ones). The others are
+ * still worked out, so one that was pinned before stays pinned.
+ */
+export const MAIN_STATS = [
+  'training.totalTime',
+  'training.dailyAvg',
+  'training.last7',
+  'training.byActivity',
+  'games.total',
+  'games.dailyAvg',
+  'games.winRate',
+  'games.byMode',
+  'streak.current',
+  'record.bestTrainingDay',
+];
+
 export function allStats(data: AppData): StatDef[] {
   return [...STATIC, ...sectionStats(data), ...activityStats(data)];
 }

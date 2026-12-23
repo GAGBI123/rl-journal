@@ -98,6 +98,20 @@ has 3 'timer finish {"source":"controller"' || fail "T1 + T2 didn't finish the t
 sleep 1
 [ "$(count opened "$work/pad.log")" = "$(count closed "$work/pad.log")" ] || fail "the controller is still being read without a timer"
 grep -q UNEXPECTED "$work/pad.log" && fail "the app sent something else to the controller"
+
+# Started in the app with the game open behind it: the timer waits for the game.
+resumed="$(count 'timer resumed {"source":"away"}')"
+xdotool windowactivate "$(xdotool search --name '^RL Journal$' 2>/dev/null | head -n 1)"
+sleep 1
+page "window.rlj.timerStart({ activityId: 'none', label: 'Training', activityName: 'Flicks', seasonId: 'season-1', dayId: 'day-3', date: new Date().toISOString().slice(0, 10), durationMs: 600000 }).then((t) => 'timer ' + t.id)"
+has 6 'timer waits for Rocket League' || fail "a timer started in the app didn't wait for the game"
+sleep 1.5
+[ "$(count 'timer resumed {"source":"away"}')" = "$resumed" ] || fail "the waiting timer started outside the game"
+page "document.querySelector('.timer-pill')?.scrollIntoView()" controller-3-waiting
+xdotool windowactivate "$rl"
+sleep 2
+[ "$(count 'timer resumed {"source":"away"}')" = "$((resumed + 1))" ] || fail "the waiting timer didn't start in the game"
+page "window.rlj.timerControl('cancel').then(() => 'cancelled')"
 echo "---- main.log"
 cat "$log"
 echo "---- controller"

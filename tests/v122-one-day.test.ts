@@ -2,10 +2,11 @@
 // when the average is under its keep line; Casual … Enthusiast get one check that day, against the average
 // that reaches them. Early in a season the days it has so far make the average.
 // 1.25: Journeyman (rank 5) came in between Enthusiast and Passionate, so Passionate drops to Journeyman.
-import { describe, expect, it } from 'vitest';
+// 1.28: one big day is switched off in the app; these tests switch it back on to check it still works.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addToDay, createDefaultData, createSeason, newEntry } from '../src/renderer/lib/journal';
 import { addDays } from '../src/renderer/lib/dates';
-import { holdText, rankCheck, rankDef, rankNotes, rankNow, seasonRanks } from '../src/renderer/lib/ranks';
+import { BIG_DAY, holdText, rankCheck, rankDef, rankNotes, rankNow, seasonRanks } from '../src/renderer/lib/ranks';
 import type { AppData, Season } from '../src/shared/model';
 
 const START = '2026-03-01';
@@ -40,6 +41,16 @@ function bigDay(data: AppData, season: Season, n: number, minutes: number, count
 
 const at = (data: AppData, n: number) => seasonRanks(data, day(n))[0];
 
+// 1.28: the app has the one big day way switched off "for now". These tests still check how it works when it's
+// on (and use it to set up a rank quickly), so they switch it back on. v128-rank-rules.test.ts checks the app
+// the way it is now.
+beforeAll(() => {
+  BIG_DAY.on = true;
+});
+afterAll(() => {
+  BIG_DAY.on = false;
+});
+
 describe('a rank won with one big day', () => {
   it('drops one rank at the end of the next day when the average is under the keep line', () => {
     const { data, season } = setup();
@@ -73,7 +84,10 @@ describe('a rank won with one big day', () => {
 
   it('a rank reached with the average still gets its full time', () => {
     const { data, season } = setup();
-    for (let n = 1; n <= 7; n++) train(season, day(n), 60); // Passionate with the 7-day average on day 7
+    for (let n = 1; n <= 7; n++) {
+      train(season, day(n), 60); // Passionate with the 7-day average on day 7…
+      games(data, season, day(n), 3); // …and 3 ranked games a day (1.28)
+    }
     expect(at(data, 7).oneDay).toBe(false);
     expect(at(data, 9).level).toBe(6);
   });

@@ -1,6 +1,7 @@
 // Pauses the timer while you're out of Rocket League (another window is in front) and starts it again
-// when you're back. Only a switch away from the game pauses: a timer started while you're elsewhere
-// (a video, the app itself) keeps running until you've been in the game and leave it.
+// when you're back. Only a switch away from the game pauses here. A timer started while the game is open in the
+// background waits for it (TimerService.waitForGame); one resumed by hand while you're elsewhere, or started
+// without the game, keeps running until you've been in the game and leave it.
 
 export type Where = 'game' | 'away';
 

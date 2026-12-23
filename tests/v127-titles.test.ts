@@ -2,6 +2,7 @@
 // Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn that title for
 // that season. Shown on the Profile (pick one to show under your name), announced with a "New item" screen.
 // The profile name "Ascènd!" gets all four straight away.
+// 1.28: Grinder needs 8 ranked games a day on average (was 5), and one big day is switched off.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -79,7 +80,7 @@ describe('the titles', () => {
 
   it('Grinder for 7 days in a row earns SEASON 20 GRINDER, once the 7th day is over', () => {
     const { data, season } = setup();
-    days(data, season, 1, 7, 75, 5); // Grinder on day 7 (and safe for its first 7 days)
+    days(data, season, 1, 7, 75, 8); // Grinder on day 7 (and safe for its first 7 days)
     const before = titleState(data, day(13)); // days 7–12: 6 in a row
     expect(before.titles).toEqual([]);
     expect(before.liveSeason).toBe(20);
@@ -97,11 +98,12 @@ describe('the titles', () => {
 
   it('needs the days in a row: 5 at Possessed or higher is not enough', () => {
     const { data, season } = setup();
-    days(data, season, 1, 1, 120, 22); // one big day: Kami!, then it drops a rank at a time
-    // End of each day: Kami! (day 1), Ascended (2–3), Possessed (4–5), Grinder (6–12), then lower.
+    days(data, season, 1, 7, 120, 20); // Kami! with the average on day 7, then nothing: it drops a rank at a time
+    // End of each day: Kami! (day 7), Ascended (8–9), Possessed (10–11), Grinder (12–18), then lower.
+    // 1.28: one big day is switched off, so this used to start with one big day of Kami! on day 1.
     const t = titleState(data, day(30)).titles;
     expect(texts(t)).toEqual(['SEASON 20 GRINDER']);
-    expect(t[0].date).toBe(day(7));
+    expect(t[0].date).toBe(day(13));
   });
 
   it('keeps the titles of a season that is over, with its own number', () => {
@@ -109,7 +111,7 @@ describe('the titles', () => {
     const a = createSeason(data, 20, '2026-01-01', 30);
     for (let n = 0; n < 7; n++) {
       train(a, addDays('2026-01-01', n), 75);
-      games(data, a, addDays('2026-01-01', n), 5);
+      games(data, a, addDays('2026-01-01', n), 8);
     }
     a.status = 'closed';
     createSeason(data, 21, '2026-02-01', 60);
@@ -144,7 +146,7 @@ describe('the tester', () => {
 
   it("doesn't get a title twice when it's earned too", () => {
     const { data, season } = setup();
-    days(data, season, 1, 7, 75, 5);
+    days(data, season, 1, 7, 75, 8);
     data.profile = { name: TESTER };
     const t = titleState(data, day(14)).titles;
     expect(texts(t).filter((x) => x === 'SEASON 20 GRINDER')).toHaveLength(1);

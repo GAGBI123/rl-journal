@@ -198,6 +198,9 @@ export function normalizeData(raw: any): AppData {
   data.settings.padPause = cleanCombo(data.settings.padPause);
   data.settings.padFinish = cleanCombo(data.settings.padFinish);
   data.settings.padSkip = cleanCombo(data.settings.padSkip);
+  // The friend's app (same data folder) has its own switch for the pause while out of the game.
+  if ((raw.settings as any)?.timerAutoPause === false) data.settings.timerPauseAway = false;
+  delete (data.settings as any).timerAutoPause;
   if (data.settings.timerPauseAway !== false) data.settings.timerPauseAway = true;
   normalizeMapSettings(data.settings);
   // 1.13: the overlay size is a %; 1.12's Small … Extra large become the same size in %.

@@ -101,6 +101,11 @@ export function isReady(t: TimerState | null | undefined) {
   return !!t?.ready;
 }
 
+/** Started while Rocket League was in the background: nothing counted yet, it starts when you're in the game. */
+export function isWaitingForGame(t: TimerState | null | undefined) {
+  return !!t && t.pausedBy === 'away' && t.startedAt === null && t.accumulatedMs === 0;
+}
+
 /** A countdown that reached 0 and waits for done. */
 export function isEnded(t: TimerState | null | undefined) {
   return !!t?.endedAt;

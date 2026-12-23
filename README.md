@@ -48,7 +48,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Add days with the **+** after the last day. Only the last day can be removed, and clearing a day empties it without removing it.
 - Close a season when it's over: the remaining days are removed and it's marked as completed. Completed seasons sit right next to the current one on the Seasons page, newest first.
 - A completed season opens with its **season recap**: training time, games and win rate, ranked 1v1 / 2v2 / 3v3 games with wins and losses, casual, Honor Duels and other modes, what you trained most, your best training day, most games in a day, longest streak, goals / assists / saves per game, shooting %, best match and games per account.
-- **Export a season as a text file** (**Export .txt** on the season), or every season at once, one file each (**Settings → Your data → Export seasons as text**). Each day is written out like a Notepad training log, by day number (day 1, day 2, …): every training activity with how long you did it, or **x** if you didn't that day, the total training time and 1vs1 / 2vs2 / 3vs3 matches (x when none), with the season's totals at the end.
+- **Export a season as a text file** (**Export .txt** on the season), or every season at once, one file each (**Settings → Your data → Export seasons as text**). Each day is written out like a Notepad training log, by day number (day 1, day 2, …): every training activity with how long you did it, or **x** if you didn't that day, the total training time and 1vs1 / 2vs2 / 3vs3 matches (x when none), with the season's totals at the end. Numbers are rounded to whole numbers, and wins and losses are left out.
 - **You end your days.** A day lasts until you press **End day** (in the sidebar or on the day), so a session that goes past midnight still counts for the day it started. Ended one by mistake? **Reopen day**. Prefer a new day at midnight? Turn off **End days yourself** in Settings.
 
 ### Daily log
@@ -76,7 +76,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 - **10 ranks**, each with its own emblem: Not Invested, Casual, Rookie Trainer, Enthusiast, Journeyman, Passionate, Grinder, Possessed, Ascended and Kami!.
 - Climb with your **training average** (the last 3 days for Casual, Rookie Trainer, Enthusiast and Journeyman, the last 7 days for Passionate and Grinder). Reach a higher rank's average and you jump straight to it.
-- **Grinder** also needs an average of 5 **ranked games** a day over those 7 days. Only ranked games the app logged from Rocket League count. Keeping a rank only needs training.
+- **Passionate** and **Grinder** also need an average of **ranked games** a day over those 7 days (Passionate: 3 a day, Grinder: 8 a day). Only ranked games the app logged from Rocket League count. Keeping a rank only needs training.
 - Only training timed with the **timer or stopwatch** (routine items run with their timer included) counts. Time typed in by hand doesn't.
 - The ranks up to Enthusiast can't be lost during a season. Journeyman, Passionate and Grinder drop one rank if your average falls more than 5 min a day under what they need (Journeyman: your last 3 days; Passionate and Grinder: your last 7 days). Never below Enthusiast. A rank you just reached is safe for as long as it's judged on (Journeyman: 3 days, Passionate and Grinder: 7).
 - **Possessed, Ascended and Kami!**: if you want to enter the domain of the gods, you should figure out how to do so yourself!
@@ -116,7 +116,7 @@ Your journal is never replaced, not by updates and not by running the installer 
   ```bash
   echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3537", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-rl-journal-gamesir.rules && sudo udevadm control --reload-rules && sudo udevadm trigger
   ```
-- **Pauses while you're out of the game:** switch from Rocket League to another window and the timer pauses; it goes on when you're back. A paused timer flashes, so you don't forget it.
+- **Pauses while you're out of the game:** switch from Rocket League to another window and the timer pauses; it goes on when you're back. A timer you start in the app while the game is open waits until you're in the game. To run one outside the game, press Resume; with Rocket League closed, timers just run. A paused timer flashes, so you don't forget it.
 - The overlay works with Rocket League in **Borderless** or **Windowed** mode. In exclusive Fullscreen, Windows draws the game over every other window, so switch to Borderless (Settings → Video → Display mode) to see it. Drawing inside a fullscreen game would mean hooking into the game process, which anti-cheat doesn't allow. You can turn the overlay off, move it or change its size (0% to 400%; 0% hides it) in **Settings → Timer & overlay**.
 - **Linux:** Wayland doesn't let apps keep a window on top of others, so on a Wayland desktop (KDE, GNOME, …) RL Journal runs through XWayland, like Rocket League under Proton does. There the overlay isn't handled by the window manager and stays above the game, in Borderless and Fullscreen. To keep RL Journal on native Wayland instead (no overlay over the game), start it with `RLJ_WAYLAND=1`.
 
@@ -134,7 +134,8 @@ RL Journal uses Rocket League's official [Stats API](https://www.rocketleague.co
 **One-time setup:** open **Accounts & Sync** and click **Enable Stats API**, then restart Rocket League once. The app finds your game automatically, on Windows (Epic or Steam) and on Linux (Steam/Proton, Heroic, Lutris or Bottles). If it can't, choose the folder yourself. It's the one that contains `TAGame`.
 
 ### Statistics
-- About 50 stats, for each season or all time: total and daily training time, games by mode, ranked vs casual, win rates, Honor Duels, streaks, records, best weekday, goals, saves, shooting % and more.
+- The 10 stats that matter most, for each season or all time: total, daily and last 7 days' training time, training by drill, total and daily games, win rate, games by mode, current streak and longest training day.
+- **Show all statistics** opens the other 40 or so: ranked vs casual, Honor Duels, records, best weekday, goals, saves, shooting % and more, with a search.
 - Charts for training time and games per mode, plus a table that compares your seasons side by side.
 - **Star** the stats you care about most to pin them to the top of Statistics and to your home screen.
 

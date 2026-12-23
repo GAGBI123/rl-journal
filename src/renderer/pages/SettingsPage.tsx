@@ -886,7 +886,7 @@ export function SettingsPage() {
                 desc={
                   awaySupported === false
                     ? 'Not available here: RL Journal can’t see which window is in front on this desktop.'
-                    : 'A running timer or stopwatch pauses when you switch from Rocket League to another window, and goes on when you’re back in the game.'
+                    : 'A running timer or stopwatch pauses when you switch from Rocket League to another window, and goes on when you’re back in the game. Started here while the game is open, it waits until you’re in the game. Press Resume to run one outside the game.'
                 }
                 on={settings.timerPauseAway && awaySupported !== false}
                 onChange={(v) => set('timerPauseAway', v)}
