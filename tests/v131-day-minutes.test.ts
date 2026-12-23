@@ -1,11 +1,13 @@
-// 1.31: the day page's Training box shows minutes only, unless the user switched it.
+// 1.31.1: the day page's Training box can show minutes only: an option, off by default.
 import { expect, it } from 'vitest';
 import { createDefaultData, normalizeData } from '../src/renderer/lib/journal';
 
-it('shows minutes only by default, also in older journals, and keeps the choice', () => {
+it('is off by default, also after 1.31.0 saved it as on, and keeps the choice', () => {
   const d: any = createDefaultData();
-  delete d.settings.dayTrainingMinutes;
-  expect(normalizeData(d).settings.dayTrainingMinutes).toBe(true);
-  d.settings.dayTrainingMinutes = false;
-  expect(normalizeData(d).settings.dayTrainingMinutes).toBe(false);
+  expect(d.settings.dayMinutesOnly).toBe(false);
+  delete d.settings.dayMinutesOnly;
+  d.settings.dayTrainingMinutes = true;
+  expect(normalizeData(d).settings.dayMinutesOnly).toBe(false);
+  d.settings.dayMinutesOnly = true;
+  expect(normalizeData(d).settings.dayMinutesOnly).toBe(true);
 });

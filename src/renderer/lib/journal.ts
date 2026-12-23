@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timerAutoPause: true,
   timerSound: true,
   dayMatchesOpen: true,
-  dayTrainingMinutes: true,
+  dayMinutesOnly: false,
   dayMatchesSort: 'recent',
   dayGamesSort: 'logged',
   endDayManually: true,

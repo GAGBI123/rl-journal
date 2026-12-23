@@ -235,10 +235,10 @@ export function DayPage({ seasonId, dayId }: { seasonId: string; dayId: string }
           <button
             type="button"
             className="v v-switch"
-            title={data.settings.dayTrainingMinutes ? 'Click to show hours and minutes' : 'Click to show minutes only'}
-            onClick={() => mutate((d) => void (d.settings.dayTrainingMinutes = !d.settings.dayTrainingMinutes))}
+            title={data.settings.dayMinutesOnly ? 'Click to show hours and minutes' : 'Click to show minutes only'}
+            onClick={() => mutate((d) => void (d.settings.dayMinutesOnly = !d.settings.dayMinutesOnly))}
           >
-            {data.settings.dayTrainingMinutes ? `${fmtNum(sum.training)} min` : fmtMinutes(sum.training)}
+            {data.settings.dayMinutesOnly ? `${fmtNum(sum.training)} min` : fmtMinutes(sum.training)}
           </button>
         </div>
         <div className="card kv">

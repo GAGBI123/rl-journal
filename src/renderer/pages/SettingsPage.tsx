@@ -537,6 +537,7 @@ let lastTab: SettingsTab = 'appearance';
 function TimeFormatSetting() {
   const format = useStore((s) => s.data.settings.timeFormat);
   const mutate = useStore((s) => s.mutate);
+  const minutesOnly = useStore((s) => s.data.settings.dayMinutesOnly);
   const sample = 1700; // 1d 4h 20m
   return (
     <>
@@ -567,6 +568,12 @@ function TimeFormatSetting() {
             />
           </div>
         </div>
+        <Toggle
+          title="Day page: training time in minutes only"
+          desc="The Training box at the top of a day shows 96 min instead of 1h 36m. You can also click the time there to switch."
+          on={minutesOnly}
+          onChange={(v) => mutate((d) => void (d.settings.dayMinutesOnly = v))}
+        />
       </div>
     </>
   );
