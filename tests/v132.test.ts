@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const userData = mkdtempSync(join(tmpdir(), 'rlj-wait-'));
+let userData = mkdtempSync(join(tmpdir(), 'rlj-wait-'));
 vi.mock('electron', () => ({ app: { getPath: () => userData } }));
 vi.mock('../src/main/log', () => ({ log: () => undefined }));
 
@@ -109,6 +109,8 @@ describe('a timer started with the game in the background', () => {
   });
 
   it("goes on with a timer the friend's app paused", () => {
+    // Its own folder: the test before this one may still be removing its timer.json.
+    userData = mkdtempSync(join(tmpdir(), 'rlj-wait-'));
     const saved = { ...input(), id: 't', startedAt: null, accumulatedMs: 5 * MIN, createdAt: Date.now(), autoPaused: true };
     writeFileSync(join(userData, 'timer.json'), JSON.stringify(saved));
     timer.restore();
