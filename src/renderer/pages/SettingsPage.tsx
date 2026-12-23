@@ -776,6 +776,14 @@ export function SettingsPage() {
               <div className="muted small" style={{ marginBottom: 6 }}>
                 <Timer size={13} style={{ verticalAlign: -2 }} /> On any day, pick what you're doing, then click <b>Timer</b> (counts down the time you enter and logs it when it ends) or <b>Stopwatch</b> (counts up until you stop it, then logs the time).
               </div>
+              {!isLinux && (
+                <Toggle
+                  title="Pause when I leave Rocket League"
+                  desc="While Rocket League is running, the timer or stopwatch pauses as soon as you switch to another window (this app too) and starts again when you're back in the game. One you paused yourself stays paused. To keep one going outside the game, press Resume."
+                  on={settings.timerAutoPause}
+                  onChange={(v) => set('timerAutoPause', v)}
+                />
+              )}
               <Toggle
                 title="Show the timer on top of Rocket League"
                 desc={

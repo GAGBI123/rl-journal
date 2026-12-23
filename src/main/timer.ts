@@ -7,6 +7,7 @@ import {
   ADD_TIME_ACTIONS,
   earlyMinutes,
   extendTimer,
+  followGame,
   fullMinutes,
   isAddTime,
   isCount,
@@ -17,6 +18,7 @@ import {
   pauseTimer,
   remainingMs,
   resumeTimer,
+  type GameFocus,
   type TimerAction,
   type TimerCompletion,
   type TimerSource,
@@ -35,6 +37,8 @@ const file = () => path.join(app.getPath('userData'), 'timer.json');
 export class TimerService {
   private timer: TimerState | null = null;
   private endTimeout: NodeJS.Timeout | null = null;
+  /** Where Rocket League's window is (null = not known, or auto-pause is off). */
+  private focus: GameFocus | null = null;
 
   constructor(private events: TimerEvents) {}
 
@@ -54,6 +58,29 @@ export class TimerService {
 
   get() {
     return this.timer;
+  }
+
+  /** Rocket League came to the front, went behind another window or closed: pause or resume by itself. */
+  setFocus(focus: GameFocus | null) {
+    const left = focus === 'closed' && this.focus === 'front';
+    this.focus = focus;
+    const t = this.timer;
+    if (!t) return;
+    // Closing the game counts as leaving it.
+    const next = followGame(t, left ? 'away' : focus);
+    if (next === t) return;
+    if (isRunning(next) !== isRunning(t)) log('timer', isRunning(next) ? 'resumed: back in Rocket League' : 'paused: Rocket League is not in front');
+    this.timer = next;
+    this.changed();
+  }
+
+  /** Auto-pause was turned off: a timer it paused becomes a normal paused one. */
+  forgetAutoPause() {
+    this.focus = null;
+    if (!this.timer?.autoPaused) return;
+    const { autoPaused: _autoPaused, ...rest } = this.timer;
+    this.timer = rest;
+    this.changed();
   }
 
   start(input: TimerStart): TimerState {
@@ -151,6 +178,8 @@ export class TimerService {
   }
 
   private changed() {
+    // Started or resumed while the game is behind another window: wait for the game.
+    if (this.timer) this.timer = followGame(this.timer, this.focus);
     this.schedule();
     this.events.onState(this.timer);
     void this.persist();

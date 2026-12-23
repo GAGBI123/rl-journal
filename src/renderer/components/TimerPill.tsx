@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ListChecks, Pause, Play, Plus, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store';
-import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, parseAddMinutes, type TimerState } from '../../shared/timer';
+import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isAutoPaused, isCount, isCountUp, isEnded, isReady, isRunning, parseAddMinutes, type TimerState } from '../../shared/timer';
 import { fmtMinutes } from '../lib/format';
 import { confirmDialog } from './ui';
 
@@ -153,7 +153,7 @@ export function TimerPill() {
             </div>
           )}
           <div className="small muted" style={{ marginTop: 6 }}>
-            {up ? 'Stopwatch, counting up' : `${fmtMinutes(timer.durationMs / 60000)} timer`} · {ended ? 'done, press Done to log it' : ready ? 'not started yet' : running ? 'running' : 'paused'} · logs to{' '}
+            {up ? 'Stopwatch, counting up' : `${fmtMinutes(timer.durationMs / 60000)} timer`} · {ended ? 'done, press Done to log it' : ready ? 'not started yet' : running ? 'running' : isAutoPaused(timer) ? 'paused until you’re back in Rocket League' : 'paused'} · logs to{' '}
             <button
               className="crumb-btn"
               onClick={() => {
@@ -308,7 +308,7 @@ export function RunningTimerCard() {
                 ? 'Time’s up: press Done to log it'
                 : ready
                   ? `Ready: press Start when you begin`
-                  : `${up ? 'Stopwatch' : 'Timer'} ${running ? 'running' : 'paused'}`}
+                  : `${up ? 'Stopwatch' : 'Timer'} ${running ? 'running' : isAutoPaused(timer) ? 'paused until you’re back in Rocket League (press Resume to run it anyway)' : 'paused'}`}
             {elsewhere && (
               <>
                 {' · '}

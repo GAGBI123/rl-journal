@@ -1,7 +1,7 @@
 // In-game timer overlay: shows the running timer and lets you pause / resume it. For an amount
 // (routine amount item) it shows how many to do and a done button. A timer auto-next moved to shows
 // as "ready" until it's started; a countdown that reached 0 flashes at 0:00 until done is pressed.
-import { displayMs, elapsedMs, fmtClock, fmtCount, isCount, isCountUp, isEnded, isReady, isRunning, type TimerState } from '../shared/timer';
+import { displayMs, elapsedMs, fmtClock, fmtCount, isCount, isAutoPaused, isCountUp, isEnded, isReady, isRunning, type TimerState } from '../shared/timer';
 
 const $ = (id: string) => document.getElementById(id)!;
 const PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
@@ -66,7 +66,7 @@ function render() {
   $('time').textContent = fmtClock(displayMs(timer));
   // Paused shows PAUSED; a running stopwatch shows STOPWATCH so it's clear the time counts up.
   const state = $('state');
-  state.textContent = ready ? 'READY · PRESS ▶' : running ? 'STOPWATCH' : 'PAUSED';
+  state.textContent = ready ? 'READY · PRESS ▶' : running ? 'STOPWATCH' : isAutoPaused(timer) ? 'PAUSED · NOT IN GAME' : 'PAUSED';
   state.classList.toggle('sw', running);
   state.classList.toggle('rd', ready);
   state.classList.toggle('hidden', running && !up);

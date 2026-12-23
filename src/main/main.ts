@@ -12,6 +12,7 @@ import type { LiveMatchResult, MainSettings } from '../shared/model';
 import { isAddTime, isCount, isEnded, isReady, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
 import { OverlayManager } from './overlay';
+import { GameFocusWatcher } from './gameFocus';
 import { playlistInfo } from '../shared/playlists';
 import { validSeasons } from '../shared/rlSeasons';
 import { clearCustomIcon, customIconDataUrl, hasCustomIcon, iconImage, iconPath, setCustomIcon, syncShortcutIcons } from './appIcon';
@@ -155,6 +156,7 @@ const timer = new TimerService({
   onState: (t) => {
     send('timer:state', t);
     syncHotkey();
+    syncFocusWatch();
     overlay.update();
   },
   onComplete: (c) => {
@@ -162,6 +164,15 @@ const timer = new TimerService({
     else pendingTimerCompletions.push(c);
   },
 });
+
+// Pause the timer while Rocket League isn't the window in front (Settings → Timer & overlay). Off until the
+// app window has sent the settings.
+let autoPause = false;
+const gameFocus = new GameFocusWatcher((f) => timer.setFocus(f));
+function syncFocusWatch() {
+  const t = timer.get();
+  gameFocus.set(autoPause && !quitting && !!t && !isCount(t));
+}
 
 const overlay = new OverlayManager({
   preload: path.join(__dirname, 'preload.js'),
@@ -406,6 +417,9 @@ function registerIpc() {
     timerHotkey = typeof s.timerHotkey === 'string' ? s.timerHotkey : 'Control+Alt+P';
     finishHotkey = typeof s.timerFinishHotkey === 'string' ? s.timerFinishHotkey : 'Control+Alt+O';
     syncHotkey();
+    autoPause = s.timerAutoPause !== false;
+    syncFocusWatch();
+    if (!autoPause) timer.forgetAutoPause();
     overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center', s.overlayScale ?? 100);
     if (!app.isPackaged) return;
     if (isWin) app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] });
@@ -514,6 +528,7 @@ app.on('before-quit', () => {
   log('before-quit');
   quitting = true;
   live.stop();
+  gameFocus.set(false);
   overlay.destroy();
   globalShortcut.unregisterAll();
 });

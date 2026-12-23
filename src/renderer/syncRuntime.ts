@@ -87,6 +87,7 @@ export function startSyncRuntime() {
       overlayScale: s.overlayScale,
       timerHotkey: s.timerHotkey,
       timerFinishHotkey: s.timerFinishHotkey,
+      timerAutoPause: s.timerAutoPause,
     };
     const key = JSON.stringify([s.liveGameEnabled, s.liveGamePort, main]);
     if (key === lastKey) return;

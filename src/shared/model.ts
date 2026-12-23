@@ -275,6 +275,8 @@ export interface Settings {
   timerHotkey: string;
   /** Global shortcut that stops the timer / stopwatch and logs the time so far ('' = off). */
   timerFinishHotkey: string;
+  /** Pause the timer while Rocket League isn't the window in front, and resume it after (1.29, Windows). */
+  timerAutoPause: boolean;
   /** Play a short sound when a timer finishes. */
   timerSound: boolean;
   /** Day page: the tracked matches card is open (remembered when the user opens or closes it). */
@@ -358,6 +360,7 @@ export interface MainSettings {
   overlayScale?: number;
   timerHotkey: string;
   timerFinishHotkey: string;
+  timerAutoPause?: boolean;
 }
 
 export interface AppData {

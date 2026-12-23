@@ -41,7 +41,14 @@ export interface TimerState extends TimerStart {
    * it (or auto-next logs it and moves on).
    */
   endedAt?: number;
+  /** Paused by the app because Rocket League isn't the window in front (1.29): it resumes when the user is back. */
+  autoPaused?: boolean;
+  /** The user resumed it outside the game: leave it running until they've been back in Rocket League. */
+  awayOk?: boolean;
 }
+
+/** Rocket League's window: in front, open but behind another window, or not running. */
+export type GameFocus = 'front' | 'away' | 'closed';
 
 /** Sent to the app when a timer ends (or is finished early) so it can be logged. */
 export interface TimerCompletion {
@@ -102,8 +109,30 @@ export function pauseTimer(t: TimerState, now = Date.now()): TimerState {
 
 export function resumeTimer(t: TimerState, now = Date.now()): TimerState {
   if (t.startedAt !== null) return t;
-  const { ready: _ready, ...rest } = t;
-  return { ...rest, startedAt: now };
+  const { ready: _ready, autoPaused, ...rest } = t;
+  // Resumed by hand while it waited for the game: the user wants it to run outside the game.
+  return { ...rest, startedAt: now, ...(autoPaused ? { awayOk: true } : {}) };
+}
+
+/** Paused by the app until the user is back in Rocket League. */
+export function isAutoPaused(t: TimerState | null | undefined) {
+  return !!t?.autoPaused;
+}
+
+/**
+ * Pause a running timer while Rocket League is behind another window, and resume it when the game is in
+ * front again. One the user paused stays paused, and one they resumed outside the game keeps running.
+ * With the game closed nothing changes, so timers can be used without it. Returns the same object if
+ * nothing changes.
+ */
+export function followGame(t: TimerState, focus: GameFocus | null, now = Date.now()): TimerState {
+  if (isCount(t) || isEnded(t) || isReady(t)) return t;
+  if (focus === 'away' && isRunning(t) && !t.awayOk) return { ...pauseTimer(t, now), autoPaused: true };
+  if (focus === 'front' && (t.autoPaused || t.awayOk)) {
+    const { awayOk: _awayOk, ...rest } = t.autoPaused ? resumeTimer(t, now) : t;
+    return rest;
+  }
+  return t;
 }
 
 /** Minutes a countdown logs when it ran to the end (its full length). */
