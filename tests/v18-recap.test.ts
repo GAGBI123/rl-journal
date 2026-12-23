@@ -110,7 +110,7 @@ describe('text export', () => {
     expect(lines).toContain('notes: Good session');
     expect(lines).toContain('       felt fast');
     expect(lines).toContain('total training time : 10 min');
-    expect(lines.slice(-3)).toEqual(['1vs1 matches: x', '2vs2 matches: 4 (3W 1L)', '3vs3 matches: x']);
+    expect(lines.slice(-3)).toEqual(['1vs1 matches: x', '2vs2 matches: 4', '3vs3 matches: x']);
   });
 
   it('lists games other than ranked 1s/2s/3s as their own lines, with descriptions', () => {
@@ -118,11 +118,11 @@ describe('text export', () => {
     const lines = dayText(data, season, season.days[2]);
     expect(lines).toContain('Aerial control : 15 min');
     expect(lines).toContain('Shooting pack : 50');
-    expect(lines).toContain('Casual 2s matches : 1 (1W 0L)');
-    expect(lines).toContain('Honor Duel : 1 (0W 1L)');
-    expect(lines).toContain('Private Match : 1 (1W 0L)');
+    expect(lines).toContain('Casual 2s matches : 1');
+    expect(lines).toContain('Honor Duel : 1');
+    expect(lines).toContain('Private Match : 1');
     expect(lines).toContain('total training time : 15 min');
-    expect(lines).toContain('2vs2 matches: 1 (1W 0L)');
+    expect(lines).toContain('2vs2 matches: 1');
     expect(dayText(data, season, season.days[0])).toContain('Aerial control : 20 min - flip resets');
     const rest = dayText(data, season, season.days[3]);
     for (const l of ['Freeplay : x', 'Aerial control : x', 'Shooting pack : x', 'total training time : x', '1vs1 matches: x', '2vs2 matches: x', '3vs3 matches: x']) {
@@ -130,10 +130,22 @@ describe('text export', () => {
     }
   });
 
-  it('hides wins and losses on days that hide their record', () => {
+  it('never shows wins, losses or decimals (1.30)', () => {
     const { data, season } = setup();
-    season.days[4].hideRecord = true;
-    expect(dayText(data, season, season.days[4]).slice(-2)[0]).toBe('2vs2 matches: 4');
+    const add = (activityId: string, minutes: number) =>
+      season.days[3].entries.push({ id: `r-${activityId}`, activityId, measure: 'time', minutes, createdAt: '2026-01-01T10:00:00Z' });
+    add('act-freeplay', 12.6);
+    const day = dayText(data, season, season.days[3]);
+    expect(day).toContain('Freeplay : 13 min');
+    expect(day).toContain('total training time : 13 min');
+    season.days[3].entries[season.days[3].entries.length - 1].minutes = 12.4;
+    expect(dayText(data, season, season.days[3])).toContain('Freeplay : 12 min');
+    season.days[3].entries[season.days[3].entries.length - 1].minutes = 0.3;
+    expect(dayText(data, season, season.days[3])).toContain('Freeplay : <1 min');
+    const text = seasonText(data, season, '2026-12-01');
+    expect(text).toContain('Per game: 1 goals, ');
+    expect(text).not.toMatch(/\d+W \d+L|won\)|in record/);
+    expect(text).not.toMatch(/\d\.\d/);
   });
 
   it('writes the whole season with the totals at the end, Windows line endings', () => {
@@ -144,7 +156,7 @@ describe('text export', () => {
     expect(text.match(/^day \d+\r$/gm)).toHaveLength(10);
     expect(text).toContain('Season 21 · Road to Champ (end of season)');
     expect(text).toContain('Total ranked games in 10 days: 7');
-    expect(text).toContain('2vs2: 6 (4W 2L, 67% won)');
+    expect(text).toContain('2vs2: 6\r\n');
     expect(text).toContain('Total training time: 2h 45m (165 min)');
     expect(text).toContain('Longest streak: 3 days in a row');
     expect(text).toContain('Most games in a day: 4 on day 5\r\n');

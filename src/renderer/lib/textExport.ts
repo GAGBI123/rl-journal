@@ -1,18 +1,19 @@
 // Seasons as plain text files for Notepad: one file per season, one block per day, the season's totals at the end.
 // Days go by number ("day 12"), not date, and training not done that day stays in as "x", like the Notepad template.
+// Whole numbers only and no wins / losses anywhere (1.30, owner's wish).
 import type { AppData, Day, Entry, Season } from '../../shared/model';
-import { HONOR_DUEL_KEY } from '../../shared/playlists';
 import { diffDays, formatDate, todayISO } from './dates';
-import { fmtMinutes, fmtNum, fmtPct } from './format';
-import { dayNumber, entryNotes, inRecord, seasonLabel, sectionActivities, sortedSections } from './journal';
-import { rankedBySize, seasonRecap, winRate, type ModeTotal } from './recap';
+import { fmtMinutes, fmtNum } from './format';
+import { dayNumber, entryNotes, seasonLabel, sectionActivities, sortedSections } from './journal';
+import { rankedBySize, seasonRecap } from './recap';
 
 const LINE = '-'.repeat(100);
 const EQUALS = '='.repeat(100);
 const RANKED_SIZES: Record<string, string> = { 'ranked-1s': '1vs1', 'ranked-2s': '2vs2', 'ranked-3s': '3vs3' };
 
-const minutes = (m: number) => `${fmtNum(Math.round(m * 100) / 100, 2)} min`;
-const wl = (w: number, l: number) => `${w}W ${l}L`;
+/** Rounded to a whole number; something done that would round to 0 is "<1". */
+const whole = (n: number) => (n > 0 && n < 0.5 ? '<1' : fmtNum(n));
+const minutes = (m: number) => `${whole(m)} min`;
 const date = (iso: string) => formatDate(iso, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
 /** File name for a season's text export ("RL Journal NewPath - Season 21.txt"). */
@@ -21,23 +22,16 @@ export function seasonFileName(season: Season) {
   return `RL Journal NewPath - Season ${season.number}${name}.txt`.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '');
 }
 
-function results(e: Entry, show: boolean, counts: boolean) {
-  if (!show || e.measure !== 'amount' || (e.wins === undefined && e.losses === undefined)) return '';
-  if (!counts) return ' (not in record)';
-  return ` (${wl(e.wins ?? 0, e.losses ?? 0)})`;
-}
-
 /**
  * One day as text: every training activity (x for the ones not done that day, like the Notepad template),
  * other things logged, the training total, then ranked 1vs1 / 2vs2 / 3vs3 games (x when none).
  */
 export function dayText(data: AppData, season: Season, day: Day): string[] {
   const out = [LINE, `day ${dayNumber(season, day)}`, '---------', '-------------------------------------'];
-  const showRecord = !day.hideRecord;
   const acts = new Map(data.activities.map((a) => [a.id, a]));
   const lines: string[] = [];
   let training = 0;
-  const ranked = new Map<string, { games: number; wins: number; losses: number; known: boolean }>();
+  const ranked = new Map<string, number>();
   // Section order, then the activity order inside each section.
   for (const section of sortedSections(data)) {
     const entries = day.entries
@@ -49,7 +43,7 @@ export function dayText(data: AppData, season: Season, day: Day): string[] {
         if (!done.length) lines.push(`${a.name} : x`);
         for (const e of done) {
           if (e.measure === 'time') training += e.minutes ?? 0;
-          const value = e.measure === 'time' ? minutes(e.minutes ?? 0) : fmtNum(e.amount ?? 0, 2);
+          const value = e.measure === 'time' ? minutes(e.minutes ?? 0) : whole(e.amount ?? 0);
           lines.push(`${a.name} : ${value}${noteText(e)}`);
         }
       }
@@ -59,20 +53,15 @@ export function dayText(data: AppData, season: Season, day: Day): string[] {
       const a = acts.get(e.activityId)!;
       const size = a.key ? RANKED_SIZES[a.key] : undefined;
       if (size && e.measure === 'amount') {
-        const r = ranked.get(size) ?? { games: 0, wins: 0, losses: 0, known: false };
-        r.games += e.amount ?? 0;
-        r.wins += e.wins ?? 0;
-        r.losses += e.losses ?? 0;
-        r.known ||= e.wins !== undefined || e.losses !== undefined;
-        ranked.set(size, r);
+        ranked.set(size, (ranked.get(size) ?? 0) + (e.amount ?? 0));
         const notes = entryNotes(e);
         if (notes.length) lines.push(`${size} notes: ${notes.join('; ')}`);
         continue;
       }
       const games = section.kind === 'games' && e.measure === 'amount';
-      const value = e.measure === 'time' ? minutes(e.minutes ?? 0) : fmtNum(e.amount ?? 0, 2);
+      const value = e.measure === 'time' ? minutes(e.minutes ?? 0) : whole(e.amount ?? 0);
       const label = games && !/match|duel/i.test(a.name) ? `${a.name} matches` : a.name;
-      lines.push(`${label} : ${value}${results(e, showRecord, inRecord(data, a.id))}${noteText(e)}`);
+      lines.push(`${label} : ${value}${noteText(e)}`);
     }
   }
   for (const l of lines) out.push(l, '');
@@ -82,8 +71,8 @@ export function dayText(data: AppData, season: Season, day: Day): string[] {
   }
   out.push(`total training time : ${training > 0 ? `${minutes(training)}${training >= 60 ? ` (${fmtMinutes(training)})` : ''}` : 'x'}`, '');
   for (const size of ['1vs1', '2vs2', '3vs3']) {
-    const r = ranked.get(size);
-    out.push(`${size} matches: ${r?.games ? fmtNum(r.games) : 'x'}${r?.games && r.known && showRecord ? ` (${wl(r.wins, r.losses)})` : ''}`);
+    const games = ranked.get(size);
+    out.push(`${size} matches: ${games ? whole(games) : 'x'}`);
   }
   return out;
 }
@@ -99,28 +88,23 @@ function dayRef(season: Season, iso: string) {
   return n >= 1 && n <= season.days.length ? `day ${n}` : date(iso);
 }
 
-function modeLine(m: ModeTotal) {
-  const rate = winRate(m);
-  return `${fmtNum(m.games)}${m.wins + m.losses ? ` (${wl(m.wins, m.losses)}, ${fmtPct(rate)} won)` : ''}`;
-}
-
 /** The season's totals, like an end-of-season write-up. */
 export function recapText(data: AppData, season: Season, today = todayISO()): string[] {
   const r = seasonRecap(data, season, today);
   const done = season.status === 'closed';
   const out = [EQUALS, `${seasonLabel(season)} (${done ? 'end of season' : 'season so far'})`, LINE];
   out.push(`Total ranked games in ${r.days} days: ${fmtNum(r.ranked.games)}`);
-  for (const { size, mode } of rankedBySize(r)) out.push(`${size}: ${modeLine(mode)}`);
+  for (const { size, mode } of rankedBySize(r)) out.push(`${size}: ${whole(mode.games)}`);
   const otherRanked = r.modes.filter((m) => m.key?.startsWith('ranked-') && !RANKED_SIZES[m.key]);
-  for (const m of otherRanked) out.push(`${m.name}: ${modeLine(m)}`);
+  for (const m of otherRanked) out.push(`${m.name}: ${whole(m.games)}`);
   out.push('');
   const others = r.modes.filter((m) => !m.key?.startsWith('ranked-'));
   if (others.length) {
     out.push('Other games');
-    for (const m of others) out.push(`${m.name}: ${m.key === HONOR_DUEL_KEY || inRecord(data, m.activityId) ? modeLine(m) : `${fmtNum(m.games)} (not in record)`}`);
+    for (const m of others) out.push(`${m.name}: ${whole(m.games)}`);
     out.push('');
   }
-  out.push(`All games (no honor duels): ${fmtNum(r.games)}${r.record.wins + r.record.losses ? ` (${wl(r.record.wins, r.record.losses)}, ${fmtPct(winRate(r.record))} won)` : ''}`);
+  out.push(`All games (no honor duels): ${fmtNum(r.games)}`);
   if (r.mostGamesDay) out.push(`Most games in a day: ${fmtNum(r.mostGamesDay.value)} on day ${r.mostGamesDay.number}`);
   out.push('');
   out.push(`Total training time: ${fmtMinutes(r.training)} (${minutes(r.training)})`);
@@ -132,21 +116,21 @@ export function recapText(data: AppData, season: Season, today = todayISO()): st
   }
   if (r.amounts.length) {
     out.push('Counted:');
-    for (const a of r.amounts.slice(0, 8)) out.push(`  ${a.name}: ${fmtNum(a.amount, 2)}`);
+    for (const a of r.amounts.slice(0, 8)) out.push(`  ${a.name}: ${whole(a.amount)}`);
   }
   out.push('');
   out.push(`Active days: ${r.activeDays} of ${r.days} (${r.trainingDays} with training, ${r.gameDays} with games)`);
   out.push(`Longest streak: ${r.longestStreak} day${r.longestStreak === 1 ? '' : 's'} in a row`);
   if (r.tracked.games) {
     const t = r.tracked;
-    const per = (n: number) => fmtNum(n / t.games, 2);
+    const per = (n: number) => whole(n / t.games);
     out.push('');
     out.push(`Tracked matches: ${fmtNum(t.games)}`);
     out.push(`Per game: ${per(t.goals)} goals, ${per(t.assists)} assists, ${per(t.saves)} saves, ${per(t.shots)} shots`);
-    if (t.shots) out.push(`Shooting: ${fmtPct(t.goals / t.shots, 1)} (${t.goals} goals from ${t.shots} shots)`);
-    if (t.overtime) out.push(`Overtime games: ${t.overtime} (${t.overtimeWins} won)`);
+    if (t.shots) out.push(`Shooting: ${fmtNum((t.goals / t.shots) * 100)}% (${t.goals} goals from ${t.shots} shots)`);
+    if (t.overtime) out.push(`Overtime games: ${t.overtime}`);
     if (t.best) out.push(`Best match: ${fmtNum(t.best.score)} points, ${t.best.mode} on ${dayRef(season, t.best.date)} (${t.best.goals}G ${t.best.assists}A ${t.best.saves}S)`);
-    for (const a of r.accounts) out.push(`On ${a.label}: ${fmtNum(a.games)} games${a.wins + a.losses ? ` (${wl(a.wins, a.losses)})` : ''}`);
+    for (const a of r.accounts) out.push(`On ${a.label}: ${fmtNum(a.games)} games`);
   }
   out.push(EQUALS);
   return out;

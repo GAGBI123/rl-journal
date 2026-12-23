@@ -137,7 +137,7 @@ function KeyStats() {
             />
           )}
           <button className="btn ghost small" onClick={() => navigate({ name: 'stats' })}>
-            <BarChart3 size={15} /> All statistics
+            <BarChart3 size={15} /> Statistics
           </button>
         </div>
       </div>

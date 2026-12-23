@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { BarChart3, Search, Star } from 'lucide-react';
+import { BarChart3, Star } from 'lucide-react';
 import { useStore } from '../store';
-import { allStats, buildContext, CATEGORIES, seasonSummaries, timeline, type Scope, type StatCategory, type StatDef } from '../lib/stats';
+import { allStats, buildContext, MAIN_STATS, seasonSummaries, timeline, type Scope, type StatDef } from '../lib/stats';
 import { gamesSection, seasonLabel } from '../lib/journal';
 import { fmtMinutes, fmtNum, fmtPct } from '../lib/format';
 import { StatCard, useFavorites } from '../components/StatCard';
@@ -13,8 +13,6 @@ export function StatsPage({ initialSeasonId }: { initialSeasonId?: string }) {
   const navigate = useStore((s) => s.navigate);
   const { favorites, toggle, move } = useFavorites();
   const [scopeId, setScopeId] = useState<string>(initialSeasonId ?? 'all');
-  const [category, setCategory] = useState<StatCategory | 'All'>('All');
-  const [query, setQuery] = useState('');
 
   const scope: Scope = scopeId === 'all' || !data.seasons.some((s) => s.id === scopeId) ? { kind: 'all' } : { kind: 'season', seasonId: scopeId };
   const ctx = useMemo(() => buildContext(data, scope), [data, scopeId]);
@@ -23,18 +21,10 @@ export function StatsPage({ initialSeasonId }: { initialSeasonId?: string }) {
 
   const favDefs = favorites.map((id) => defs.find((d) => d.id === id)).filter((d): d is StatDef => !!d);
 
-  const q = query.trim().toLowerCase();
-  const visible = defs.filter((d) => {
-    if (category !== 'All' && d.category !== category) return false;
-    if (q && !`${d.label} ${d.group ?? ''} ${d.category}`.toLowerCase().includes(q)) return false;
-    const v = values.get(d.id);
-    // Hide stats that don't apply to this scope, and empty per-activity stats unless searched.
-    if (v === null) return false;
-    if (d.category === 'Activities' && v?.empty && !q) return false;
-    return true;
-  });
-
-  const byCategory = CATEGORIES.map((c) => ({ c, list: visible.filter((d) => d.category === c) })).filter((x) => x.list.length);
+  // Only the stats that matter most (1.30); the ones already pinned at the top aren't repeated.
+  const mainDefs = MAIN_STATS.filter((id) => !favorites.includes(id))
+    .map((id) => defs.find((d) => d.id === id))
+    .filter((d): d is StatDef => !!d && values.get(d.id) !== null);
 
   const { buckets, unit } = useMemo(() => timeline(ctx), [ctx]);
   const gameActs = data.activities.filter((a) => a.sectionId === gamesSection(data).id);
@@ -96,6 +86,19 @@ export function StatsPage({ initialSeasonId }: { initialSeasonId?: string }) {
         </div>
       ) : (
         <div className="card muted small">Click the ☆ on any stat below to pin it here and on your home screen.</div>
+      )}
+
+      {mainDefs.length > 0 && (
+        <>
+          <div className="section-title">
+            <h2>Main stats</h2>
+          </div>
+          <div className="grid auto">
+            {mainDefs.map((d) => (
+              <StatCard key={d.id} def={d} value={values.get(d.id) ?? null} favorite={false} onToggle={() => toggle(d.id)} />
+            ))}
+          </div>
+        </>
       )}
 
       <div className="section-title">
@@ -165,58 +168,6 @@ export function StatsPage({ initialSeasonId }: { initialSeasonId?: string }) {
           </div>
         </>
       )}
-
-      <div className="section-title" style={{ flexWrap: 'wrap' }}>
-        <h2>All statistics</h2>
-        <div className="row" style={{ position: 'relative' }}>
-          <Search size={15} style={{ position: 'absolute', left: 11, color: 'var(--muted)' }} />
-          <input className="input" style={{ width: 240, paddingLeft: 32, height: 34 }} placeholder="Search stats…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-      </div>
-      <div className="cat-tabs" style={{ marginBottom: 6 }}>
-        {(['All', ...CATEGORIES] as const).map((c) => (
-          <button key={c} className={`chip ${category === c ? 'on' : ''}`} onClick={() => setCategory(c)}>
-            {c}
-          </button>
-        ))}
-      </div>
-
-      {byCategory.length === 0 && <div className="card muted small" style={{ marginTop: 12 }}>No stats match.</div>}
-      {byCategory.map(({ c, list }) => {
-        if (c === 'Activities' || c === 'Sections') {
-          const groups = new Map<string, StatDef[]>();
-          for (const d of list) groups.set(d.group ?? '', [...(groups.get(d.group ?? '') ?? []), d]);
-          return (
-            <div key={c}>
-              <div className="group-title" style={{ marginTop: 24, fontSize: 15, color: 'var(--text)' }}>
-                {c}
-              </div>
-              {[...groups].map(([g, ds]) => (
-                <div key={g}>
-                  <div className="group-title">{g}</div>
-                  <div className="grid auto">
-                    {ds.map((d) => (
-                      <StatCard key={d.id} def={d} value={values.get(d.id) ?? null} favorite={favorites.includes(d.id)} onToggle={() => toggle(d.id)} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          );
-        }
-        return (
-          <div key={c}>
-            <div className="group-title" style={{ marginTop: 24, fontSize: 15, color: 'var(--text)' }}>
-              {c}
-            </div>
-            <div className="grid auto">
-              {list.map((d) => (
-                <StatCard key={d.id} def={d} value={values.get(d.id) ?? null} favorite={favorites.includes(d.id)} onToggle={() => toggle(d.id)} />
-              ))}
-            </div>
-          </div>
-        );
-      })}
 
       {data.seasons.length === 0 && (
         <div className="card" style={{ marginTop: 16 }}>

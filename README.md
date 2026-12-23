@@ -47,7 +47,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Add days with the **+** after the last day. Only the last day can be removed, and clearing a day empties it without removing it.
 - Close a season when it's over: the remaining days are removed and it's marked as completed. Completed seasons sit right next to the current one on the Seasons page, newest first.
 - A completed season opens with its **season recap**: training time, games and win rate, ranked 1v1 / 2v2 / 3v3 games with wins and losses, casual, Honor Duels and other modes, what you trained most, your best training day, most games in a day, longest streak, goals / assists / saves per game, shooting %, best match and games per account.
-- **Export a season as a text file** (**Export .txt** on the season), or every season at once, one file each (**Settings → Your data → Export seasons as text**). Each day is written out like a Notepad training log, by day number (day 1, day 2, …): every training activity with how long you did it, or **x** if you didn't that day, the total training time and 1vs1 / 2vs2 / 3vs3 matches (x when none), with the season's totals at the end.
+- **Export a season as a text file** (**Export .txt** on the season), or every season at once, one file each (**Settings → Your data → Export seasons as text**). Each day is written out like a Notepad training log, by day number (day 1, day 2, …): every training activity with how long you did it, or **x** if you didn't that day, the total training time and 1vs1 / 2vs2 / 3vs3 matches (x when none), with the season's totals at the end. Numbers are rounded to whole numbers, and wins and losses are left out.
 - **You end your days.** A day lasts until you press **End day** (in the sidebar or on the day), so a session that goes past midnight still counts for the day it started. Ended one by mistake? **Reopen day**. Prefer a new day at midnight? Turn off **End days yourself** in Settings.
 
 ### Daily log
@@ -114,7 +114,7 @@ RL Journal NewPath uses Rocket League's official [Stats API](https://www.rocketl
 **One-time setup:** open **Accounts & Sync** and click **Enable Stats API**, then restart Rocket League once. The app finds your game automatically, on Windows (Epic or Steam) and on Linux (Steam/Proton, Heroic, Lutris or Bottles). If it can't, choose the folder yourself. It's the one that contains `TAGame`.
 
 ### Statistics
-- About 50 stats, for each season or all time: total and daily training time, games by mode, ranked vs casual, win rates, Honor Duels, streaks, records, best weekday, goals, saves, shooting % and more.
+- The 10 stats that matter most, for each season or all time: total, daily and last 7 days' training time, training by drill, total and daily games, win rate, games by mode, current streak and longest training day.
 - Charts for training time and games per mode, plus a table that compares your seasons side by side.
 - **Star** the stats you care about most to pin them to the top of Statistics and to your home screen.
 
