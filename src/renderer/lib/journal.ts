@@ -161,6 +161,13 @@ export function normalizeData(raw: any): AppData {
     if (Array.isArray(ts)) data.settings.titlesSeen = ts.filter((x: unknown) => typeof x === 'string');
     else delete data.settings.titlesSeen;
   }
+  // 1.33: who private matches are played against now: dropped if it's not readable.
+  const fs = data.settings.friendSession as any;
+  if (fs !== undefined) {
+    const ids = Array.isArray(fs?.friendIds) ? fs.friendIds.filter((id: unknown) => friends.some((f) => f.id === id)) : [];
+    if (ids.length && typeof fs.date === 'string') data.settings.friendSession = { friendIds: ids, date: fs.date };
+    else delete data.settings.friendSession;
+  }
   // 1.7: private matches are logged unless the user turns that off (they were ignored by default before).
   const rev = typeof raw.settings?.settingsRev === 'number' ? raw.settings.settingsRev : 0;
   if (rev < 1) data.settings.ignorePrivateMatches = false;

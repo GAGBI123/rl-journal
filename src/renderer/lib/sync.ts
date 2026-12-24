@@ -4,7 +4,7 @@ import type { Account, AppData, AppNotification, LiveMatchResult, LocalPlayer, M
 import { playlistInfo } from '../../shared/playlists';
 import { isoFromTimestamp } from './dates';
 import { uid } from './format';
-import { friendById, friendRecord, knownFriendIds, versusText } from './friends';
+import { friendById, friendRecord, newMatchFriends, versusText } from './friends';
 import { addToDay, currentDate, dayNumber, ensureSyncDay, findOrCreateActivity, gamesSection, SECTION_COLORS, seasonLabel } from './journal';
 
 export interface SyncOutcome {
@@ -178,7 +178,7 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
     info.kind === 'private' && player
       ? result.players.filter((p) => p.teamNum !== player.teamNum && (p.teamNum === 0 || p.teamNum === 1)).map((p) => ({ name: p.name, primaryId: p.primaryId }))
       : [];
-  const friendIds = knownFriendIds(data, opponents);
+  const friendIds = info.kind === 'private' ? newMatchFriends(data, opponents, date) : undefined;
   data.matches.push({
     id: uid(),
     guid: result.guid,

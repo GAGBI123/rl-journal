@@ -261,6 +261,8 @@ export interface Settings {
   rankNotify?: RankNotifyState;
   /** 1.27: ids of the ranked reward titles already announced (the "New item" screen), so none is shown twice. */
   titlesSeen?: string[];
+  /** 1.33: who the user is playing private matches against now; only for games of that day (`date`). */
+  friendSession?: { friendIds: string[]; date: string };
   closeToTray: boolean;
   /** Start when the user logs in (Windows and Linux). */
   startWithWindows: boolean;

@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { ChevronDown, Minus, Pencil, Plus, Swords, Trash2, Users } from 'lucide-react';
 import { useStore } from '../store';
 import { FRIEND_NAME_MAX, type MatchRecord } from '../../shared/model';
-import { addFriend, countByHand, deleteFriend, friendRecords, matchesWithoutFriend, matchOutcome, renameFriend, type FriendRecord } from '../lib/friends';
-import { formatDate } from '../lib/dates';
+import { addFriend, countByHand, deleteFriend, friendRecords, matchesWithoutFriend, matchOutcome, renameFriend, sessionFriends, setFriendSession, versusText, type FriendRecord } from '../lib/friends';
+import { formatDate, todayISO } from '../lib/dates';
+import { currentDate } from '../lib/journal';
 import { fmtNum, fmtPct, plural } from '../lib/format';
-import { FriendButton } from '../components/FriendPicker';
+import { FriendButton, FriendDayButton } from '../components/FriendPicker';
 import { confirmDialog, EmptyState } from '../components/ui';
 
 export function FriendsPage() {
@@ -18,7 +19,11 @@ export function FriendsPage() {
   const [showAll, setShowAll] = useState(false);
   const records = friendRecords(data);
   const waiting = matchesWithoutFriend(data);
-  const shown = showAll ? waiting : waiting.slice(0, 5);
+  // By day, so a whole session can be chosen at once.
+  const days = [...new Set(waiting.map((m) => m.dayId))].map((id) => waiting.filter((m) => m.dayId === id));
+  const shown = showAll ? days : days.slice(0, 2);
+  const today = currentDate(data.settings, todayISO());
+  const now = sessionFriends(data, today);
 
   return (
     <div className="page">
@@ -53,6 +58,38 @@ export function FriendsPage() {
         </div>
       )}
 
+      {records.length > 0 && (
+        <>
+          <div className="section-title">
+            <h2>Playing against now</h2>
+            {now.length > 0 && (
+              <button className="btn small ghost" onClick={() => mutate((d) => setFriendSession(d, [], today))}>
+                Stop
+              </button>
+            )}
+          </div>
+          <div className="card">
+            <div className="chips">
+              {records.map(({ friend: f }) => (
+                <button
+                  key={f.id}
+                  className={`chip ${now.includes(f.id) ? 'on' : ''}`}
+                  aria-pressed={now.includes(f.id)}
+                  onClick={() => mutate((d) => setFriendSession(d, now.includes(f.id) ? now.filter((x) => x !== f.id) : [...now, f.id], today))}
+                >
+                  {f.name}
+                </button>
+              ))}
+            </div>
+            <div className="muted small" style={{ marginTop: 10 }}>
+              {now.length
+                ? `Your next private matches count as ${versusText(data, now)}, until you end the day or press Stop.`
+                : 'Pick who you are playing with before you start: your next private matches are filled in by themselves.'}
+            </div>
+          </div>
+        </>
+      )}
+
       {waiting.length > 0 && (
         <>
           <div className="section-title">
@@ -60,12 +97,20 @@ export function FriendsPage() {
             <span className="muted small">{plural(waiting.length, 'private match', 'private matches')} without a friend</span>
           </div>
           <div className="card">
-            {shown.map((m) => (
-              <MatchLine key={m.id} m={m} />
+            {shown.map((list) => (
+              <div key={list[0].dayId} className="friend-day">
+                <div className="row between">
+                  <b>{formatDate(list[0].date)}</b>
+                  {list.length > 1 && <FriendDayButton match={list[0]} count={list.length} />}
+                </div>
+                {list.map((m) => (
+                  <MatchLine key={m.id} m={m} />
+                ))}
+              </div>
             ))}
-            {waiting.length > 5 && (
+            {days.length > 2 && (
               <button className="btn ghost small" style={{ marginTop: 6 }} onClick={() => setShowAll(!showAll)}>
-                {showAll ? 'Show fewer' : `Show all ${waiting.length}`}
+                {showAll ? 'Show fewer' : `Show all ${days.length} days`}
               </button>
             )}
           </div>

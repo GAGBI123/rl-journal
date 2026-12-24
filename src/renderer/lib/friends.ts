@@ -61,6 +61,8 @@ export function renameFriend(data: AppData, id: string, name: string): boolean {
 /** Take a friend off the list. Their games stay in the journal, without an opponent. */
 export function deleteFriend(data: AppData, id: string) {
   data.friends = (data.friends ?? []).filter((f) => f.id !== id);
+  const s = data.settings.friendSession;
+  if (s) setFriendSession(data, s.friendIds, s.date);
   for (const m of data.matches) {
     if (!m.friendIds?.includes(id)) continue;
     m.friendIds = m.friendIds.filter((x) => x !== id);
@@ -91,6 +93,47 @@ export function setMatchFriends(data: AppData, matchId: string, friendIds: strin
   const only = m.opponents?.length === 1 ? realId(m.opponents[0].primaryId) : undefined;
   if (only && friends.length === 1) linkPlayer(data, friends[0], only);
   return true;
+}
+
+/** The other private matches of the same day nobody was chosen for yet. */
+export function restOfDay(data: AppData, match: MatchRecord): MatchRecord[] {
+  return matchesWithoutFriend(data).filter((m) => m.dayId === match.dayId && m.id !== match.id);
+}
+
+/**
+ * 1.33: the same friends for this match and the rest of that day's private matches without one. Only the
+ * player of this match is remembered: the others could be somebody else.
+ */
+export function setDayFriends(data: AppData, matchId: string, friendIds: string[]): boolean {
+  const m = data.matches.find((x) => x.id === matchId);
+  const rest = m ? restOfDay(data, m) : [];
+  if (!m || !setMatchFriends(data, matchId, friendIds)) return false;
+  for (const x of rest) x.friendIds = [...m.friendIds!];
+  return true;
+}
+
+/** 1.33: from now on, private matches of this day are against these friends ([] = stop). */
+export function setFriendSession(data: AppData, friendIds: string[], date: string) {
+  const ids = [...new Set(friendIds)].filter((id) => friendById(data, id));
+  if (ids.length) data.settings.friendSession = { friendIds: ids, date };
+  else delete data.settings.friendSession;
+}
+
+/** The friends being played against on that day ([] when none was set, or it was for another day). */
+export function sessionFriends(data: AppData, date: string): string[] {
+  const s = data.settings.friendSession;
+  return s && s.date === date ? s.friendIds.filter((id) => friendById(data, id)) : [];
+}
+
+/**
+ * Who a new private match was against: the session's friends, unless somebody else is recognized in the
+ * game. undefined when it isn't known.
+ */
+export function newMatchFriends(data: AppData, opponents: LocalPlayer[], date: string): string[] | undefined {
+  const known = knownFriendIds(data, opponents);
+  const session = sessionFriends(data, date);
+  if (session.length && (known ?? []).every((id) => session.includes(id))) return session;
+  return known;
 }
 
 /** Won or lost, also when wins and losses aren't tracked for the journal (then from the score). */

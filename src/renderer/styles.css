@@ -5108,6 +5108,12 @@ button.badge.open-badge:hover {
   margin-left: auto;
 }
 
+.friend-day + .friend-day {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-strong);
+}
+
 .friend-hand {
   display: flex;
   flex-wrap: wrap;

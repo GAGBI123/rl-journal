@@ -108,7 +108,7 @@ RL Journal NewPath uses Rocket League's official [Stats API](https://www.rocketl
 - **Honor Duels** are logged separately, with their own wins and losses. Duels you only watch (two others in your lobby) are not logged.
 - It works out which account you're playing on by itself, so it handles **multiple accounts** with no setup. The top bar shows *Game connected · your account*.
 - Freeplay, training, workshop maps and offline games are never logged. **Matches that never got going** (cancelled before kickoff, e.g. because a player didn't join) aren't logged either: no touches, no goals and no time on the clock means no game.
-- **Keep score against your friends:** choose who you played in a private match (on the day page or the **Friends** page), and the app remembers that player for the next games. The **Friends** page lists your wins and losses against each friend, with the goals and every game. You can also count games the app didn't log.
+- **Keep score against your friends:** choose who you played in a private match (on the day page or the **Friends** page), and the app remembers that player for the next games. Played a whole session with someone? Choose them once for all of that day's private matches, or set **Playing against now** before you start. The **Friends** page lists your wins and losses against each friend, with the goals and every game. You can also count games the app didn't log.
 - Private matches are logged too. In **Settings → Games & logging → Private matches** you can keep them out of your wins, losses and win rates (they still count as games), or not log them at all.
 - Win/loss tracking can be switched off separately for regular games and for Honor Duels.
 - You get a notification for each logged game.
