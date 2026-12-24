@@ -19,12 +19,14 @@ import {
   fmtAvg,
   fmtGames,
   holdText,
+  nextRankProgress,
   rankAvg,
   rankCheck,
   rankDef,
   rankGamesAvg,
   rankNow,
   reachText,
+  secretBarPct,
   wonWithBigDay,
   type RankDef,
   type RankEvent,
@@ -117,6 +119,8 @@ export function RanksPage() {
   const past = [...now.all].reverse();
   const avg7 = rank ? rankAvg(rank, 7) : undefined;
   const nextDays = next?.avgDays ?? 7;
+  // 1.35: Possessed's bar, once you're nearly there.
+  const near = secretBarPct(nextRankProgress(now));
   const nextAvg = rank ? rankAvg(rank, nextDays) : undefined;
   // 1.24: Grinder and up also need an average of ranked games (1.28: Passionate too).
   const nextGames = rank && next?.avgGames !== undefined ? rankGamesAvg(rank, nextDays) : undefined;
@@ -213,15 +217,26 @@ export function RanksPage() {
               </div>
             ) : next?.secret ? (
               // 1.26: a secret rank's averages aren't shown.
-              <div className="row" style={{ gap: 12, marginTop: 10 }}>
-                <RankEmblem level={next.level} size={46} />
-                <div>
-                  <div className="rank-next-name" style={rkStyle(next)}>
-                    {next.name}
+              <>
+                <div className="row" style={{ gap: 12, marginTop: 10 }}>
+                  <RankEmblem level={next.level} size={46} />
+                  <div>
+                    <div className="rank-next-name" style={rkStyle(next)}>
+                      {next.name}
+                    </div>
+                    <div className="muted small">{GODS_TEXT}</div>
                   </div>
-                  <div className="muted small">{GODS_TEXT}</div>
                 </div>
-              </div>
+                {near !== undefined && (
+                  <div className="rank-progress" style={rkStyle(next)}>
+                    <div className="rank-progress-head">
+                      <span>Almost there</span>
+                      <b>{near}%</b>
+                    </div>
+                    <Bar value={near} max={100} />
+                  </div>
+                )}
+              </>
             ) : next ? (
               <>
                 <div className="row" style={{ gap: 12, marginTop: 10 }} title={reachText(next)}>

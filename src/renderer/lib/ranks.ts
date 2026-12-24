@@ -54,6 +54,8 @@ export interface RankDef {
   hold: RankHold;
   /** 1.26: the app doesn't say how to reach or keep this rank (it shows GODS_TEXT instead). */
   secret?: boolean;
+  /** 1.35: a secret rank whose bar (only the bar and its %) appears once you're this far along (0–1). */
+  barFrom?: number;
   /** Emblem colors: light, dark, accent. */
   colors: [string, string, string];
 }
@@ -66,7 +68,7 @@ export const RANKS: RankDef[] = [
   { level: 5, name: 'Journeyman', tagline: 'On the road to greatness.', avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'below', min: 35, days: 3 }, colors: ['#b9f2ff', '#2f7fb5', '#ffffff'] },
   { level: 6, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, avgGames: 3, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
   { level: 7, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 8, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
-  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, secret: true, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
+  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, secret: true, barFrom: 0.95, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
   { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, secret: true, colors: ['#fff3b8', '#d39200', '#ffffff'] },
   { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, secret: true, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
 ];
@@ -396,6 +398,15 @@ export function nextRankProgress(now: RankNow): NextRankProgress | undefined {
   const games = next.avgGames !== undefined ? rankGamesAvg(rank, avgDays) : undefined;
   const share = next.avgGames !== undefined ? Math.min(training, climbShare(games, held.avgGames, next.avgGames)) : training;
   return { next, share, avgDays, avg, games };
+}
+
+/**
+ * 1.35 (owner's wish): the % for the bar toward a secret rank, or undefined while it stays hidden. Possessed
+ * shows it from 95 %; Ascended and Kami! never do. The averages themselves are never shown.
+ */
+export function secretBarPct(p: NextRankProgress | undefined): number | undefined {
+  if (!p?.next.secret || p.next.barFrom === undefined || p.share < p.next.barFrom - 1e-9) return undefined;
+  return Math.floor(p.share * 100 + 1e-9);
 }
 
 /** 1.21: the progress steps toward the next rank that get a notification. */

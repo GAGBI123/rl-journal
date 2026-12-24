@@ -1,12 +1,13 @@
 // 1.20: on the current day, a bar that shows how close you are to the next rank. Click it to open Ranks.
 // 1.23: only the average is shown (one big day is hidden). 1.24: and the ranked games average from Grinder up (1.28: from Passionate up).
 // 1.26 (owner's wish): toward a secret rank (Possessed, Ascended, Kami!) no numbers, just GODS_TEXT.
+// 1.35 (owner's wish): Possessed's bar appears once you're at 95 % (still without the averages).
 import { useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore } from '../store';
 import { currentDate } from '../lib/journal';
 import { todayISO } from '../lib/dates';
-import { GODS_TEXT, fmtGames, nextRankProgress, rankNow } from '../lib/ranks';
+import { GODS_TEXT, fmtGames, nextRankProgress, rankNow, secretBarPct } from '../lib/ranks';
 import { RankEmblem } from './RankEmblem';
 
 export function NextRankBar({ seasonId }: { seasonId: string }) {
@@ -17,6 +18,7 @@ export function NextRankBar({ seasonId }: { seasonId: string }) {
   if (!p || now.season?.id !== seasonId) return null;
   const { next } = p;
   if (next.secret) {
+    const near = secretBarPct(p);
     return (
       <button className="card next-rank" style={{ ['--rk' as any]: next.colors[0] }} onClick={() => navigate({ name: 'ranks' })} title="Open Ranks">
         <RankEmblem level={next.level} size={46} />
@@ -25,7 +27,13 @@ export function NextRankBar({ seasonId }: { seasonId: string }) {
             <span>
               Next rank: <b className="next-rank-name">{next.name}</b>
             </span>
+            {near !== undefined && <b className="next-rank-pct">{near}%</b>}
           </div>
+          {near !== undefined && (
+            <div className="rank-bar">
+              <div style={{ width: `${near}%` }} />
+            </div>
+          )}
           <div className="muted tiny next-rank-ways">{GODS_TEXT}</div>
         </div>
         <ChevronRight size={16} className="muted" />
