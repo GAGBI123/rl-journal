@@ -22,6 +22,7 @@ import {
   splitEntryByAccount,
 } from '../lib/journal';
 import { ENTRY_SORTS, MATCH_SORTS, sortEntries, sortMatches } from '../lib/matchSort';
+import { FriendButton } from '../components/FriendPicker';
 import { SortMenu } from '../components/SortMenu';
 import { formatLongDate, todayISO } from '../lib/dates';
 import { fmtMinutes, fmtNum } from '../lib/format';
@@ -540,6 +541,7 @@ export function DayPage({ seasonId, dayId }: { seasonId: string; dayId: string }
                                   <span className="m-mode" title={multiAccount ? `Played on ${acc?.label ?? 'an unknown account'}` : undefined}>
                                     {activityById(data, m.activityId)?.name ?? m.mode}
                                   </span>
+                                  <FriendButton match={m} />
                                   {m.note && (
                                     <span className="m-note" title={m.note} aria-label={`Note: ${m.note}`}>
                                       <NotebookPen size={12} />

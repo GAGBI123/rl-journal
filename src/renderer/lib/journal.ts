@@ -2,6 +2,7 @@
 import {
   DATA_VERSION,
   clampOverlayScale,
+  cleanFriends,
   cleanProfile,
   OVERLAY_SIZE_PCT,
   type Activity,
@@ -147,6 +148,9 @@ export function normalizeData(raw: any): AppData {
   // 1.15: profile name + picture.
   const profile = cleanProfile(raw.profile);
   if (profile) data.profile = profile;
+  // 1.32: friends you play private matches against.
+  const friends = cleanFriends(raw.friends);
+  if (friends.length) data.friends = friends;
   for (const k of REMOVED_SETTINGS) delete (data.settings as any)[k];
   // 1.21: what the notifications last said about your rank: dropped if it's not readable.
   const rn = (data.settings as any).rankNotify;
@@ -254,6 +258,13 @@ export function normalizeData(raw: any): AppData {
   }
   for (const m of data.matches) {
     if (m && typeof m === 'object' && (typeof m.note !== 'string' || !m.note.trim())) delete m.note;
+    if (m && typeof m === 'object' && m.friendIds !== undefined) {
+      const kept = Array.isArray(m.friendIds) ? m.friendIds.filter((id) => friends.some((f) => f.id === id)) : [];
+      // A game whose friends are all gone can be chosen again; [] (nobody on the list) stays.
+      if (kept.length || (Array.isArray(m.friendIds) && !m.friendIds.length)) m.friendIds = kept;
+      else delete m.friendIds;
+    }
+    if (m && typeof m === 'object' && m.opponents !== undefined && !Array.isArray(m.opponents)) delete m.opponents;
   }
   if (fromVersion < 2) migrateToV2(data);
   ensureActivityOrder(data);

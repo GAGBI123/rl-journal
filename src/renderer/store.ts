@@ -16,6 +16,7 @@ export type View =
   | { name: 'routines' }
   | { name: 'profile' }
   | { name: 'ranks' }
+  | { name: 'friends' }
   | { name: 'accounts' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'about' };

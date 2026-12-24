@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Medal, Moon, RotateCcw, Settings, TriangleAlert, UserRound, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Medal, Moon, RotateCcw, Settings, TriangleAlert, UserRound, Users, X } from 'lucide-react';
 import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
@@ -17,6 +17,7 @@ import { RoutinesPage } from './pages/RoutinesPage';
 import { AboutPage } from './pages/AboutPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RanksPage } from './pages/RanksPage';
+import { FriendsPage } from './pages/FriendsPage';
 import { rankDef, rankNotes, rankNow, wonWithBigDay } from './lib/ranks';
 import { applyTheme } from './lib/theme';
 import logo from '../../build/icon.svg';
@@ -39,6 +40,7 @@ function Sidebar() {
     { icon: House, label: 'Seasons', view: { name: 'home' }, match: ['home', 'season', 'day'] },
     { icon: UserRound, label: 'Profile', view: { name: 'profile' }, match: ['profile'] },
     { icon: Medal, label: 'Ranks', view: { name: 'ranks' }, match: ['ranks'] },
+    { icon: Users, label: 'Friends', view: { name: 'friends' }, match: ['friends'] },
     { icon: ListChecks, label: 'Routines', view: { name: 'routines' }, match: ['routines'] },
     { icon: BarChart3, label: 'Statistics', view: { name: 'stats' }, match: ['stats'] },
     { icon: Link2, label: 'Accounts & Sync', view: { name: 'accounts' }, match: ['accounts'] },
@@ -283,6 +285,7 @@ function TopBar() {
     }
     if (view.name === 'profile') out.push('Profile');
     if (view.name === 'ranks') out.push('Ranks');
+    if (view.name === 'friends') out.push('Friends');
     if (view.name === 'routines') out.push('Routines');
     if (view.name === 'stats') out.push('Statistics');
     if (view.name === 'accounts') out.push('Accounts & Sync');
@@ -394,6 +397,8 @@ function CurrentPage() {
       return <ProfilePage />;
     case 'ranks':
       return <RanksPage />;
+    case 'friends':
+      return <FriendsPage />;
     case 'routines':
       return <RoutinesPage />;
     case 'accounts':
