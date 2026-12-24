@@ -21,6 +21,8 @@
 // 1.28 (owner's wish): Passionate also needs a ranked games average (3 a day), Grinder 8 (was 5) and Possessed
 // 12 (was 10). The one big day way is switched off "for now" (`BIG_DAY.on`): its numbers and code stay, so it
 // can be switched back on.
+// 1.34 (owner's wish): progress toward the next rank starts at 0 % at what the rank you hold needs (Passionate 60 →
+// Grinder 75 min: only those 15 min are the bar), so every rank up starts a new bar.
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -364,13 +366,21 @@ export function wonWithBigDay(now: RankNow, level: number): boolean {
 /** 1.20: how close you are to the next rank (for the bar on the day page). */
 export interface NextRankProgress {
   next: RankDef;
-  /** 0–1: how far along the average is (1.23: only the average; one big day is hidden). */
+  /** 0–1: how far from the rank you hold to the next one (1.34) the average is (1.23: one big day is hidden). */
   share: number;
   avgDays: number;
   /** The average over `avgDays` days (unset until the season has that many days). */
   avg?: number;
   /** 1.24: the ranked games average over `avgDays` days, when the next rank needs one (else unset). */
   games?: number;
+}
+
+/** 1.34: 0–1, how far `value` is on the way from `from` (what the rank you hold needs) to `to` (the next one). */
+export function climbShare(value: number | undefined, from: number | undefined, to: number | undefined): number {
+  const start = from ?? 0;
+  if (value === undefined || !to) return 0;
+  if (to <= start) return value >= to ? 1 : 0;
+  return Math.min(1, Math.max(0, (value - start) / (to - start)));
 }
 
 /** Progress toward the next rank, or undefined at the top rank or when no season is going on. */
@@ -380,10 +390,11 @@ export function nextRankProgress(now: RankNow): NextRankProgress | undefined {
   const next = rankDef(now.level + 1);
   const avgDays = next.avgDays ?? MAX_AVG_DAYS;
   const avg = rankAvg(rank, avgDays);
-  const part = (v: number | undefined, need: number | undefined) => Math.min(1, Math.max(0, v !== undefined && need ? v / need : 0));
+  const held = rankDef(now.level);
+  const training = climbShare(avg, held.avg, next.avg);
   // 1.24: with a games average too, you're as far along as the one that's further behind.
   const games = next.avgGames !== undefined ? rankGamesAvg(rank, avgDays) : undefined;
-  const share = next.avgGames !== undefined ? Math.min(part(avg, next.avg), part(games, next.avgGames)) : part(avg, next.avg);
+  const share = next.avgGames !== undefined ? Math.min(training, climbShare(games, held.avgGames, next.avgGames)) : training;
   return { next, share, avgDays, avg, games };
 }
 

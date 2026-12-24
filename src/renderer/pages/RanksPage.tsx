@@ -15,6 +15,7 @@ import {
   RANKS,
   SEASON_RESET,
   TOP_LEVEL,
+  climbShare,
   fmtAvg,
   fmtGames,
   holdText,
@@ -62,8 +63,9 @@ for (const r of DROPPING) {
 }
 const lastDays = (days: number) => (days === 1 ? 'every single day' : `your last ${days} days`);
 
-function Bar(props: { value: number; max: number; mark?: number }) {
-  const pct = Math.min(100, (Math.max(0, props.value) / Math.max(1, props.max)) * 100);
+/** `from`: where the bar starts (1.34: what the rank you hold needs, so the next rank gets a new bar). */
+function Bar(props: { value: number; max: number; mark?: number; from?: number }) {
+  const pct = climbShare(props.value, props.from, Math.max(1, props.max)) * 100;
   return (
     <div className={`rank-bar ${props.value >= props.max ? 'done' : ''}`}>
       <div style={{ width: `${pct}%` }} />
@@ -241,7 +243,7 @@ export function RanksPage() {
                     <b>{nextAvg !== undefined ? `${Math.floor(nextAvg)} / ${next.avg} min a day` : `${next.avg} min a day`}</b>
                   </div>
                   {nextAvg !== undefined ? (
-                    <Bar value={Math.floor(nextAvg)} max={next.avg ?? 1} />
+                    <Bar value={Math.floor(nextAvg)} max={next.avg ?? 1} from={def.avg} />
                   ) : (
                     <div className="muted small">
                       Starts counting on day {nextDays} of the season ({formatDate(addDays(season.startDate, nextDays - 1))}).
@@ -255,7 +257,7 @@ export function RanksPage() {
                       <b>{nextGames !== undefined ? `${fmtGames(nextGames)} / ${next.avgGames} games a day` : `${next.avgGames} games a day`}</b>
                     </div>
                     {nextGames !== undefined ? (
-                      <Bar value={Number(fmtGames(nextGames))} max={next.avgGames} />
+                      <Bar value={Number(fmtGames(nextGames))} max={next.avgGames} from={def.avgGames} />
                     ) : (
                       <div className="muted small">
                         Starts counting on day {nextDays} of the season ({formatDate(addDays(season.startDate, nextDays - 1))}).

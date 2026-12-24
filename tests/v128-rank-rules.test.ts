@@ -146,7 +146,7 @@ describe('the ranked games averages', () => {
   });
 
   it('the bar on the day shows the games average toward Passionate', () => {
-    const { data, season } = week(40, 1); // Journeyman, with 1 of 3 ranked games a day toward Passionate
+    const { data, season } = week(50, 1); // Journeyman, half way from 40 to 60 min, with 1 of 3 ranked games a day toward Passionate
     const p = nextRankProgress(rankNow(data, day(7)))!;
     expect(p.next.name).toBe('Passionate');
     expect(p.games).toBe(1);

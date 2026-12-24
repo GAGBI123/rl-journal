@@ -170,16 +170,16 @@ describe('progress toward a rank with a games average', () => {
     expect(p.next.name).toBe('Grinder');
     expect(p.avg).toBe(70);
     expect(p.games).toBe(4);
-    expect(p.share).toBeCloseTo(4 / 8);
-    expect(nextRankProgress(rankNow(week(70, 8).data, day(7)))!.share).toBeCloseTo(70 / 75);
+    expect(p.share).toBeCloseTo(1 / 5); // 1.34: from Passionate's 3 to Grinder's 8
+    expect(nextRankProgress(rankNow(week(70, 8).data, day(7)))!.share).toBeCloseTo(10 / 15); // 1.34: from 60 to 75
   });
 
   it('the notification gives both averages', () => {
-    const { data, season } = week(70, 4);
+    const { data, season } = week(70, 6);
     const { notes } = rankNotes(rankNow(data, day(7)), { seasonId: season.id, level: 6, avgStep: 0, dayStep: 0, date: day(6) });
     expect(notes).toHaveLength(1);
     expect(notes[0].title).toBe('50% of the way to Grinder');
-    expect(notes[0].body).toBe('Your 7-day average is 70 of 75 min of timed training and 4 of 8 ranked games a day.');
+    expect(notes[0].body).toBe('Your 7-day average is 70 of 75 min of timed training and 6 of 8 ranked games a day.');
   });
 
   it('shows games with one decimal, rounded down', () => {
@@ -201,7 +201,7 @@ describe('progress toward a rank with a games average', () => {
     const { data, season } = week(70, 4);
     const html = render(data, 7, NextRankBar, { seasonId: season.id });
     expect(html).toContain('Grinder');
-    expect(html).toContain('50%');
+    expect(html).toContain('20%');
     expect(html).toContain('Ranked games average: 4 of 8 a day');
   });
 

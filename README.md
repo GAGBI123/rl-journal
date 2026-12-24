@@ -81,6 +81,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - The ranks up to Enthusiast can't be lost during a season. Journeyman, Passionate and Grinder drop one rank if your average falls more than 5 min a day under what they need (Journeyman: your last 3 days; Passionate and Grinder: your last 7 days). Never below Enthusiast. A rank you just reached is safe for as long as it's judged on (Journeyman: 3 days, Passionate and Grinder: 7).
 - **Possessed, Ascended and Kami!**: if you want to enter the domain of the gods, you should figure out how to do so yourself!
 - Every new season starts **3 ranks below** where you finished.
+- The bar toward your next rank starts empty at the rank you have: with Passionate (60 min) it fills up over the 15 min left to Grinder (75 min). Every rank up starts a new bar.
 - The **Ranks** page shows your rank, what the next rank needs, how to keep yours, every rank and your rank history per season. You get a message when you rank up or drop.
 - **Ranked reward titles**: hold Grinder, Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn its title for that season, like *SEASON 21 GRINDER*, each rank in its own colour. A "New item" screen shows your name with your new title; show it on your Profile.
 
