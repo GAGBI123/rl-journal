@@ -1,6 +1,6 @@
 // 1.15: Profile: a name, a picture and how many hours went into each training activity.
 // 1.17: your rank (emblem and name) next to the name.
-// 1.27 (owner's wish): Titles: the ranked reward titles you earned ("SEASON 21 GRINDER"); pick one to show under
+// 1.27 (owner's wish): Titles: the ranked reward titles you earned ("SEASON 21 WARRIOR"); pick one to show under
 // your name, click one to see its "New item" screen again. Still to earn this season: shown greyed out.
 import { useMemo, useRef, useState } from 'react';
 import { Award, CalendarDays, Camera, Clock, Dumbbell, Lock, Trash2, Trophy, UserRound } from 'lucide-react';
@@ -170,7 +170,7 @@ export function ProfilePage() {
       </div>
       <div className="card profile-titles">
         <div className="muted small">
-          Ranked rewards: hold Grinder, Possessed, Ascended or Kami! (or a higher rank) for {TITLE_DAYS} days in a row in a season and you earn its title for that season.
+          Ranked rewards: hold Warrior, Possessed, Ascended or Kami! (or a higher rank) for {TITLE_DAYS} days in a row in a season and you earn its title for that season.
           {titles.titles.length > 0 ? ' Pick one to show under your name, or click one to see its reward screen again.' : ''}
         </div>
         {(titles.titles.length > 0 || toEarn.length > 0) && (

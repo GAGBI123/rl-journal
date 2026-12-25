@@ -1,4 +1,4 @@
-// 1.20: new Passionate and Grinder emblems, and how close you are to the next rank (the bar on the day page).
+// 1.20: new Passionate and Warrior emblems, and how close you are to the next rank (the bar on the day page).
 import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -78,7 +78,7 @@ describe('progress toward the next rank', () => {
     }
     const now = rankNow(data, day(7));
     expect(now.level).toBe(6);
-    expect(nextRankProgress(now)!.next.name).toBe('Grinder');
+    expect(nextRankProgress(now)!.next.name).toBe('Warrior');
   });
 
   it('is gone at the top rank and when the season is over', () => {
@@ -107,8 +107,8 @@ describe('1.20 emblems', () => {
     expect(out).not.toMatch(/NaN|undefined/);
   });
 
-  it('Grinder has both halves (one drawn, one mirrored) in white and light blue', () => {
-    const out = svg(7); // 1.25: Grinder is rank 7
+  it('Warrior has both halves (one drawn, one mirrored) in white and light blue', () => {
+    const out = svg(7); // 1.25: Warrior is rank 7
     expect(out.match(/matrix\(-1 0 0 1 286 0\)/g)?.length).toBe(2);
     expect(out).toContain('#9fdcff');
     expect(rankDef(7).colors[0]).toBe('#8fd8ff');

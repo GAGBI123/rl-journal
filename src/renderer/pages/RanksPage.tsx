@@ -2,7 +2,7 @@
 // 1.18: averages over 3 / 7 days to climb, 7 / 2 / 1 days to keep; no "rank X of 9" numbers.
 // 1.19: click your emblem to see the rank-up screen again.
 // 1.23 (owner's wish): one big day still works but is hidden: this page only shows the average rules.
-// 1.24: from Grinder up the next rank also shows its ranked games average (1.28: from Passionate up).
+// 1.24: from Warrior up the next rank also shows its ranked games average (1.28: from Passionate up).
 // 1.25: Journeyman between Enthusiast and Passionate; the help text names its ranks from RANKS.
 // 1.26 (owner's wish): Possessed, Ascended and Kami! are secret: no numbers for them anywhere on this page.
 import { useMemo } from 'react';
@@ -55,7 +55,7 @@ const THREE_DAY = OPEN.filter((r) => r.avgDays === 3);
 const SEVEN_DAY = OPEN.filter((r) => r.avgDays === 7);
 /** 1.26: the open ranks that can drop… */
 const DROPPING = OPEN.filter((r) => r.hold.kind === 'below');
-/** …by the days they're judged on, in rank order (Journeyman: 3; Passionate and Grinder: 7). */
+/** …by the days they're judged on, in rank order (Journeyman: 3; Passionate and Warrior: 7). */
 const DROP_GROUPS: { days: number; ranks: RankDef[] }[] = [];
 for (const r of DROPPING) {
   const days = r.hold.kind === 'below' ? r.hold.days : 0;
@@ -122,7 +122,7 @@ export function RanksPage() {
   // 1.35: Possessed's bar, once you're nearly there.
   const near = secretBarPct(nextRankProgress(now));
   const nextAvg = rank ? rankAvg(rank, nextDays) : undefined;
-  // 1.24: Grinder and up also need an average of ranked games (1.28: Passionate too).
+  // 1.24: Warrior and up also need an average of ranked games (1.28: Passionate too).
   const nextGames = rank && next?.avgGames !== undefined ? rankGamesAvg(rank, nextDays) : undefined;
   const gamesRanks = OPEN.filter((r) => r.avgGames !== undefined);
   // What your rank is judged on (1.22: with one big day early in a season, the days it has so far).

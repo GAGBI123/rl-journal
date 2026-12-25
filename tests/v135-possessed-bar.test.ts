@@ -66,7 +66,7 @@ afterEach(() => {
 
 describe('the Possessed bar', () => {
   it('is hidden below 95 %', () => {
-    const { data, season } = week(89, 12); // Grinder, 14 of the 15 min to Possessed: 93 %
+    const { data, season } = week(89, 12); // Warrior, 14 of the 15 min to Possessed: 93 %
     expect(rankNow(data, day(7)).level).toBe(7);
     expect(secretBarPct(nextRankProgress(rankNow(data, day(7))))).toBeUndefined();
     const bar = render(data, 7, NextRankBar, { seasonId: season.id });

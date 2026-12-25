@@ -167,7 +167,7 @@ describe('what the notifications last said, after the update', () => {
   });
 
   it('moves up one place from Passionate up, so holding Passionate is not told as a rank up', () => {
-    expect(normalizeData(file(2, 6)).settings.rankNotify?.level).toBe(7); // Grinder stays Grinder
+    expect(normalizeData(file(2, 6)).settings.rankNotify?.level).toBe(7); // Warrior stays Warrior
     expect(normalizeData(file(2, 5)).settings.rankNotify?.level).toBe(6); // Passionate stays Passionate
     expect(normalizeData(file(2, 4)).settings.rankNotify?.level).toBe(4); // Enthusiast stays Enthusiast
   });

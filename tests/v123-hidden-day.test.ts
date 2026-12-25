@@ -1,7 +1,7 @@
 // 1.23 (owner's wish): one big day of training + ranked games still works, but it's hidden. The app only
 // shows the average rules: the rank list, the Ranks page, the next-rank bar and the notifications say
 // nothing about it.
-// 1.24: ranked games now show up in the average rules from Grinder up (the owner's wish), so the pages may
+// 1.24: ranked games now show up in the average rules from Warrior up (the owner's wish), so the pages may
 // say "ranked games"; one big day itself stays hidden.
 // 1.28: one big day is switched off in the app; switched back on here to check it stays hidden when it's on.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';

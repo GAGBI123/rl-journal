@@ -1,4 +1,4 @@
-// 1.28 (owner's wish): Passionate also needs a ranked games average (3 a day), Grinder 8 (was 5) and Possessed 12
+// 1.28 (owner's wish): Passionate also needs a ranked games average (3 a day), Warrior 8 (was 5) and Possessed 12
 // (was 10). The one big day way to climb is switched off "for now" (BIG_DAY.on is false): only the average
 // reaches a rank. Its numbers and code stay, so it can be switched back on.
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -116,10 +116,10 @@ describe('one big day is switched off', () => {
 });
 
 describe('the ranked games averages', () => {
-  it('Passionate 3, Grinder 8, Possessed 12, Ascended 15 and Kami! 20 a day', () => {
+  it('Passionate 3, Warrior 8, Possessed 12, Ascended 15 and Kami! 20 a day', () => {
     expect(RANKS.filter((r) => r.avgGames !== undefined).map((r) => [r.name, r.avgGames])).toEqual([
       ['Passionate', 3],
-      ['Grinder', 8],
+      ['Warrior', 8],
       ['Possessed', 12],
       ['Ascended', 15],
       ['Kami!', 20],
@@ -132,7 +132,7 @@ describe('the ranked games averages', () => {
     expect(reachText(rankDef(6))).toBe('60 min of timed training and 3 ranked games a day on average over 7 days in a row.');
   });
 
-  it('Grinder: 8 a day (7 is Passionate), Possessed: 12 a day (11 is Grinder)', () => {
+  it('Warrior: 8 a day (7 is Passionate), Possessed: 12 a day (11 is Warrior)', () => {
     expect(at(week(75, 8).data, 7).level).toBe(7);
     expect(at(week(75, 7).data, 7).level).toBe(6);
     expect(at(week(90, 12).data, 7).level).toBe(8);
@@ -158,7 +158,7 @@ describe('the ranked games averages', () => {
 
   it('the Ranks page lists the open ranks that need ranked games, never the secret ones', () => {
     const html = render(week(40, 1).data, 7, RanksPage);
-    expect(html).toContain('Passionate: 3 a day, Grinder: 8 a day');
+    expect(html).toContain('Passionate: 3 a day, Warrior: 8 a day');
     expect(html).toContain('Reach both averages');
     expect(html).toContain('1 / 3 games a day');
     for (const secret of ['Possessed: 12', 'Ascended: 15', 'Kami!: 20']) expect(html).not.toContain(secret);

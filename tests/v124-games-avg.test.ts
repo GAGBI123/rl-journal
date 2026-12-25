@@ -1,8 +1,8 @@
-// 1.24 (owner's wish): from Grinder up, climbing with the average also needs an average of ranked games a
-// day over the same 7 days: Grinder 5, Possessed 10, Ascended 15, Kami! 20. Keeping a rank doesn't.
+// 1.24 (owner's wish): from Warrior up, climbing with the average also needs an average of ranked games a
+// day over the same 7 days: Warrior 5, Possessed 10, Ascended 15, Kami! 20. Keeping a rank doesn't.
 // 1.25: Journeyman (rank 5) came in below Passionate, so Passionate … Kami! are ranks 6 … 10, and 40+ min a
 // day for 3 days reaches Journeyman on the way.
-// 1.28 (owner's wish): Passionate needs 3 ranked games a day too, Grinder 8 (was 5), Possessed 12 (was 10).
+// 1.28 (owner's wish): Passionate needs 3 ranked games a day too, Warrior 8 (was 5), Possessed 12 (was 10).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 describe('the ranked games average', () => {
-  it('Passionate needs 3, Grinder 8, Possessed 12, Ascended 15 and Kami! 20 ranked games a day, over 7 days', () => {
+  it('Passionate needs 3, Warrior 8, Possessed 12, Ascended 15 and Kami! 20 ranked games a day, over 7 days', () => {
     expect(RANKS.map((r) => [r.name, r.avgGames])).toEqual([
       ['Not Invested', undefined],
       ['Casual', undefined],
@@ -79,7 +79,7 @@ describe('the ranked games average', () => {
       ['Enthusiast', undefined],
       ['Journeyman', undefined],
       ['Passionate', 3],
-      ['Grinder', 8],
+      ['Warrior', 8],
       ['Possessed', 12],
       ['Ascended', 15],
       ['Kami!', 20],
@@ -102,7 +102,7 @@ describe('the ranked games average', () => {
     expect(rankOn(week(60, 0).data, 7).level).toBe(5);
   });
 
-  it('Grinder: 75 min and 8 games a day, not 7 (1.28)', () => {
+  it('Warrior: 75 min and 8 games a day, not 7 (1.28)', () => {
     const r = rankOn(week(75, 8).data, 7);
     expect(r.level).toBe(7);
     expect(r.events.at(-1)).toEqual({ date: day(7), from: 5, to: 7, how: 'avg' }); // from Journeyman, straight past Passionate
@@ -121,7 +121,7 @@ describe('the ranked games average', () => {
     expect(rankOn(data, 7).level).toBe(6);
   });
 
-  it('Possessed needs 12 a day (11 is still Grinder) (1.28)', () => {
+  it('Possessed needs 12 a day (11 is still Warrior) (1.28)', () => {
     expect(rankOn(week(90, 12).data, 7).level).toBe(8);
     expect(rankOn(week(90, 11).data, 7).level).toBe(7);
   });
@@ -167,10 +167,10 @@ describe('the ranked games average', () => {
 describe('progress toward a rank with a games average', () => {
   it('is as far along as the average that is further behind', () => {
     const p = nextRankProgress(rankNow(week(70, 4).data, day(7)))!;
-    expect(p.next.name).toBe('Grinder');
+    expect(p.next.name).toBe('Warrior');
     expect(p.avg).toBe(70);
     expect(p.games).toBe(4);
-    expect(p.share).toBeCloseTo(1 / 5); // 1.34: from Passionate's 3 to Grinder's 8
+    expect(p.share).toBeCloseTo(1 / 5); // 1.34: from Passionate's 3 to Warrior's 8
     expect(nextRankProgress(rankNow(week(70, 8).data, day(7)))!.share).toBeCloseTo(10 / 15); // 1.34: from 60 to 75
   });
 
@@ -178,7 +178,7 @@ describe('progress toward a rank with a games average', () => {
     const { data, season } = week(70, 6);
     const { notes } = rankNotes(rankNow(data, day(7)), { seasonId: season.id, level: 6, avgStep: 0, dayStep: 0, date: day(6) });
     expect(notes).toHaveLength(1);
-    expect(notes[0].title).toBe('50% of the way to Grinder');
+    expect(notes[0].title).toBe('50% of the way to Warrior');
     expect(notes[0].body).toBe('Your 7-day average is 70 of 75 min of timed training and 6 of 8 ranked games a day.');
   });
 
@@ -192,7 +192,7 @@ describe('progress toward a rank with a games average', () => {
     expect(html).toContain('Reach both averages');
     expect(html).toContain('day ranked games average');
     expect(html).toContain('4 / 8 games a day');
-    expect(html).toContain('Passionate: 3 a day, Grinder: 8 a day'); // 1.28
+    expect(html).toContain('Passionate: 3 a day, Warrior: 8 a day'); // 1.28
     expect(html).not.toContain('Possessed: 12'); // 1.26: the secret ranks' numbers aren't shown
     expect(html).not.toContain('NaN');
   });
@@ -200,7 +200,7 @@ describe('progress toward a rank with a games average', () => {
   it('the bar on the day shows the games average too', () => {
     const { data, season } = week(70, 4);
     const html = render(data, 7, NextRankBar, { seasonId: season.id });
-    expect(html).toContain('Grinder');
+    expect(html).toContain('Warrior');
     expect(html).toContain('20%');
     expect(html).toContain('Ranked games average: 4 of 8 a day');
   });

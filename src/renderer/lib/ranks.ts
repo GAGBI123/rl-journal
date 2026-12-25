@@ -10,19 +10,19 @@
 // day, against the average that reaches them). Early in a season the days it has so far make the average.
 // 1.23 (owner's wish): the one big day way still works, but it's hidden: the app only ever shows the
 // average (reachText, holdText, the next-rank bar, the notifications and the Ranks page say nothing about it).
-// 1.24 (owner's wish): from Grinder up, climbing with the average also needs an average of ranked games a
-// day over the same 7 days (Grinder 5, Possessed 10, Ascended 15, Kami! 20). Keeping a rank doesn't.
+// 1.24 (owner's wish): from Warrior up, climbing with the average also needs an average of ranked games a
+// day over the same 7 days (Warrior 5, Possessed 10, Ascended 15, Kami! 20). Keeping a rank doesn't.
 // 1.25 (owner's wish): a new rank, Journeyman, between Enthusiast and Passionate: 40 min a day on a 3-day
 // average (or one big day of 80 min + 13 ranked games).
 // 1.26 (owner's wish): Journeyman can be lost: one rank down when the 3-day average falls under 35 min a day
 // (safe for the first 3 days). Only Casual … Enthusiast can't be lost in a season now.
 // 1.26 (owner's wish): Possessed, Ascended and Kami! are `secret`: their rules still work exactly the same,
 // but the app never says what they are (GODS_TEXT instead: rank list, next-rank card and bar, notifications).
-// 1.28 (owner's wish): Passionate also needs a ranked games average (3 a day), Grinder 8 (was 5) and Possessed
+// 1.28 (owner's wish): Passionate also needs a ranked games average (3 a day), Warrior 8 (was 5) and Possessed
 // 12 (was 10). The one big day way is switched off "for now" (`BIG_DAY.on`): its numbers and code stay, so it
 // can be switched back on.
 // 1.34 (owner's wish): progress toward the next rank starts at 0 % at what the rank you hold needs (Passionate 60 →
-// Grinder 75 min: only those 15 min are the bar), so every rank up starts a new bar.
+// Warrior 75 min: only those 15 min are the bar), so every rank up starts a new bar.
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -67,7 +67,7 @@ export const RANKS: RankDef[] = [
   { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, avgDays: 3, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5fd4ff', '#0a5e9c', '#e6f8ff'] },
   { level: 5, name: 'Journeyman', tagline: 'On the road to greatness.', avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'below', min: 35, days: 3 }, colors: ['#b9f2ff', '#2f7fb5', '#ffffff'] },
   { level: 6, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, avgGames: 3, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
-  { level: 7, name: 'Grinder', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 8, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
+  { level: 7, name: 'Warrior', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 8, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
   { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, secret: true, barFrom: 0.95, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
   { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, secret: true, colors: ['#fff3b8', '#d39200', '#ffffff'] },
   { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, secret: true, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
@@ -150,7 +150,7 @@ export function rankGamesAvg(r: SeasonRank, days: number): number | undefined {
   return lastAvg(r.recentGames, days);
 }
 
-/** 1.24: whether these averages reach a rank (training minutes, and ranked games from Grinder up). */
+/** 1.24: whether these averages reach a rank (training minutes, and ranked games from Warrior up). */
 function reachesByAvg(def: RankDef, minutes: number | undefined, games: number | undefined) {
   if (def.avg === undefined || minutes === undefined || minutes < def.avg) return false;
   return def.avgGames === undefined || (games !== undefined && games >= def.avgGames);
@@ -498,7 +498,7 @@ export const GODS_TEXT = 'If you want to enter the domain of the gods, you shoul
 /** 1.26: what the app says about keeping a secret rank you hold. */
 export const GODS_HOLD_TEXT = 'The gods keep their rules to themselves. Keep training to stay among them.';
 
-/** How to reach a rank, in words (1.23: only the average; one big day is hidden; 1.24: ranked games from Grinder up). */
+/** How to reach a rank, in words (1.23: only the average; one big day is hidden; 1.24: ranked games from Warrior up). */
 export function reachText(r: RankDef): string {
   if (r.secret) return GODS_TEXT;
   if (r.avg === undefined) return 'Where every player starts.';

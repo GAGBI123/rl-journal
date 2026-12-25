@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { climbShare, RANKS } from '../src/renderer/lib/ranks';
 
 describe('progress from the rank you hold to the next', () => {
-  it('Passionate (60) to Grinder (75): the 15 min in between are the whole bar', () => {
+  it('Passionate (60) to Warrior (75): the 15 min in between are the whole bar', () => {
     expect(climbShare(60, 60, 75)).toBe(0);
     expect(climbShare(67.5, 60, 75)).toBe(0.5);
     expect(climbShare(75, 60, 75)).toBe(1);

@@ -156,7 +156,7 @@ const PAS_TRIANGLE =
 const PAS_CORE =
   'M108.5 127 C110.2 133.5 116.5 137.5 116.5 145 C116.5 150 113 152.5 108.5 152.5 C104 152.5 100.5 150 100.5 145 C100.5 141 103 138.5 105.2 136.4 C105.7 139.6 106.8 141.2 108.1 141.6 C107.4 136.8 107.5 131.5 108.5 127 Z';
 
-// 1.20: Grinder, modelled on the owner's picture in white and light blue: a dark diamond with big curled
+// 1.20: Warrior, modelled on the owner's picture in white and light blue: a dark diamond with big curled
 // horns, a beast's mask, rings and bands, three bars on each side, a crest on top and spikes below.
 // Drawn in the picture's own pixels (middle at x = 143) and scaled down to fit. The left half of the
 // sides is drawn once and mirrored.
@@ -384,7 +384,7 @@ const ART: Art[] = [
       </g>
     </>
   ),
-  // 7 · Grinder (1.20, like the owner's picture, in white and light blue): big curled horns over a dark
+  // 7 · Warrior (1.20, like the owner's picture, in white and light blue): big curled horns over a dark
   // diamond, a beast's mask with glowing eyes, rings joined by bands, three bars on each side, a crest
   // on top and spikes below.
   (id) => (

@@ -3,7 +3,7 @@
 // - Possessed, Ascended and Kami! are secret: their rules work as before, but the app never says what they
 //   are ("If you want to enter the domain of the gods, you should figure out how to do so yourself!").
 // - The Journeyman emblem is diamond coloured, with a cut diamond on top.
-// 1.28: Grinder needs 8 ranked games a day on average (was 5) and Possessed 12 (was 10).
+// 1.28: Warrior needs 8 ranked games a day on average (was 5) and Possessed 12 (was 10).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -104,8 +104,8 @@ describe('Journeyman can be lost', () => {
     expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 3 days after you reach it.');
     const html = render(journeyman().data, 3, RanksPage);
     expect(html).toContain('40 min (needs 35)'); // the keep bar: 3-day average 40, keep line 35
-    expect(html).toContain('Journeyman: your last 3 days; Passionate and Grinder: your last 7 days');
-    expect(html).toContain('3 days for Journeyman, 7 days for Passionate and Grinder');
+    expect(html).toContain('Journeyman: your last 3 days; Passionate and Warrior: your last 7 days');
+    expect(html).toContain('3 days for Journeyman, 7 days for Passionate and Warrior');
   });
 });
 
@@ -129,12 +129,12 @@ describe('Possessed, Ascended and Kami! are secret', () => {
     const html = render(journeyman().data, 3, RanksPage);
     expect(count(html, GODS_TEXT)).toBe(4); // 3 in the list of ranks + 1 in "How ranks work"
     expect(html).toContain('<b>Possessed, Ascended and Kami!</b> are different.');
-    expect(html).toContain('Grinder: 8 a day');
+    expect(html).toContain('Warrior: 8 a day');
     for (const secret of ['85 min', '90 min', '100 min', '120 min', 'Possessed: 12', 'Possessed 12', '2 days for', '1 day for']) expect(html).not.toContain(secret);
   });
 
   it('as the next rank: no averages on the Ranks page or the bar on the day', () => {
-    const { data, season } = week(75, 8); // Grinder
+    const { data, season } = week(75, 8); // Warrior
     const page = render(data, 7, RanksPage);
     expect(count(page, GODS_TEXT)).toBe(5); // + the next-rank card
     expect(page).not.toContain('ranked games average');
@@ -154,7 +154,7 @@ describe('Possessed, Ascended and Kami! are secret', () => {
   });
 
   it('the notifications never tell progress toward them', () => {
-    const { data, season } = week(75, 8); // Grinder: 75 of 90 min and 8 of 12 games toward Possessed
+    const { data, season } = week(75, 8); // Warrior: 75 of 90 min and 8 of 12 games toward Possessed
     const { notes, state } = rankNotes(rankNow(data, day(7)), { seasonId: season.id, level: 7, avgStep: 0, dayStep: 0, date: day(6) });
     expect(notes).toEqual([]);
     expect(state.avgStep).toBe(0);
@@ -164,7 +164,7 @@ describe('Possessed, Ascended and Kami! are secret', () => {
     const { data, season } = week(75, 8);
     const { notes } = rankNotes(rankNow(data, day(7)), { seasonId: season.id, level: 5, avgStep: 0, dayStep: 0, date: day(6) });
     expect(notes).toHaveLength(1);
-    expect(notes[0].title).toBe('Ranked up to Grinder!');
+    expect(notes[0].title).toBe('Ranked up to Warrior!');
     expect(notes[0].body).toBe(`Next up: Possessed. ${GODS_TEXT}`);
   });
 });

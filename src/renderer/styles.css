@@ -4733,7 +4733,7 @@ button.badge.open-badge:hover {
   outline-offset: 4px;
 }
 
-/* 1.27: ranked reward titles ("S21 GRINDER"), like Rocket League's season titles: bold capitals with a
+/* 1.27: ranked reward titles ("S21 WARRIOR"), like Rocket League's season titles: bold capitals with a
    glow, each rank in its own colour. Always on something dark, like a player banner. */
 .ptitle {
   display: inline-block;
@@ -4745,7 +4745,7 @@ button.badge.open-badge:hover {
   text-transform: uppercase;
   white-space: nowrap;
 }
-/* Grinder: icy blue. */
+/* Warrior: icy blue. */
 .pt-7 {
   color: #c4ecff;
   text-shadow:

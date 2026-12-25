@@ -1,5 +1,5 @@
-// 1.27 (owner's wish): a ranked reward title ("SEASON 21 GRINDER"), styled like Rocket League's season titles:
-// bold capitals with a glow, each rank in its own colour (Grinder icy blue, Possessed blood red, Ascended
+// 1.27 (owner's wish): a ranked reward title ("SEASON 21 WARRIOR"), styled like Rocket League's season titles:
+// bold capitals with a glow, each rank in its own colour (Warrior icy blue, Possessed blood red, Ascended
 // gold, Kami! shimmering sakura pink). Always drawn on something dark, like a player banner in the game.
 import { TITLE_COLORS, type PlayerTitle } from '../lib/titles';
 
