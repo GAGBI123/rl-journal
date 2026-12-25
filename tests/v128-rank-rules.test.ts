@@ -135,8 +135,8 @@ describe('the ranked games averages', () => {
   it('Warrior: 8 a day (7 is Passionate), Possessed: 12 a day (11 is Warrior)', () => {
     expect(at(week(75, 8).data, 7).level).toBe(7);
     expect(at(week(75, 7).data, 7).level).toBe(6);
-    expect(at(week(90, 12).data, 7).level).toBe(8);
-    expect(at(week(90, 11).data, 7).level).toBe(7);
+    expect(at(week(105, 12).data, 7).level).toBe(8);
+    expect(at(week(105, 11).data, 7).level).toBe(7);
   });
 
   it('keeping Passionate still only needs training', () => {

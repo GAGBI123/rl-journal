@@ -1,7 +1,7 @@
 // 1.20: on the current day, a bar that shows how close you are to the next rank. Click it to open Ranks.
 // 1.23: only the average is shown (one big day is hidden). 1.24: and the ranked games average from Warrior up (1.28: from Passionate up).
 // 1.26 (owner's wish): toward a secret rank (Possessed, Ascended, Kami!) no numbers, just GODS_TEXT.
-// 1.35 (owner's wish): Possessed's bar appears once you're at 95 % (still without the averages).
+// 1.35 / 1.37 (owner's wish): their bar and % appear once you're at 50 % (still without the averages).
 import { useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore } from '../store';

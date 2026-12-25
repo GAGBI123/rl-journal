@@ -23,6 +23,8 @@
 // can be switched back on.
 // 1.34 (owner's wish): progress toward the next rank starts at 0 % at what the rank you hold needs (Passionate 60 →
 // Warrior 75 min: only those 15 min are the bar), so every rank up starts a new bar.
+// 1.37 (owner's wish): Possessed 105 min (was 90), Ascended 125 (was 100), Kami! 145 (was 120); keeping them is
+// unchanged. The bar toward each of the three shows from 50 % (only the bar and its %, never the averages).
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -68,9 +70,9 @@ export const RANKS: RankDef[] = [
   { level: 5, name: 'Journeyman', tagline: 'On the road to greatness.', avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'below', min: 35, days: 3 }, colors: ['#b9f2ff', '#2f7fb5', '#ffffff'] },
   { level: 6, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, avgGames: 3, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
   { level: 7, name: 'Warrior', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 8, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
-  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 90, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, secret: true, barFrom: 0.95, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
-  { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 100, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, secret: true, colors: ['#fff3b8', '#d39200', '#ffffff'] },
-  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 120, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, secret: true, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
+  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 105, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, secret: true, barFrom: 0.5, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
+  { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 125, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, secret: true, barFrom: 0.5, colors: ['#fff3b8', '#d39200', '#ffffff'] },
+  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 145, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, secret: true, barFrom: 0.5, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
 ];
 
 export const TOP_LEVEL = RANKS.length;
@@ -401,8 +403,8 @@ export function nextRankProgress(now: RankNow): NextRankProgress | undefined {
 }
 
 /**
- * 1.35 (owner's wish): the % for the bar toward a secret rank, or undefined while it stays hidden. Possessed
- * shows it from 95 %; Ascended and Kami! never do. The averages themselves are never shown.
+ * 1.35 (owner's wish): the % for the bar toward a secret rank, or undefined while it stays hidden. 1.37:
+ * Possessed, Ascended and Kami! all show it from 50 % (`barFrom`), and hide it again below. The averages themselves are never shown.
  */
 export function secretBarPct(p: NextRankProgress | undefined): number | undefined {
   if (!p?.next.secret || p.next.barFrom === undefined || p.share < p.next.barFrom - 1e-9) return undefined;

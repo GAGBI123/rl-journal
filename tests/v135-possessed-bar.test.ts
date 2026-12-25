@@ -1,4 +1,5 @@
-// 1.35: the bar toward Possessed stays hidden until you're at 95 %, and never shows the averages.
+// 1.35: the bar toward a secret rank stays hidden at first and never shows the averages.
+// 1.37: Possessed 105 min, Ascended 125, Kami! 145, and the bar of all three shows from 50 %.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -64,37 +65,49 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('the Possessed bar', () => {
-  it('is hidden below 95 %', () => {
-    const { data, season } = week(89, 12); // Warrior, 14 of the 15 min to Possessed: 93 %
+describe('the bar toward the secret ranks', () => {
+  it('1.37: Possessed needs 105 min, Ascended 125 and Kami! 145', () => {
+    expect([8, 9, 10].map((l) => rankDef(l).avg)).toEqual([105, 125, 145]);
+    expect(rankNow(week(104, 12).data, day(7)).level).toBe(7);
+    expect(rankNow(week(105, 12).data, day(7)).level).toBe(8);
+    expect(rankNow(week(125, 15).data, day(7)).level).toBe(9);
+    expect(rankNow(week(145, 20).data, day(7)).level).toBe(10);
+  });
+
+  it('is hidden below 50 %', () => {
+    const { data, season } = week(89, 12); // Warrior, 14 of the 30 min to Possessed: 46 %
     expect(rankNow(data, day(7)).level).toBe(7);
     expect(secretBarPct(nextRankProgress(rankNow(data, day(7))))).toBeUndefined();
     const bar = render(data, 7, NextRankBar, { seasonId: season.id });
     expect(bar).not.toContain('rank-bar');
     expect(bar).not.toContain('next-rank-pct');
-    expect(render(data, 7, RanksPage)).not.toContain('Almost there');
+    expect(render(data, 7, RanksPage)).not.toContain('Your progress');
   });
 
-  it('appears from 95 %, without the averages', () => {
-    const { data, season } = week(89.5, 12); // 96 %
+  it.each([
+    ['Possessed', 90, 12, 105],
+    ['Ascended', 115, 14, 125],
+    ['Kami!', 135, 18, 145],
+  ])('%s: appears from 50 %, without the averages', (name, minutes, count, needs) => {
+    const { data, season } = week(minutes, count);
+    expect(nextRankProgress(rankNow(data, day(7)))!.next.name).toBe(name);
     const bar = render(data, 7, NextRankBar, { seasonId: season.id });
-    expect(bar).toContain('96%');
-    expect(bar).toContain('width:96%');
+    expect(bar).toContain('50%');
+    expect(bar).toContain('width:50%');
     expect(bar).toContain(GODS_TEXT);
     expect(bar).not.toContain(' min');
     const page = render(data, 7, RanksPage);
-    expect(page).toContain('Almost there');
-    expect(page).not.toContain('/ 90 min');
+    expect(page).toContain('Your progress');
+    expect(page).not.toContain(`/ ${needs} min`);
     expect(page).not.toContain('ranked games average');
   });
 
-  it('needs the ranked games to be nearly there too', () => {
-    expect(secretBarPct(nextRankProgress(rankNow(week(95, 10).data, day(7))))).toBeUndefined();
+  it('needs the ranked games to be half way too', () => {
+    expect(secretBarPct(nextRankProgress(rankNow(week(100, 9).data, day(7))))).toBeUndefined();
   });
 
-  it('is only for Possessed', () => {
-    expect([8, 9, 10].map((l) => rankDef(l).barFrom)).toEqual([0.95, undefined, undefined]);
-    expect(secretBarPct({ next: rankDef(9), share: 0.99, avgDays: 7 })).toBeUndefined();
-    expect(secretBarPct({ next: rankDef(8), share: 0.95, avgDays: 7 })).toBe(95);
+  it('hides again when you fall back under 50 %', () => {
+    expect(secretBarPct({ next: rankDef(8), share: 0.5, avgDays: 7 })).toBe(50);
+    expect(secretBarPct({ next: rankDef(8), share: 0.49, avgDays: 7 })).toBeUndefined();
   });
 });

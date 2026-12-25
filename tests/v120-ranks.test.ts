@@ -83,9 +83,9 @@ describe('progress toward the next rank', () => {
 
   it('is gone at the top rank and when the season is over', () => {
     const { data, season } = setup();
-    // 1.28: Kami! with the average (one big day is switched off): 120 min and 20 ranked games a day for 7 days.
+    // 1.28: Kami! with the average (one big day is switched off): 145 min and 20 ranked games a day for 7 days.
     for (let n = 1; n <= 7; n++) {
-      train(season, day(n), 120);
+      train(season, day(n), 145);
       games(data, season, day(n), 20);
     }
     expect(rankNow(data, day(7)).level).toBe(10);

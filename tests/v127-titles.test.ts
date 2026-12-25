@@ -91,14 +91,14 @@ describe('the titles', () => {
 
   it('a higher rank counts too: 7 days at Kami! earn all four', () => {
     const { data, season } = setup();
-    days(data, season, 1, 13, 120, 20); // Kami! from day 7
+    days(data, season, 1, 13, 145, 20); // Kami! from day 7
     expect(texts(titleState(data, day(14)).titles)).toEqual(['SEASON 20 KAMI!', 'SEASON 20 ASCENDED', 'SEASON 20 POSSESSED', 'SEASON 20 WARRIOR']);
     expect(titleState(data, day(14)).runs).toEqual({});
   });
 
   it('needs the days in a row: 5 at Possessed or higher is not enough', () => {
     const { data, season } = setup();
-    days(data, season, 1, 7, 120, 20); // Kami! with the average on day 7, then nothing: it drops a rank at a time
+    days(data, season, 1, 7, 145, 20); // Kami! with the average on day 7, then nothing: it drops a rank at a time
     // End of each day: Kami! (day 7), Ascended (8–9), Possessed (10–11), Warrior (12–18), then lower.
     // 1.28: one big day is switched off, so this used to start with one big day of Kami! on day 1.
     const t = titleState(data, day(30)).titles;

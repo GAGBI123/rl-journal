@@ -122,20 +122,20 @@ describe('the ranked games average', () => {
   });
 
   it('Possessed needs 12 a day (11 is still Warrior) (1.28)', () => {
-    expect(rankOn(week(90, 12).data, 7).level).toBe(8);
-    expect(rankOn(week(90, 11).data, 7).level).toBe(7);
+    expect(rankOn(week(105, 12).data, 7).level).toBe(8);
+    expect(rankOn(week(105, 11).data, 7).level).toBe(7);
   });
 
   it('Ascended needs 15 a day (14 is still Possessed)', () => {
-    expect(rankOn(week(100, 15).data, 7).level).toBe(9);
-    expect(rankOn(week(100, 14).data, 7).level).toBe(8);
+    expect(rankOn(week(125, 15).data, 7).level).toBe(9);
+    expect(rankOn(week(125, 14).data, 7).level).toBe(8);
   });
 
   it('Kami! needs 20 a day (19 is still Ascended)', () => {
-    const kami = rankOn(week(120, 20).data, 7);
+    const kami = rankOn(week(145, 20).data, 7);
     expect(kami.level).toBe(10);
     expect(kami.events.at(-1)?.how).toBe('avg');
-    expect(rankOn(week(120, 19).data, 7).level).toBe(9);
+    expect(rankOn(week(145, 19).data, 7).level).toBe(9);
   });
 
   it("doesn't count games typed in by hand or casual games", () => {

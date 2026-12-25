@@ -121,8 +121,8 @@ describe('Possessed, Ascended and Kami! are secret', () => {
   });
 
   it('their rules still work behind the scenes', () => {
-    expect(at(week(90, 12).data, 7).level).toBe(8);
-    expect(at(week(90, 11).data, 7).level).toBe(7);
+    expect(at(week(105, 12).data, 7).level).toBe(8);
+    expect(at(week(105, 11).data, 7).level).toBe(7);
   });
 
   it('the Ranks page shows the gods line instead of their numbers', () => {
@@ -130,7 +130,7 @@ describe('Possessed, Ascended and Kami! are secret', () => {
     expect(count(html, GODS_TEXT)).toBe(4); // 3 in the list of ranks + 1 in "How ranks work"
     expect(html).toContain('<b>Possessed, Ascended and Kami!</b> are different.');
     expect(html).toContain('Warrior: 8 a day');
-    for (const secret of ['85 min', '90 min', '100 min', '120 min', 'Possessed: 12', 'Possessed 12', '2 days for', '1 day for']) expect(html).not.toContain(secret);
+    for (const secret of ['85 min', '90 min', '100 min', '105 min', '125 min', '145 min', 'Possessed: 12', 'Possessed 12', '2 days for', '1 day for']) expect(html).not.toContain(secret);
   });
 
   it('as the next rank: no averages on the Ranks page or the bar on the day', () => {
@@ -138,7 +138,7 @@ describe('Possessed, Ascended and Kami! are secret', () => {
     const page = render(data, 7, RanksPage);
     expect(count(page, GODS_TEXT)).toBe(5); // + the next-rank card
     expect(page).not.toContain('ranked games average');
-    expect(page).not.toContain('/ 90 min');
+    expect(page).not.toContain('/ 105 min');
     const bar = render(data, 7, NextRankBar, { seasonId: season.id });
     expect(bar).toContain('Possessed');
     expect(bar).toContain(GODS_TEXT);
@@ -148,13 +148,13 @@ describe('Possessed, Ascended and Kami! are secret', () => {
   });
 
   it('holding one: nothing about when it drops', () => {
-    const page = render(week(90, 12).data, 7, RanksPage); // Possessed
+    const page = render(week(105, 12).data, 7, RanksPage); // Possessed
     expect(page).toContain(GODS_HOLD_TEXT);
     for (const secret of ['needs 85', 'Holding strong', 'in danger', 'drop before']) expect(page).not.toContain(secret);
   });
 
   it('the notifications never tell progress toward them', () => {
-    const { data, season } = week(75, 8); // Warrior: 75 of 90 min and 8 of 12 games toward Possessed
+    const { data, season } = week(75, 8); // Warrior: 75 of 105 min and 8 of 12 games toward Possessed
     const { notes, state } = rankNotes(rankNow(data, day(7)), { seasonId: season.id, level: 7, avgStep: 0, dayStep: 0, date: day(6) });
     expect(notes).toEqual([]);
     expect(state.avgStep).toBe(0);

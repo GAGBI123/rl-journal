@@ -119,7 +119,7 @@ export function RanksPage() {
   const past = [...now.all].reverse();
   const avg7 = rank ? rankAvg(rank, 7) : undefined;
   const nextDays = next?.avgDays ?? 7;
-  // 1.35: Possessed's bar, once you're nearly there.
+  // 1.37: a secret rank's bar, from 50 % on.
   const near = secretBarPct(nextRankProgress(now));
   const nextAvg = rank ? rankAvg(rank, nextDays) : undefined;
   // 1.24: Warrior and up also need an average of ranked games (1.28: Passionate too).
@@ -230,7 +230,7 @@ export function RanksPage() {
                 {near !== undefined && (
                   <div className="rank-progress" style={rkStyle(next)}>
                     <div className="rank-progress-head">
-                      <span>Almost there</span>
+                      <span>Your progress</span>
                       <b>{near}%</b>
                     </div>
                     <Bar value={near} max={100} />
