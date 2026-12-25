@@ -302,14 +302,14 @@ export function RanksPage() {
             <div className="small" style={{ marginTop: 8 }}>
               {holdText(def)}
             </div>
-            {def.hold.kind !== 'locked' && !def.secret && now.live && (
+            {def.hold.kind !== 'locked' && (!def.secret || def.showHold) && now.live && (
               <>
                 <div className="rank-progress" style={rkStyle(def)}>
                   <div className="rank-progress-head">
                     <span>{holdLabel}</span>
                     <b>{holdAvg !== undefined ? `${Math.floor(holdAvg)} min (needs ${def.hold.min})` : `needs ${def.hold.min} min`}</b>
                   </div>
-                  <Bar value={Math.floor(holdAvg ?? 0)} max={def.avg ?? def.hold.min} mark={def.hold.min} />
+                  <Bar value={Math.floor(holdAvg ?? 0)} max={def.showHold ? def.hold.min : (def.avg ?? def.hold.min)} mark={def.showHold ? undefined : def.hold.min} />
                 </div>
                 {gamesCheck && (
                   <div className="rank-progress" style={rkStyle(def)}>
@@ -317,11 +317,13 @@ export function RanksPage() {
                       <span>Ranked games a day ({gamesCheck.days}-day average)</span>
                       <b>{gamesCheck.avg !== undefined ? `${fmtGames(gamesCheck.avg)} (needs ${gamesCheck.min})` : `needs ${gamesCheck.min}`}</b>
                     </div>
-                    <Bar value={Number(fmtGames(gamesCheck.avg ?? 0))} max={def.avgGames ?? gamesCheck.min} mark={gamesCheck.min} />
+                    <Bar value={Number(fmtGames(gamesCheck.avg ?? 0))} max={def.showHold ? gamesCheck.min : (def.avgGames ?? gamesCheck.min)} mark={def.showHold ? undefined : gamesCheck.min} />
                   </div>
                 )}
                 <div className="muted small" style={{ marginTop: 8 }}>
-                  {hold.kind === 'safe'
+                  {def.showHold // 1.39: Kami! is judged on every single day
+                    ? 'Fill both bars before the day is over to keep your rank.'
+                    : hold.kind === 'safe'
                     ? rank?.oneDay
                       ? `${def.name} can't drop before ${formatDate(hold.safeFrom)}. From the end of that day it drops to ${rankDef(def.level - 1).name} if your average is under ${def.hold.min} min a day.`
                       : `${def.name} is safe for ${safeDays(def) === 1 ? 'the first day' : `the first ${safeDays(def)} days`} after you reach it: it can't drop before ${formatDate(hold.safeFrom)}.`

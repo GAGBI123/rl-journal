@@ -69,6 +69,8 @@ export interface RankDef {
   secret?: boolean;
   /** 1.35: a secret rank whose bar (only the bar and its %) appears once you're this far along (0–1). */
   barFrom?: number;
+  /** 1.39 (owner's wish): a secret rank that shows what keeps it, with bars, to the player who holds it (Kami!). */
+  showHold?: boolean;
   /** Emblem colors: light, dark, accent. */
   colors: [string, string, string];
 }
@@ -83,7 +85,7 @@ export const RANKS: RankDef[] = [
   { level: 7, name: 'Warrior', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 8, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7, safe: 2, games: 6 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
   { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 105, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 95, days: 2, games: 10 }, secret: true, barFrom: 0.5, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
   { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 125, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 110, days: 2, games: 13 }, secret: true, barFrom: 0.5, colors: ['#fff3b8', '#d39200', '#ffffff'] },
-  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 145, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 120, days: 1, games: 18 }, secret: true, barFrom: 0.5, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
+  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 145, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 120, days: 1, games: 18 }, secret: true, showHold: true, barFrom: 0.5, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
 ];
 
 export const TOP_LEVEL = RANKS.length;
@@ -362,6 +364,27 @@ export function rankGamesCheck(r: SeasonRank): { days: number; min: number; avg?
   if (min === undefined) return undefined;
   const days = def.avgDays ?? MAX_AVG_DAYS;
   return { days, min, avg: rankGamesAvg(r, days) };
+}
+
+export interface KeepProgress {
+  def: RankDef;
+  /** 0-1: how much of what keeps the rank is there: the lower of training and ranked games. */
+  share: number;
+  training: { days: number; min: number; avg: number };
+  games?: { days: number; min: number; avg: number };
+}
+
+/** 1.39: what keeps the rank you hold, for a rank with `showHold` (Kami!) while the season is going. */
+export function keepProgress(now: RankNow): KeepProgress | undefined {
+  const def = rankDef(now.level);
+  if (!def.showHold || !now.live || !now.rank) return undefined;
+  const check = rankCheck(now.rank);
+  if (!check) return undefined;
+  const training = { days: check.days, min: check.min, avg: check.avg ?? 0 };
+  const g = rankGamesCheck(now.rank);
+  const games = g?.avg !== undefined ? { days: g.days, min: g.min, avg: g.avg } : undefined;
+  const share = Math.min(1, training.avg / training.min, games ? games.avg / games.min : 1);
+  return { def, share, training, games };
 }
 
 export interface RankNow {
