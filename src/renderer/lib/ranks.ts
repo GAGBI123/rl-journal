@@ -25,6 +25,10 @@
 // Warrior 75 min: only those 15 min are the bar), so every rank up starts a new bar.
 // 1.37 (owner's wish): Possessed 105 min (was 90), Ascended 125 (was 100), Kami! 145 (was 120); keeping them is
 // unchanged. The bar toward each of the three shows from 50 % (only the bar and its %, never the averages).
+// 1.38 (owner's wish): from Passionate up a rank also drops when the 7-day ranked games average falls more than 2 a day
+// under what reaches it (`hold.games`), and Possessed / Ascended / Kami! are kept with 99 / 113 / 121 min (were 85 /
+// 90 / 100: raised by the same share as their averages in 1.37). Journeyman, Passionate and Warrior are only safe for 2
+// days after you reach them (`hold.safe`; was 3 / 7 / 7), still judged on the same 3- and 7-day averages.
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
 import { isTrainingSection } from './profile';
@@ -35,9 +39,16 @@ export type RankHold =
   | { kind: 'locked' }
   /**
    * One rank down when the average of the last `days` days is under `min` minutes a day. A rank
-   * you just reached is safe for `days` days (the days it's judged on all come after reaching it).
+   * you just reached is safe for `safe` days (1.38), or `days` days when that isn't set.
    */
-  | { kind: 'below'; min: number; days: number };
+  | {
+      kind: 'below';
+      min: number;
+      days: number;
+      /** 1.38: also one rank down when the average of ranked games over the last `avgDays` (7) days is under this. */
+      games?: number;
+      safe?: number;
+    };
 
 export interface RankDef {
   /** 1 (Not Invested) … 10 (Kami!). */
@@ -67,12 +78,12 @@ export const RANKS: RankDef[] = [
   { level: 2, name: 'Casual', tagline: 'The ball is rolling.', avg: 15, avgDays: 3, dayMinutes: 60, dayGames: 10, hold: { kind: 'locked' }, colors: ['#e7a774', '#8a4b22', '#ffd9b8'] },
   { level: 3, name: 'Rookie Trainer', tagline: 'Cones out. Training has begun.', avg: 25, avgDays: 3, dayMinutes: 75, dayGames: 12, hold: { kind: 'locked' }, colors: ['#eef2f7', '#7d8899', '#ff8a3d'] },
   { level: 4, name: 'Enthusiast', tagline: 'You actually love this.', avg: 30, avgDays: 3, dayMinutes: 80, dayGames: 12, hold: { kind: 'locked' }, colors: ['#5fd4ff', '#0a5e9c', '#e6f8ff'] },
-  { level: 5, name: 'Journeyman', tagline: 'On the road to greatness.', avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'below', min: 35, days: 3 }, colors: ['#b9f2ff', '#2f7fb5', '#ffffff'] },
-  { level: 6, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, avgGames: 3, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
-  { level: 7, name: 'Warrior', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 8, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
-  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 105, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 85, days: 2 }, secret: true, barFrom: 0.5, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
-  { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 125, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 90, days: 2 }, secret: true, barFrom: 0.5, colors: ['#fff3b8', '#d39200', '#ffffff'] },
-  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 145, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 100, days: 1 }, secret: true, barFrom: 0.5, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
+  { level: 5, name: 'Journeyman', tagline: 'On the road to greatness.', avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'below', min: 35, days: 3, safe: 2 }, colors: ['#b9f2ff', '#2f7fb5', '#ffffff'] },
+  { level: 6, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, avgGames: 3, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7, safe: 2, games: 1 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
+  { level: 7, name: 'Warrior', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 8, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7, safe: 2, games: 6 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
+  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 105, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 99, days: 2, games: 10 }, secret: true, barFrom: 0.5, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
+  { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 125, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 113, days: 2, games: 13 }, secret: true, barFrom: 0.5, colors: ['#fff3b8', '#d39200', '#ffffff'] },
+  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 145, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 121, days: 1, games: 18 }, secret: true, barFrom: 0.5, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
 ];
 
 export const TOP_LEVEL = RANKS.length;
@@ -87,7 +98,7 @@ export function rankDef(level: number): RankDef {
 
 /** Days a rank you just reached can't be lost (0 for ranks that can't be lost at all). */
 export function safeDays(r: RankDef) {
-  return r.hold.kind === 'below' ? r.hold.days : 0;
+  return r.hold.kind === 'below' ? (r.hold.safe ?? r.hold.days) : 0;
 }
 
 export interface DayTotals {
@@ -103,6 +114,8 @@ export interface RankEvent {
   to: number;
   /** 'avg' = reached with the average, 'day' = with one big day, 'drop' = the average fell too low. */
   how: 'avg' | 'day' | 'drop';
+  /** 1.38: a drop only because of the ranked games average (else the training average fell too low). */
+  by?: 'games';
 }
 
 export interface SeasonRank {
@@ -276,8 +289,13 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
         const line = checkLine(def, how === 'day', diffDays(since, date));
         if (line) {
           const avg = lastAvg(recent, how === 'day' ? Math.min(line.days, recent.length) : line.days);
-          if (avg !== undefined && avg < line.min) {
-            events.push({ date, from: level, to: level - 1, how: 'drop' });
+          const lowTraining = avg !== undefined && avg < line.min;
+          // 1.38: the ranked games average too (not for a rank won with one big day, which never needed one).
+          const gamesMin = how === 'day' ? undefined : holdGames(def);
+          const gamesAvg = lastAvg(recentGames, def.avgDays ?? MAX_AVG_DAYS);
+          const lowGames = gamesMin !== undefined && gamesAvg !== undefined && gamesAvg < gamesMin;
+          if (lowTraining || lowGames) {
+            events.push({ date, from: level, to: level - 1, how: 'drop', ...(lowTraining ? {} : { by: 'games' as const }) });
             level -= 1;
             since = date;
             how = 'drop';
@@ -311,12 +329,12 @@ export function seasonRanks(data: AppData, today: string): SeasonRank[] {
 
 /**
  * The line a rank is judged against on a day that's over, `days` days after you reached it, or undefined
- * when it's safe that day. A rank is safe for as long as it's judged on (`hold.days`); 1.22: one won with
+ * when it's safe that day. A rank is safe for its first days (`safeDays()`); 1.22: one won with
  * one big day (`oneDay`) only for 1 day. The first ranks can't be lost, but won with one big day they're
  * checked once, the next day, against the average that reaches them.
  */
 function checkLine(def: RankDef, oneDay: boolean, days: number): { days: number; min: number } | undefined {
-  if (def.hold.kind === 'below') return days >= (oneDay ? 1 : def.hold.days) ? { days: def.hold.days, min: def.hold.min } : undefined;
+  if (def.hold.kind === 'below') return days >= (oneDay ? 1 : safeDays(def)) ? { days: def.hold.days, min: def.hold.min } : undefined;
   if (oneDay && days >= 1 && def.avg !== undefined && def.avgDays) return { days: def.avgDays, min: def.avg };
   return undefined;
 }
@@ -330,6 +348,20 @@ export function rankCheck(r: SeasonRank): { days: number; min: number; avg?: num
   if (!line) return undefined;
   const days = r.oneDay ? Math.max(1, Math.min(line.days, r.recent.length)) : line.days;
   return { days, min: line.min, avg: lastAvg(r.recent, days) };
+}
+
+/** 1.38: the ranked games a day a rank needs to be kept (undefined when it needs none). */
+function holdGames(def: RankDef): number | undefined {
+  return def.hold.kind === 'below' ? def.hold.games : undefined;
+}
+
+/** 1.38: the ranked games average your rank is judged on and the line it must stay at (undefined when it needs none). */
+export function rankGamesCheck(r: SeasonRank): { days: number; min: number; avg?: number } | undefined {
+  const def = rankDef(r.level);
+  const min = r.oneDay ? undefined : holdGames(def);
+  if (min === undefined) return undefined;
+  const days = def.avgDays ?? MAX_AVG_DAYS;
+  return { days, min, avg: rankGamesAvg(r, days) };
 }
 
 export interface RankNow {
@@ -467,7 +499,8 @@ export function rankNotes(now: RankNow, before: RankNotifyState | undefined): { 
     const oneDay = now.rank?.oneDay && now.level > 1 ? 'Keep training tomorrow to hold on to it. ' : '';
     add({ title: `Ranked up to ${def.name}!`, body: oneDay + (p ? `Next up: ${p.next.name}.${ahead}` : 'The highest rank there is. Now hold on to it.') });
   } else if (now.level < prev.level) {
-    add({ title: `You dropped to ${def.name}`, body: `Train a little more to climb back to ${rankDef(now.level + 1).name}.` });
+    const games = now.rank?.events.at(-1)?.by === 'games';
+    add({ title: `You dropped to ${def.name}`, body: `${games ? 'Play more ranked games' : 'Train a little more'} to climb back to ${rankDef(now.level + 1).name}.` });
   } else {
     // Same rank: only steps higher than what was already told.
     const toldAvg = num(prev.avgStep);
@@ -513,8 +546,9 @@ export function holdText(r: RankDef): string {
   if (r.secret) return GODS_HOLD_TEXT;
   const below = rankDef(r.level - 1).name;
   if (r.hold.kind === 'locked') return r.level === 1 ? 'The lowest rank.' : "Can't be lost until the season ends.";
-  const { min, days } = r.hold;
-  const safe = `Safe for ${days === 1 ? 'the first day' : `the first ${days} days`} after you reach it.`;
+  const { min, days, games } = r.hold;
+  const kept = safeDays(r);
+  const safe = `Safe for ${kept === 1 ? 'the first day' : `the first ${kept} days`} after you reach it.`;
   if (days === 1) return `Drops to ${below} after any day with less than ${min} min of timed training. ${safe}`;
-  return `Drops to ${below} if ${avgName(days)} falls under ${min} min a day. ${safe}`;
+  return `Drops to ${below} if ${avgName(days)} falls under ${min} min${games !== undefined ? ` or ${games} ranked ${games === 1 ? 'game' : 'games'}` : ''} a day. ${safe}`;
 }

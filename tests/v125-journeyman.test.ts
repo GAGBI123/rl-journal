@@ -133,7 +133,7 @@ describe('Journeyman', () => {
 
   it('has its words in the rank list', () => {
     expect(reachText(rankDef(5))).toBe('40 min of timed training a day on average over 3 days in a row.');
-    expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 3 days after you reach it.');
+    expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 2 days after you reach it.');
   });
 
   it('has its own emblem: a compass medal (diamond coloured since 1.26)', () => {

@@ -93,7 +93,7 @@ describe('one big day is hidden', () => {
     expect(reachText(rankDef(6))).toBe('60 min of timed training and 3 ranked games a day on average over 7 days in a row.'); // 1.28
     for (const r of RANKS.filter((x) => x.avgGames === undefined)) expect(reachText(r)).not.toMatch(/ranked games/i);
     expect(holdText(rankDef(4))).toBe("Can't be lost until the season ends.");
-    expect(holdText(rankDef(6))).toBe('Drops to Journeyman if your 7-day average falls under 55 min a day. Safe for the first 7 days after you reach it.');
+    expect(holdText(rankDef(6))).toBe('Drops to Journeyman if your 7-day average falls under 55 min or 1 ranked game a day. Safe for the first 2 days after you reach it.');
   });
 
   it('the next-rank bar only follows the average', () => {

@@ -157,9 +157,12 @@ describe('the ranked games average', () => {
     expect(rankGamesAvg(rankOn(data, 7), 7)).toBeCloseTo(60 / 7);
   });
 
-  it('keeping a rank only needs training', () => {
+  it('keeping a rank needs fewer games than reaching it (1.38: at most 2 a day under)', () => {
     const { data, season } = week(75, 8);
-    for (let n = 8; n <= 20; n++) train(season, day(n), 70);
+    for (let n = 8; n <= 20; n++) {
+      train(season, day(n), 70);
+      games(data, season, day(n), 6);
+    }
     expect(rankOn(data, 21).level).toBe(7);
   });
 });

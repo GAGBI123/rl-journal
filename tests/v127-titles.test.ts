@@ -80,7 +80,7 @@ describe('the titles', () => {
 
   it('Warrior for 7 days in a row earns SEASON 20 WARRIOR, once the 7th day is over', () => {
     const { data, season } = setup();
-    days(data, season, 1, 7, 75, 8); // Warrior on day 7 (and safe for its first 7 days)
+    days(data, season, 1, 13, 75, 8); // Warrior from day 7
     const before = titleState(data, day(13)); // days 7–12: 6 in a row
     expect(before.titles).toEqual([]);
     expect(before.liveSeason).toBe(20);
@@ -99,7 +99,7 @@ describe('the titles', () => {
   it('needs the days in a row: 5 at Possessed or higher is not enough', () => {
     const { data, season } = setup();
     days(data, season, 1, 7, 145, 20); // Kami! with the average on day 7, then nothing: it drops a rank at a time
-    // End of each day: Kami! (day 7), Ascended (8–9), Possessed (10–11), Warrior (12–18), then lower.
+    // End of each day: Kami! (day 7), Ascended (8–9), Possessed (10–11), Warrior (12–13, 1.38), then lower.
     // 1.28: one big day is switched off, so this used to start with one big day of Kami! on day 1.
     const t = titleState(data, day(30)).titles;
     expect(texts(t)).toEqual(['SEASON 20 WARRIOR']);
@@ -109,7 +109,7 @@ describe('the titles', () => {
   it('keeps the titles of a season that is over, with its own number', () => {
     const data = createDefaultData();
     const a = createSeason(data, 20, '2026-01-01', 30);
-    for (let n = 0; n < 7; n++) {
+    for (let n = 0; n < 13; n++) {
       train(a, addDays('2026-01-01', n), 75);
       games(data, a, addDays('2026-01-01', n), 8);
     }
@@ -146,7 +146,7 @@ describe('the tester', () => {
 
   it("doesn't get a title twice when it's earned too", () => {
     const { data, season } = setup();
-    days(data, season, 1, 7, 75, 8);
+    days(data, season, 1, 13, 75, 8);
     data.profile = { name: TESTER };
     const t = titleState(data, day(14)).titles;
     expect(texts(t).filter((x) => x === 'SEASON 20 WARRIOR')).toHaveLength(1);

@@ -80,13 +80,13 @@ afterEach(() => {
 });
 
 describe('Journeyman can be lost', () => {
-  it('drops to Enthusiast when the 3-day average falls under 35, after its 3 safe days', () => {
+  it('drops to Enthusiast when the 3-day average falls under 35, after its 2 safe days (1.38)', () => {
     const { data } = journeyman();
     expect(at(data, 3).level).toBe(5);
-    expect(at(data, 6).level).toBe(5); // days 4 and 5 are safe, and day 6 isn't over yet
-    const r = at(data, 7);
+    expect(at(data, 5).level).toBe(5); // day 4 is safe, and day 5 isn't over yet
+    const r = at(data, 6);
     expect(r.level).toBe(4);
-    expect(r.events.at(-1)).toEqual({ date: day(6), from: 5, to: 4, how: 'drop' });
+    expect(r.events.at(-1)).toEqual({ date: day(5), from: 5, to: 4, how: 'drop' });
     expect(at(data, 40).level).toBe(4); // Enthusiast can't be lost
   });
 
@@ -101,11 +101,11 @@ describe('Journeyman can be lost', () => {
   });
 
   it('says so in the rank list and on the Ranks page', () => {
-    expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 3 days after you reach it.');
+    expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 2 days after you reach it.');
     const html = render(journeyman().data, 3, RanksPage);
     expect(html).toContain('40 min (needs 35)'); // the keep bar: 3-day average 40, keep line 35
     expect(html).toContain('Journeyman: your last 3 days; Passionate and Warrior: your last 7 days');
-    expect(html).toContain('3 days for Journeyman, 7 days for Passionate and Warrior');
+    expect(html).toContain('Journeyman, Passionate and Warrior are safe for the first 2 days');
   });
 });
 
@@ -150,7 +150,7 @@ describe('Possessed, Ascended and Kami! are secret', () => {
   it('holding one: nothing about when it drops', () => {
     const page = render(week(105, 12).data, 7, RanksPage); // Possessed
     expect(page).toContain(GODS_HOLD_TEXT);
-    for (const secret of ['needs 85', 'Holding strong', 'in danger', 'drop before']) expect(page).not.toContain(secret);
+    for (const secret of ['needs 85', 'needs 99', 'needs 10', 'Holding strong', 'in danger', 'drop before']) expect(page).not.toContain(secret);
   });
 
   it('the notifications never tell progress toward them', () => {

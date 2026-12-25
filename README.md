@@ -76,9 +76,9 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 - **10 ranks**, each with its own emblem: Not Invested, Casual, Rookie Trainer, Enthusiast, Journeyman, Passionate, Warrior, Possessed, Ascended and Kami!.
 - Climb with your **training average** (the last 3 days for Casual, Rookie Trainer, Enthusiast and Journeyman, the last 7 days for Passionate and Warrior). Reach a higher rank's average and you jump straight to it.
-- **Passionate** and **Warrior** also need an average of **ranked games** a day over those 7 days (Passionate: 3 a day, Warrior: 8 a day). Only ranked games the app logged from Rocket League count. Keeping a rank only needs training.
+- **Passionate** and **Warrior** also need an average of **ranked games** a day over those 7 days (Passionate: 3 a day, Warrior: 8 a day). Only ranked games the app logged from Rocket League count. To keep them, that average can't fall more than 2 games a day under it (Passionate: 1 a day, Warrior: 6 a day).
 - Only training timed with the **timer or stopwatch** (routine items run with their timer included) counts. Time typed in by hand doesn't.
-- The ranks up to Enthusiast can't be lost during a season. Journeyman, Passionate and Warrior drop one rank if your average falls more than 5 min a day under what they need (Journeyman: your last 3 days; Passionate and Warrior: your last 7 days). Never below Enthusiast. A rank you just reached is safe for as long as it's judged on (Journeyman: 3 days, Passionate and Warrior: 7).
+- The ranks up to Enthusiast can't be lost during a season. Journeyman, Passionate and Warrior drop one rank if your training average falls more than 5 min a day under what they need (Journeyman: your last 3 days; Passionate and Warrior: your last 7 days). Never below Enthusiast. A rank you just reached is safe for its first 2 days.
 - **Possessed, Ascended and Kami!**: if you want to enter the domain of the gods, you should figure out how to do so yourself!
 - Every new season starts **3 ranks below** where you finished.
 - The bar toward your next rank starts empty at the rank you have: with Passionate (60 min) it fills up over the 15 min left to Warrior (75 min). Every rank up starts a new bar. Toward Possessed, Ascended and Kami! only a bar with a % shows, once you're at least half way.

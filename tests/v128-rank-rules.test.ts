@@ -139,9 +139,12 @@ describe('the ranked games averages', () => {
     expect(at(week(105, 11).data, 7).level).toBe(7);
   });
 
-  it('keeping Passionate still only needs training', () => {
+  it('keeping Passionate needs 55 min and (1.38) 1 ranked game a day', () => {
     const { data, season } = week(60, 3);
-    for (let n = 8; n <= 30; n++) train(season, day(n), 55);
+    for (let n = 8; n <= 30; n++) {
+      train(season, day(n), 55);
+      games(data, season, day(n), 1);
+    }
     expect(at(data, 31).level).toBe(6);
   });
 
