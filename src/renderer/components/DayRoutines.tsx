@@ -97,7 +97,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
       void window.rlj.timerControl('finish');
       return;
     }
-    if (runningHere?.routine?.itemId === itemId && !done) {
+    if (runningHere?.routine?.itemId === itemId) {
       toast({ kind: 'info', title: 'Its timer is running', body: 'Finish it from the timer, or cancel the timer first.' });
       return;
     }
@@ -212,7 +212,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                   {act ? sectionLabel(data, act.sectionId) : ''}
                   {item.note ? ` · ${item.note}` : ''}
                   {st.outside ? <span className="ri-prior"> · {fmtItemValue(item, st.outside)} logged outside the routine</span> : null}
-                  {item.skips && !st.done ? <span className="ri-skipped"> · skipped, comes back at the end</span> : null}
+                  {item.skips && !st.done ? <span className="ri-skipped"> · {st.progress && st.remaining ? `${fmtItemValue(item, st.remaining)} to go` : 'skipped'}, comes back at the end</span> : null}
                 </div>
               </div>
               {act?.place && !st.done && !isLogging && <PlaceChip activity={act} onLoad={() => prepareTraining(act.id, true)} />}
@@ -248,7 +248,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                   <MonitorUp size={15} />
                 </button>
               )}
-              {!st.done &&
+              {(!st.done || live) &&
                 (live && isEnded(live) ? (
                   <>
                     <AddTimeButtons compact />

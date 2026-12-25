@@ -12,6 +12,7 @@ import {
   isCount,
   isCountUp,
   isEnded,
+  isReady,
   isRunning,
   logsBeforeNext,
   parseAddMinutes,
@@ -142,11 +143,13 @@ export class TimerService {
           this.events.onComplete({ timer: t, minutes: isCount(t) ? 0 : fullMinutes(t), early: false });
           return null;
         }
-        // Stop now and log the time done so far.
+        // Not started yet: there's nothing to log (cancel takes it away).
+        if (isReady(t)) return t;
+        // Stop now and log the time done so far (a routine moves on, also with nothing to log yet).
         const minutes = earlyMinutes(t, now);
         this.timer = null;
         this.changed();
-        if (minutes > 0) this.events.onComplete({ timer: t, minutes, early: true });
+        if (minutes > 0 || t.routine) this.events.onComplete({ timer: t, minutes, early: true });
         return null;
       }
       case 'cancel':

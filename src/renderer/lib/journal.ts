@@ -1703,6 +1703,12 @@ export function canSkipRoutineItem(day: Day, dr: DayRoutine, itemId: string) {
   return open.some((i) => i.id === itemId) && open.length > 1;
 }
 
+/** The routine comes back to this item once everything else in it is done. */
+function putLast(day: Day, dr: DayRoutine, item: DayRoutineItem) {
+  const states = routineItemStates(day);
+  item.skips = Math.max(0, ...dr.items.filter((i) => !states.get(i.id)?.done).map((i) => i.skips ?? 0)) + 1;
+}
+
 /**
  * Skip an item: it stays to do and the routine moves on; it comes back once everything else is done
  * (several skipped items in the order they were skipped). `trained` = minutes its timer already ran:
@@ -1712,13 +1718,10 @@ export function skipRoutineItem(day: Day, dayRoutineId: string, itemId: string, 
   const dr = findDayRoutine(day, dayRoutineId);
   const item = dr?.items.find((i) => i.id === itemId);
   if (!dr || !item || !canSkipRoutineItem(day, dr, itemId)) return undefined;
-  const states = routineItemStates(day);
-  const last = Math.max(0, ...dr.items.filter((i) => !states.get(i.id)?.done).map((i) => i.skips ?? 0));
-  item.skips = last + 1;
+  putLast(day, dr, item);
   const minutes = round2(Math.max(0, trained));
   if (minutes > 0 && itemMeasure(item) === 'time') {
-    item.loggedMinutes = round2((item.loggedMinutes ?? 0) + minutes);
-    addToDay(day, { activityId: item.activityId, measure: 'time', minutes, note: note ?? item.note }, true, { by, routineItemId: item.id });
+    logRoutineTime(day, item, minutes, note, by);
     // A stopwatch item counts as done with any time on it: this one stays to do until its stopwatch is stopped.
     if (itemKind(item) === 'stopwatch') item.separate = true;
   }
@@ -1746,23 +1749,44 @@ export function routineProgress(day: Day, dr: DayRoutine) {
  * Tick off a routine item and add it to the day. `value` (minutes, or a count for 'amount' items)
  * defaults to what's still missing, so work already on the day is never added again; a timer
  * passes what was actually done, a stopwatch item ticked by hand adds nothing.
+ * A training with less time than it asks for isn't done: its time is logged, the rest stays to do and
+ * the routine comes back to it at the end (like a skipped one).
  * Returns false if it was already done.
  */
 export function completeRoutineItem(day: Day, dayRoutineId: string, itemId: string, value?: number, note?: string, by: SessionSource = 'routine') {
-  const item = findDayRoutine(day, dayRoutineId)?.items.find((i) => i.id === itemId);
-  if (!item) return false;
+  const dr = findDayRoutine(day, dayRoutineId);
+  const item = dr?.items.find((i) => i.id === itemId);
+  if (!dr || !item) return false;
   const st = routineItemState(day, itemId);
   if (st.done) return false;
   const v = round2(Math.max(0, value ?? st.remaining));
+  if (itemKind(item) === 'time' && v < st.remaining) {
+    if (canSkipRoutineItem(day, dr, itemId)) putLast(day, dr, item);
+    if (v > 0) logRoutineTime(day, item, v, note, by);
+    return true;
+  }
   item.done = true;
   delete item.skips;
   if (itemMeasure(item) === 'amount') {
     item.loggedAmount = v;
     if (v > 0) addToDay(day, { activityId: item.activityId, measure: 'amount', amount: v, note: note ?? item.note }, true, { by, routineItemId: item.id });
   } else {
-    item.loggedMinutes = round2((item.loggedMinutes ?? 0) + v);
-    if (v > 0) addToDay(day, { activityId: item.activityId, measure: 'time', minutes: v, note: note ?? item.note }, true, { by, routineItemId: item.id });
+    logRoutineTime(day, item, v, note, by);
   }
+  return true;
+}
+
+/** Time trained for a routine item: on the day, and counted as the item's own. */
+function logRoutineTime(day: Day, item: DayRoutineItem, minutes: number, note: string | undefined, by: SessionSource) {
+  item.loggedMinutes = round2((item.loggedMinutes ?? 0) + minutes);
+  if (minutes > 0) addToDay(day, { activityId: item.activityId, measure: 'time', minutes, note: note ?? item.note }, true, { by, routineItemId: item.id });
+}
+
+/** More time for a training of a routine that's already done ("+5 min" before the next one). False = not in it (any more). */
+export function addRoutineTime(day: Day, dayRoutineId: string, itemId: string, minutes: number, note?: string, by: SessionSource = 'timer') {
+  const item = findDayRoutine(day, dayRoutineId)?.items.find((i) => i.id === itemId);
+  if (!item || itemMeasure(item) !== 'time') return false;
+  logRoutineTime(day, item, round2(Math.max(0, minutes)), note, by);
   return true;
 }
 

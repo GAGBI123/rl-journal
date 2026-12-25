@@ -60,6 +60,7 @@ const api = {
   onOverlaySkippable: on('overlay:skippable'),
   setOverlaySkippable: (on: boolean) => ipcRenderer.send('overlay:set-skippable', on),
   onRoutineSkip: on('routine:skip'),
+  onRoutineMore: on('routine:more'),
   onTimerState: on('timer:state'),
   onTimerComplete: on('timer:complete'),
   onOverlayHint: on('overlay:hint'),

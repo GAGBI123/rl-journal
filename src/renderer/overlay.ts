@@ -3,13 +3,26 @@
 // as "ready" until it's started; a countdown that reached 0 flashes at 0:00 until done is pressed.
 // Below the timer: a prompt (track this Free Play? · a training's map being loaded).
 import type { OverlayPrompt } from '../shared/prompt';
-import { displayMs, elapsedMs, fmtClock, fmtCount, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, type TimerState } from '../shared/timer';
+import { displayMs, elapsedMs, fmtClock, fmtCount, MORE_MINUTES, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, type TimerState } from '../shared/timer';
 
 const $ = (id: string) => document.getElementById(id)!;
 const PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
 
-const PLUS5 = '<span class="plus">+5</span>';
+const CHECK = '<svg viewBox="0 0 24 24"><path d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z"/></svg>';
+const PLUS5 = `<span class="plus">+${MORE_MINUTES}</span>`;
+/** What a button shows (only touched when it changes: a press can be on its way). */
+function face(id: string, html: string, title: string) {
+  const el = $(id);
+  if (el.dataset.face !== html) {
+    el.dataset.face = html;
+    el.innerHTML = html;
+  }
+  if (el.title !== title) {
+    el.title = title;
+    el.setAttribute('aria-label', title);
+  }
+}
 
 let timer: TimerState | null = null;
 /** The app says the routine item of this timer can be skipped. */
@@ -29,7 +42,15 @@ function render() {
   pill.classList.toggle('count', count);
   pill.classList.toggle('ended', ended);
   pill.classList.toggle('ready', ready);
-  $('toggle').classList.toggle('hidden', count);
+  // The next training of a routine waits: the one before it can get 5 more minutes first. That's the ✓ button while the
+  // next one isn't started yet (there's nothing to log), and the pause button of an amount (it has no clock).
+  const after = ready || count ? timer.after : undefined;
+  pill.classList.toggle('after', !!after);
+  $('toggle').classList.toggle('hidden', count && !after);
+  $('done').classList.toggle('hidden', ready && !after);
+  $('more').textContent = after ? `+${MORE_MINUTES}: ${MORE_MINUTES} more min of ${after.name}` : '';
+  $('more').classList.toggle('hidden', !after);
+  const moreTitle = after ? `${MORE_MINUTES} more minutes of ${after.name} first` : '';
   if (count) {
     pill.classList.remove('paused');
     pill.style.setProperty('--c', timer.color ?? '#3b82f6');
@@ -40,8 +61,8 @@ function render() {
     state.classList.add('sw');
     state.classList.remove('hidden');
     ($('bar') as HTMLDivElement).style.width = '0%';
-    $('done').title = 'Done: tick it off (and start the next item)';
-    $('done').setAttribute('aria-label', 'Done: tick it off');
+    face('done', CHECK, 'Done: tick it off (and start the next item)');
+    if (after) face('toggle', PLUS5, moreTitle);
     return;
   }
   if (ended) {
@@ -55,12 +76,9 @@ function render() {
     state.classList.remove('hidden');
     ($('bar') as HTMLDivElement).style.width = '100%';
     ($('bar') as HTMLDivElement).style.opacity = '1';
-    $('done').title = 'Log it';
-    $('done').setAttribute('aria-label', 'Log the finished timer');
+    face('done', CHECK, 'Log the finished timer');
     // ▶ becomes "+5": five more minutes (the pause shortcut does the same).
-    const add = $('toggle');
-    if (add.innerHTML !== PLUS5) add.innerHTML = PLUS5;
-    add.title = 'Add 5 more minutes';
+    face('toggle', PLUS5, 'Add 5 more minutes');
     return;
   }
   const running = isRunning(timer);
@@ -78,12 +96,9 @@ function render() {
   const pct = up ? 100 : Math.min(100, (elapsedMs(timer) / Math.max(1, timer.durationMs)) * 100);
   ($('bar') as HTMLDivElement).style.width = `${pct}%`;
   ($('bar') as HTMLDivElement).style.opacity = up ? '0.35' : '1';
-  $('done').title = up ? 'Stop and log the time' : 'Finish now and log the time so far';
-  $('done').setAttribute('aria-label', 'Stop and log the time');
-  const btn = $('toggle');
-  const icon = running ? PAUSE : PLAY;
-  if (btn.innerHTML !== icon) btn.innerHTML = icon;
-  btn.title = ready ? 'Start' : running ? 'Pause' : 'Resume';
+  if (after) face('done', PLUS5, moreTitle);
+  else face('done', CHECK, up ? 'Stop and log the time' : 'Finish now and log the time so far');
+  face('toggle', running ? PAUSE : PLAY, ready ? 'Start' : running ? 'Pause' : 'Resume');
 }
 
 const ICONS: Record<OverlayPrompt['tone'], string> = {

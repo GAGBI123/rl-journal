@@ -181,9 +181,10 @@ function syncHotkey() {
   // While the overlay asks something, the pause shortcut answers yes and the done shortcut no.
   const asking = !!overlay.getPrompt()?.accept && !hotkeysSuspended;
   const active = !!t && !hotkeysSuspended;
-  // A count (amount on the overlay) can't be paused: only the done shortcut is taken. On a finished
-  // countdown the pause shortcut adds 5 minutes (unless it's the same key as done).
-  const pausable = active && !isCount(t) && (!isEnded(t) || finishHotkey !== timerHotkey);
+  // A count (amount on the overlay) can't be paused: only the done shortcut is taken (and the pause shortcut for 5
+  // more minutes of the training before it). On a finished countdown the pause shortcut adds 5 minutes (unless it's
+  // the same key as done).
+  const pausable = active && (!isCount(t) || !!t.after) && (!isEnded(t) || finishHotkey !== timerHotkey);
   registeredHotkey = registerKey(pausable || asking ? timerHotkey : '', registeredHotkey, () => (overlay.getPrompt()?.accept ? answerPrompt(true, 'hotkey') : timerCommand('toggle', 'hotkey')));
   const fin = (active || asking) && (finishHotkey !== timerHotkey || !(pausable || asking)) ? finishHotkey : '';
   registeredFinish = registerKey(fin, registeredFinish, () => (overlay.getPrompt()?.accept ? answerPrompt(false, 'hotkey') : timerCommand('finish', 'hotkey')));
@@ -201,7 +202,7 @@ function padCommand(action: PadAction) {
   if (!t) return;
   if (action === 'skip') return void skipCommand('controller');
   if (action === 'pause') {
-    if (isCount(t)) return; // on a finished countdown it adds 5 minutes
+    if (isCount(t) && !t.after) return; // on a finished countdown it adds 5 minutes
     return void timerCommand('toggle', 'controller');
   }
   void timerCommand('finish', 'controller');
@@ -216,7 +217,7 @@ let foregroundReader: ForegroundReader | null | undefined;
 /** Made the first time it's needed (on Linux it connects to the X server). */
 function readForeground() {
   if (foregroundReader === undefined) {
-    foregroundReader = createForegroundReader(log);
+    foregroundReader = createForegroundReader(log, app.getPath('userData'));
     log('game focus', { available: !!foregroundReader });
   }
   return foregroundReader;
@@ -232,6 +233,7 @@ function syncAwayWatch() {
     clearInterval(awayPoll);
     awayPoll = null;
     away.reset();
+    foregroundReader?.rest?.();
   }
 }
 /** In the game or somewhere else (null = can't tell). The map picker is part of being in game. */
@@ -306,6 +308,14 @@ function checkHotkey(accel: string): 'ok' | 'taken' | 'invalid' {
 // A press can arrive twice (mouse down and click, or a click that also reached the window): ignore repeats.
 const lastCommand = new Map<TimerAction | 'skip', number>();
 
+/** 5 more minutes of the routine training before the one that's set up: the app window does it (it has the routine). */
+function moreCommand(action: TimerAction, source: TimerSource) {
+  log('routine more', { source });
+  overlay.flash(action);
+  send('routine:more', null);
+  return timer.get();
+}
+
 /** Skip the routine item of the running timer: the app window does it (it has the routine). */
 function skipCommand(source: TimerSource) {
   const now = Date.now();
@@ -320,7 +330,13 @@ function timerCommand(action: TimerAction, source: TimerSource) {
   const now = Date.now();
   if ((action === 'toggle' || action === 'finish' || isAddTime(action)) && now - (lastCommand.get(action) ?? 0) < 400) return timer.get();
   lastCommand.set(action, now);
-  const wasReady = isReady(timer.get());
+  const before = timer.get();
+  // The next training of a routine is waiting: done on one that isn't started (pause on an amount, which has no
+  // clock) = 5 more minutes of the one before it.
+  if (before && ((isReady(before) && action === 'finish') || (isCount(before) && action === 'toggle'))) {
+    return before.after ? moreCommand(action, source) : before;
+  }
+  const wasReady = isReady(before);
   const result = timer.control(action, source);
   if (wasReady) void timer.waitForGame(gameInBackground);
   if (source !== 'app') overlay.flash(action);
@@ -355,7 +371,12 @@ const overlay = new OverlayManager({
   hint: () => {
     // A question on the overlay uses the same shortcuts: say what they do there instead.
     if (overlay.getPrompt()?.accept) return '';
-    return [registeredHotkey && `${keyLabel(registeredHotkey)}: ${isReady(timer.get()) ? 'start' : isEnded(timer.get()) ? '+5 min' : 'pause'}`, registeredFinish && `${keyLabel(registeredFinish)}: done`]
+    const t = timer.get();
+    const ready = isReady(t);
+    const more = !!t?.after;
+    const pause = ready ? 'start' : isEnded(t) || (isCount(t) && more) ? '+5 min' : 'pause';
+    const done = !ready ? 'done' : more ? '+5 min' : '';
+    return [registeredHotkey && `${keyLabel(registeredHotkey)}: ${pause}`, registeredFinish && done && `${keyLabel(registeredFinish)}: ${done}`]
       .filter(Boolean)
       .join(' · ');
   },
@@ -862,6 +883,11 @@ app.whenReady().then(() => {
 // leave a half-copied map in the game folder.
 let mapsClosed: 'no' | 'closing' | 'yes' = 'no';
 let restarting = false;
+app.on('will-quit', () => {
+  if (awayPoll) clearInterval(awayPoll);
+  foregroundReader?.rest?.();
+});
+
 app.on('before-quit', (e) => {
   log('before-quit');
   quitting = true;

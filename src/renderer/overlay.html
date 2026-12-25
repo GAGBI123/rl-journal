@@ -210,6 +210,20 @@
         font-weight: 800;
         letter-spacing: -0.3px;
       }
+      /* The next training of a routine waits: the one before it can get 5 more minutes. */
+      .pill.after .bar {
+        display: none;
+      }
+      .more {
+        font-size: 11px;
+        font-weight: 600;
+        color: #ffd27a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .pill.ready.after #done,
+      .pill.count.after #toggle,
       .pill.ended #toggle {
         background: rgba(250, 178, 25, 0.22);
         border-color: rgba(250, 178, 25, 0.6);
@@ -338,6 +352,7 @@
         <div class="label"><span class="dot"></span><span id="label"></span></div>
         <div class="time"><span id="time">0:00</span><span class="state hidden" id="state">PAUSED</span></div>
         <div class="bar"><div id="bar" style="width: 0%"></div></div>
+        <div class="more hidden" id="more"></div>
         <div class="hint hidden" id="hint"></div>
       </div>
       <button id="toggle" title="Pause / resume" aria-label="Pause or resume the timer"></button>

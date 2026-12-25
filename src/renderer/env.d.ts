@@ -74,6 +74,7 @@ declare global {
       onOverlaySkippable(cb: (on: boolean) => void): () => void;
       setOverlaySkippable(on: boolean): void;
       onRoutineSkip(cb: () => void): () => void;
+      onRoutineMore(cb: () => void): () => void;
       /** What the overlay shows below the timer (null = nothing). */
       setOverlayPrompt(p: OverlayPrompt | null): Promise<void>;
       pressOverlayPrompt(yes: boolean): Promise<void>;

@@ -29,6 +29,10 @@ export interface TimerStart {
   follows?: 'freeplay';
   /** Set when the timer runs an item of a routine started on that day. */
   routine?: { dayRoutineId: string; itemId: string };
+  /** Set up by auto-next: the item of the same routine that was just done, to give it 5 more minutes first. */
+  after?: { itemId: string; name: string };
+  /** More time for a routine item that's already done: added to that item. */
+  extra?: boolean;
 }
 
 export interface TimerState extends TimerStart {
@@ -150,6 +154,9 @@ export type AddTimeAction = keyof typeof ADD_TIME_ACTIONS;
 export function isAddTime(action: unknown): action is AddTimeAction {
   return typeof action === 'string' && Object.prototype.hasOwnProperty.call(ADD_TIME_ACTIONS, action);
 }
+
+/** Minutes "+5" gives the training that was just done, before the routine's next one starts. */
+export const MORE_MINUTES = 5;
 
 /** Most minutes that can be added at once (typed in by the user). */
 export const ADD_TIME_MAX_MINUTES = 600;

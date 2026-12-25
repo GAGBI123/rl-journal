@@ -2,10 +2,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ListChecks, Pause, Play, Plus, SkipForward, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store';
-import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, parseAddMinutes, type TimerState } from '../../shared/timer';
+import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, MORE_MINUTES, parseAddMinutes, type TimerState } from '../../shared/timer';
 import { fmtMinutes } from '../lib/format';
 import { confirmDialog } from './ui';
-import { skippableTimer, skipRoutineItemNow } from '../lib/routineTimer';
+import { moreOfPrevious, skippableTimer, skipRoutineItemNow } from '../lib/routineTimer';
+
+/** While the next training of a routine waits: 5 more minutes of the one that was just done. */
+function MoreButton({ timer, onDone }: { timer: TimerState; onDone?: () => void }) {
+  if (!timer.after) return null;
+  return (
+    <button
+      className="btn small"
+      title={`Train ${timer.after.name} for ${MORE_MINUTES} more minutes first; ${timer.activityName} waits`}
+      onClick={async () => (await moreOfPrevious()) && onDone?.()}
+    >
+      <Plus size={14} /> {MORE_MINUTES} min {timer.after.name}
+    </button>
+  );
+}
 
 /** Skip the routine item this timer is for (when something else in the routine is still to do). */
 function SkipButton({ timer, onDone }: { timer: TimerState; onDone?: () => void }) {
@@ -242,6 +256,7 @@ function CountButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
       <button className="btn small primary" onClick={async () => (await actions.finish()) && onDone?.()}>
         <Check size={14} /> Done: {fmtCount(timer.amount)}
       </button>
+      <MoreButton timer={timer} onDone={onDone} />
       <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
         <X size={14} /> Take off the overlay
       </button>
@@ -274,6 +289,7 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
         <button className="btn small primary" onClick={actions.toggle}>
           <Play size={14} /> Start
         </button>
+        <MoreButton timer={timer} onDone={onDone} />
         <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
           <X size={14} /> Cancel
         </button>
@@ -289,11 +305,16 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
       <button
         className={`btn small ${up ? 'primary' : ''}`}
         onClick={async () => (await actions.finish()) && onDone?.()}
-        title={doneSoFar ? undefined : 'Less than a minute so far'}
+        title={!doneSoFar ? 'Less than a minute so far' : timer.routine && !timer.extra && !up ? 'Logs the time so far. The rest stays to do: the routine comes back to it at the end' : undefined}
       >
         <Check size={14} /> {up ? 'Stop & log' : 'Finish now'}
         {doneSoFar ? ` (${fmtMinutes(doneSoFar)})` : ''}
       </button>
+      {!up && (
+        <button className="btn small ghost" onClick={() => window.rlj.timerControl('add5')} title="Give this training 5 more minutes">
+          <Plus size={14} /> 5 min
+        </button>
+      )}
       <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
         <X size={14} /> Cancel
       </button>

@@ -89,7 +89,9 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
 - Start it on any day: it shows as a checklist. Tick items off, or press **Start** to run their timers. With **Auto-next** on, the next item is set up as soon as one is done (its [map](#maps) too), so you can stay in game and press start when you're ready.
 - Each completed item adds its time or amount to the day like any other entry.
+- **5 more minutes:** when a training is done and the next one waits, press **+5** (on the overlay, the timer, or with the done shortcut) to train the last one 5 more minutes first. The time is added to it.
 - **Skip** a training for now (on the routine, the timer or the overlay): the routine goes on, and comes back to what you skipped once the rest is done, in order.
+- A training counts as done once it has all its time. Finish or skip it earlier and the time so far is logged, and the routine comes back for the rest at the end.
 - Whatever you log that day for an item's activity counts towards it, before or after you add the routine: items you already did are ticked off, partly done ones show what's left, and if you did more, the item shows what you really did. Ticking an item only adds what's still missing, so nothing is counted twice.
 
 ### Maps
@@ -214,7 +216,7 @@ This program will not transfer any information to other networked systems unless
 - **Season dates:** when you add a season (and update checks are on), the app downloads the Rocket League season calendar (`seasons.json`) from this GitHub repository, so it knows about new seasons. Nothing is sent.
 - **App icon:** a picture you pick as the app icon is copied into your data folder. On Windows the app also points its own shortcuts (desktop, Start menu, taskbar pins) at it; *Default icon* undoes that.
 - **Game config:** the app changes Rocket League's `TAStatsAPI.ini` / `DefaultStatsAPI.ini` when you click **Enable Stats API**, and keeps a backup of the original file. If a game update turns it off again, the app turns it back on while automatic logging is on.
-- **Window in front and controllers:** to pause the timer while you're out of the game, the app checks which program's window is in front (its name; on Linux, for games started through Proton, also the window's title). With controller shortcuts set, it reads your controllers' buttons while a timer runs (on Linux, for the extra buttons of a GameSir Tarantula 8K, directly from the controller; it changes nothing on it). Neither is saved or sent anywhere.
+- **Window in front and controllers:** to pause the timer while you're out of the game, the app checks which program's window is in front (its name; on Linux, for games started through Proton, also the window's title; on KDE Plasma it asks KDE, which only answers whether it's Rocket League). With controller shortcuts set, it reads your controllers' buttons while a timer runs (on Linux, for the extra buttons of a GameSir Tarantula 8K, directly from the controller; it changes nothing on it). Neither is saved or sent anywhere.
 - **Maps:** loading a map replaces one file of your Rocket League install, `Labs_Underpass_P.upk`, and only when you load a map or start a training that has one. The original is kept in your data folder. Nothing is downloaded or uploaded.
 
 ## Credits

@@ -2,11 +2,19 @@
 // you're out of the game. Only the front window's program is looked at (no input, nothing in the game).
 // Windows: GetForegroundWindow → its process's exe. Linux: the X server's _NET_ACTIVE_WINDOW (the game runs
 // under XWayland / X11 through Proton) → its WM_CLASS, its title when that's a Proton window, or its process.
+// KDE Plasma on Wayland: KWin says it (kwinFocus.ts), because the X server doesn't know a game that runs as a
+// native Wayland window (Proton's Wayland mode) or inside gamescope.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { onKWinWayland, watchKWin, type KWinWatcher } from './kwinFocus';
 
 export type Foreground = 'game' | 'self' | 'other';
-export type ForegroundReader = () => Foreground | null;
+export interface ForegroundReader {
+  (): Foreground | null;
+  /** Not needed for now (no timer): stop anything that runs for it. The next read starts it again. */
+  rest?: () => void;
+}
+type Log = (...args: unknown[]) => void;
 
 const GAME_EXE = /^rocketleague\.exe$/i;
 const GAME_CLASS = /rocketleague|steam_app_252950/i;
@@ -22,7 +30,8 @@ export function isGameWindow(wmClass: string, title: () => string): true | null 
   return PROTON_CLASS.test(wmClass) && /^\s*rocket\s?league\b/i.test(title()) ? true : null;
 }
 
-export function createForegroundReader(log: (...args: unknown[]) => void): ForegroundReader | null {
+/** `dir` = a folder of the app's own (for the script KWin gets). */
+export function createForegroundReader(log: Log, dir: string): ForegroundReader | null {
   // Tests: the answer comes from a file ("game", "self" or "other").
   const fake = process.env.RLJ_FAKE_FOREGROUND;
   if (fake) {
@@ -37,11 +46,53 @@ export function createForegroundReader(log: (...args: unknown[]) => void): Foreg
   }
   try {
     if (process.platform === 'win32') return windowsReader();
-    if (process.platform === 'linux') return x11Reader();
   } catch (err) {
     log('game focus unavailable', String((err as Error)?.message ?? err));
   }
-  return null;
+  return process.platform === 'linux' ? linuxReader(log, dir) : null;
+}
+
+function linuxReader(log: Log, dir: string): ForegroundReader | null {
+  let x11: ForegroundReader | null = null;
+  try {
+    x11 = x11Reader();
+  } catch (err) {
+    log('game focus: no X server', String((err as Error)?.message ?? err));
+  }
+  if (!onKWinWayland(process.env)) return x11;
+
+  let kwin: KWinWatcher | null = null;
+  let failed = false;
+  const reader: ForegroundReader = () => {
+    if (!kwin && !failed) {
+      try {
+        kwin = watchKWin(path.join(dir, 'kwin-focus.js'));
+        log('game focus: asking KWin');
+      } catch (err) {
+        failed = true;
+        log('game focus: KWin unavailable', String((err as Error)?.message ?? err));
+      }
+    }
+    const front = kwin?.read();
+    if (!front) return x11?.() ?? null;
+    if (front.kind === 'other' && front.pid && isGameProcess(front.pid)) return 'game';
+    return front.kind;
+  };
+  reader.rest = () => {
+    kwin?.close();
+    kwin = null;
+    failed = false;
+  };
+  return reader;
+}
+
+/** Linux: is this process Rocket League? (Not known when its launcher is a Flatpak: it has its own process numbers.) */
+function isGameProcess(pid: number) {
+  try {
+    return /rocketleague\.exe/i.test(readFileSync(`/proc/${pid}/cmdline`, 'latin1'));
+  } catch {
+    return false;
+  }
 }
 
 function windowsReader(): ForegroundReader {
@@ -120,6 +171,7 @@ function x11Reader(): ForegroundReader | null {
     return a;
   };
   const ACTIVE = atom('_NET_ACTIVE_WINDOW');
+  const CLIENTS = atom('_NET_CLIENT_LIST');
   const PID = atom('_NET_WM_PID');
   const WM_NAME = 39;
   const WM_CLASS = 67;
@@ -137,27 +189,33 @@ function x11Reader(): ForegroundReader | null {
       free(reply);
     }
   };
-  const isGameProcess = (pid: number) => {
-    try {
-      return /rocketleague\.exe/i.test(readFileSync(`/proc/${pid}/cmdline`, 'latin1'));
-    } catch {
-      return false;
-    }
-  };
-
-  return () => {
-    if (xcb_connection_has_error(conn)) return null;
-    const active = property(root, ACTIVE, 1);
-    if (!active) return null;
-    const win = active.length >= 4 ? active.readUInt32LE(0) : 0;
-    // None: a native Wayland window (or nothing) is in front.
-    if (!win) return 'other';
-    // (The game's process can't be looked up when the launcher is a Flatpak: it has its own process numbers.)
+  const kindOf = (win: number): Foreground => {
     const cls = property(win, WM_CLASS, 64)?.toString('latin1') ?? '';
     if (isGameWindow(cls, () => property(win, WM_NAME, 64)?.toString('latin1') ?? '')) return 'game';
     const pidProp = PID ? property(win, PID, 1) : null;
     const pid = pidProp && pidProp.length >= 4 ? pidProp.readUInt32LE(0) : 0;
     if (pid === process.pid) return 'self';
     return pid && isGameProcess(pid) ? 'game' : 'other';
+  };
+  const hasGameWindow = () => {
+    const list = CLIENTS ? property(root, CLIENTS, 256) : null;
+    for (let i = 0; list && i + 4 <= list.length; i += 4) if (kindOf(list.readUInt32LE(i)) === 'game') return true;
+    return false;
+  };
+
+  // On a Wayland desktop the game can be a window the X server doesn't have. Until it was seen here, anything else in
+  // front says nothing about the game (null), so a timer doesn't wait for a game that is never "in front".
+  const wayland = process.env.XDG_SESSION_TYPE === 'wayland' || !!process.env.WAYLAND_DISPLAY;
+  let known = !wayland;
+  return () => {
+    if (xcb_connection_has_error(conn)) return null;
+    const active = property(root, ACTIVE, 1);
+    if (!active) return null;
+    const win = active.length >= 4 ? active.readUInt32LE(0) : 0;
+    // None: a native Wayland window (or nothing) is in front.
+    const front = win ? kindOf(win) : 'other';
+    if (front === 'game') known = true;
+    if (!known) known = hasGameWindow();
+    return known ? front : null;
   };
 }
