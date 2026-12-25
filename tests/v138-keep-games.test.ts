@@ -1,5 +1,5 @@
 // 1.38: from Passionate up a rank also drops when the 7-day ranked games average falls more than 2 a day under what
-// reaches it, and Possessed / Ascended / Kami! are kept with 99 / 113 / 121 min a day.
+// reaches it, and Possessed / Ascended / Kami! are kept with 95 / 110 / 120 min a day (1.38.2).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -81,9 +81,9 @@ describe('keeping the top 5 ranks', () => {
       ['Journeyman', 35, undefined],
       ['Passionate', 55, 1],
       ['Warrior', 70, 6],
-      ['Possessed', 99, 10],
-      ['Ascended', 113, 13],
-      ['Kami!', 121, 18],
+      ['Possessed', 95, 10],
+      ['Ascended', 110, 13],
+      ['Kami!', 120, 18],
     ]);
     for (const r of RANKS) if (r.avgGames !== undefined) expect((r.hold as any).games).toBe(r.avgGames - 2);
   });
@@ -104,11 +104,11 @@ describe('keeping the top 5 ranks', () => {
     expect(rankGamesCheck(r)).toBeUndefined();
   });
 
-  it('Possessed holds at 99 min and 10 games, drops at 98 min or 9 games', () => {
-    expect(at(after([105, 12], 99, 10).data, 21).level).toBe(8);
-    const training = at(after([105, 12], 98, 12).data, 21).events.at(-1)!;
+  it('Possessed holds at 95 min and 10 games, drops at 94 min or 9 games', () => {
+    expect(at(after([105, 12], 95, 10).data, 21).level).toBe(8);
+    const training = at(after([105, 12], 94, 12).data, 21).events.at(-1)!;
     expect(training).toEqual({ date: day(9), from: 8, to: 7, how: 'drop' });
-    const ranked = at(after([105, 12], 99, 9).data, 21).events.at(-1)!;
+    const ranked = at(after([105, 12], 95, 9).data, 21).events.at(-1)!;
     expect([ranked.from, ranked.to, ranked.by]).toEqual([8, 7, 'games']);
   });
 

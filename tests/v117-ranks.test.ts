@@ -247,9 +247,9 @@ describe('keeping a rank', () => {
     const { data, season } = setup();
     train(season, day(1), 120);
     games(data, season, day(1), 17);
-    train(season, day(2), 99); // 1.38: Possessed is kept with 99 min a day (was 85)
-    train(season, day(3), 99);
-    train(season, day(4), 94);
+    train(season, day(2), 95); // 1.38.2: Possessed is kept with 95 min a day (was 85)
+    train(season, day(3), 95);
+    train(season, day(4), 90);
     expect(levelOn(data, day(4))).toBe(8);
     const r = seasonRanks(data, day(5))[0];
     expect(r.level).toBe(7);
@@ -275,7 +275,7 @@ describe('keeping a rank', () => {
     expect(levelOn(data, day(3))).toBe(7);
   });
 
-  it('judges Ascended on the last 2 days: holds at 113 min, drops at 112 (1.38)', () => {
+  it('judges Ascended on the last 2 days: holds at 110 min, drops at 109 (1.38.2)', () => {
     const ascended = (minutes: number) => {
       const { data, season } = setup();
       train(season, day(1), 120);
@@ -286,8 +286,8 @@ describe('keeping a rank', () => {
       }
       return seasonRanks(data, day(20))[0];
     };
-    expect(ascended(113).level).toBe(9);
-    const dropped = ascended(112);
+    expect(ascended(110).level).toBe(9);
+    const dropped = ascended(109);
     expect(dropped.level).toBe(8);
     expect(dropped.events.at(-1)).toEqual({ date: day(3), from: 9, to: 8, how: 'drop' });
   });
@@ -298,13 +298,13 @@ describe('keeping a rank', () => {
       train(season, day(1), 120);
       games(data, season, day(1), 22);
       for (let n = 2; n <= 30; n++) {
-        train(season, day(n), n === 11 ? bad : 121); // 1.38: 121 min (was 100)
+        train(season, day(n), n === 11 ? bad : 120); // 1.38.2: 120 min (was 100)
         games(data, season, day(n), 15);
       }
       return seasonRanks(data, day(30))[0];
     };
-    expect(kami(121).level).toBe(10);
-    const dropped = kami(120);
+    expect(kami(120).level).toBe(10);
+    const dropped = kami(119);
     expect(dropped.level).toBe(9);
     expect(dropped.events.at(-1)).toEqual({ date: day(11), from: 10, to: 9, how: 'drop' });
   });
@@ -324,7 +324,7 @@ describe('keeping a rank', () => {
     for (let n = 2; n <= 8; n++) train(season, day(n), 170);
     for (let n = 2; n <= 9; n++) games(data, season, day(n), 20); // 1.24: Kami! also needs 20 ranked games a day on average
     train(season, day(9), 50);
-    // Day 9 is under 121 min, so Kami! drops; but the 7-day average is still over 145, so it's back.
+    // Day 9 is under 120 min, so Kami! drops; but the 7-day average is still over 145, so it's back.
     const r = seasonRanks(data, day(10))[0];
     expect(r.level).toBe(10);
     expect(r.events.slice(1)).toEqual([

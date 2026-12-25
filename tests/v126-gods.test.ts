@@ -150,7 +150,7 @@ describe('Possessed, Ascended and Kami! are secret', () => {
   it('holding one: nothing about when it drops', () => {
     const page = render(week(105, 12).data, 7, RanksPage); // Possessed
     expect(page).toContain(GODS_HOLD_TEXT);
-    for (const secret of ['needs 85', 'needs 99', 'needs 10', 'Holding strong', 'in danger', 'drop before']) expect(page).not.toContain(secret);
+    for (const secret of ['needs 85', 'needs 95', 'needs 10', 'Holding strong', 'in danger', 'drop before']) expect(page).not.toContain(secret);
   });
 
   it('the notifications never tell progress toward them', () => {

@@ -26,8 +26,8 @@
 // 1.37 (owner's wish): Possessed 105 min (was 90), Ascended 125 (was 100), Kami! 145 (was 120); keeping them is
 // unchanged. The bar toward each of the three shows from 50 % (only the bar and its %, never the averages).
 // 1.38 (owner's wish): from Passionate up a rank also drops when the 7-day ranked games average falls more than 2 a day
-// under what reaches it (`hold.games`), and Possessed / Ascended / Kami! are kept with 99 / 113 / 121 min (were 85 /
-// 90 / 100: raised by the same share as their averages in 1.37). Journeyman, Passionate and Warrior are only safe for 2
+// under what reaches it (`hold.games`), and Possessed / Ascended / Kami! are kept with 95 / 110 / 120 min (1.38.2;
+// were 85 / 90 / 100, and 99 / 113 / 121 in 1.38.1). Journeyman, Passionate and Warrior are only safe for 2
 // days after you reach them (`hold.safe`; was 3 / 7 / 7), still judged on the same 3- and 7-day averages.
 import type { AppData, AppNotification, Entry, RankNotifyState, Season } from '../../shared/model';
 import { addDays, diffDays } from './dates';
@@ -81,9 +81,9 @@ export const RANKS: RankDef[] = [
   { level: 5, name: 'Journeyman', tagline: 'On the road to greatness.', avg: 40, avgDays: 3, dayMinutes: 80, dayGames: 13, hold: { kind: 'below', min: 35, days: 3, safe: 2 }, colors: ['#b9f2ff', '#2f7fb5', '#ffffff'] },
   { level: 6, name: 'Passionate', tagline: 'Fired up, every single day.', avg: 60, avgDays: 7, avgGames: 3, dayMinutes: 85, dayGames: 15, hold: { kind: 'below', min: 55, days: 7, safe: 2, games: 1 }, colors: ['#ffa94d', '#c62d1f', '#fff1c1'] },
   { level: 7, name: 'Warrior', tagline: 'The hours keep stacking.', avg: 75, avgDays: 7, avgGames: 8, dayMinutes: 90, dayGames: 16, hold: { kind: 'below', min: 70, days: 7, safe: 2, games: 6 }, colors: ['#8fd8ff', '#1f5fae', '#eef9ff'] },
-  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 105, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 99, days: 2, games: 10 }, secret: true, barFrom: 0.5, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
-  { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 125, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 113, days: 2, games: 13 }, secret: true, barFrom: 0.5, colors: ['#fff3b8', '#d39200', '#ffffff'] },
-  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 145, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 121, days: 1, games: 18 }, secret: true, barFrom: 0.5, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
+  { level: 8, name: 'Possessed', tagline: 'Something has taken over.', avg: 105, avgDays: 7, avgGames: 12, dayMinutes: 120, dayGames: 17, hold: { kind: 'below', min: 95, days: 2, games: 10 }, secret: true, barFrom: 0.5, colors: ['#ff2a3d', '#1a0207', '#ffb3b3'] },
+  { level: 9, name: 'Ascended', tagline: 'Beyond the ceiling.', avg: 125, avgDays: 7, avgGames: 15, dayMinutes: 120, dayGames: 20, hold: { kind: 'below', min: 110, days: 2, games: 13 }, secret: true, barFrom: 0.5, colors: ['#fff3b8', '#d39200', '#ffffff'] },
+  { level: 10, name: 'Kami!', tagline: 'A Rocket League deity.', avg: 145, avgDays: 7, avgGames: 20, dayMinutes: 120, dayGames: 22, hold: { kind: 'below', min: 120, days: 1, games: 18 }, secret: true, barFrom: 0.5, colors: ['#ff4d4d', '#6e000e', '#ffd75e'] },
 ];
 
 export const TOP_LEVEL = RANKS.length;
