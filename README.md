@@ -71,19 +71,20 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Your **profile picture** and **name**. The picture also shows in the top-right corner; click it to open your profile.
 - **Training hours per activity** (Free play, Dribbling, …), all time or per season, with totals: hours trained, days trained, hours per training day and your most trained activity.
 - Your **rank** (emblem and name) next to your name.
-- **Titles**: the ranked reward titles you earned (like *SEASON 21 GRINDER*); pick one to show under your name.
+- **Titles**: the ranked reward titles you earned (like *SEASON 21 WARRIOR*); pick one to show under your name.
 
 ### Ranks
 
-- **10 ranks**, each with its own emblem: Not Invested, Casual, Rookie Trainer, Enthusiast, Journeyman, Passionate, Grinder, Possessed, Ascended and Kami!.
-- Climb with your **training average** (the last 3 days for Casual, Rookie Trainer, Enthusiast and Journeyman, the last 7 days for Passionate and Grinder). Reach a higher rank's average and you jump straight to it.
-- **Passionate** and **Grinder** also need an average of **ranked games** a day over those 7 days (Passionate: 3 a day, Grinder: 8 a day). Only ranked games the app logged from Rocket League count. Keeping a rank only needs training.
+- **10 ranks**, each with its own emblem: Not Invested, Casual, Rookie Trainer, Enthusiast, Journeyman, Passionate, Warrior, Possessed, Ascended and Kami!.
+- Climb with your **training average** (the last 3 days for Casual, Rookie Trainer, Enthusiast and Journeyman, the last 7 days for Passionate and Warrior). Reach a higher rank's average and you jump straight to it.
+- **Passionate** and **Warrior** also need an average of **ranked games** a day over those 7 days (Passionate: 3 a day, Warrior: 8 a day). Only ranked games the app logged from Rocket League count. To keep them, that average can't fall more than 2 games a day under it (Passionate: 1 a day, Warrior: 6 a day).
 - Only training timed with the **timer or stopwatch** (routine items run with their timer included) counts. Time typed in by hand doesn't.
-- The ranks up to Enthusiast can't be lost during a season. Journeyman, Passionate and Grinder drop one rank if your average falls more than 5 min a day under what they need (Journeyman: your last 3 days; Passionate and Grinder: your last 7 days). Never below Enthusiast. A rank you just reached is safe for as long as it's judged on (Journeyman: 3 days, Passionate and Grinder: 7).
+- The ranks up to Enthusiast can't be lost during a season. Journeyman, Passionate and Warrior drop one rank if your training average falls more than 5 min a day under what they need (Journeyman: your last 3 days; Passionate and Warrior: your last 7 days). Never below Enthusiast. A rank you just reached is safe for its first 2 days.
 - **Possessed, Ascended and Kami!**: if you want to enter the domain of the gods, you should figure out how to do so yourself!
 - Every new season starts **3 ranks below** where you finished.
+- The bar toward your next rank starts empty at the rank you have: with Passionate (60 min) it fills up over the 15 min left to Warrior (75 min). Every rank up starts a new bar. Toward Possessed, Ascended and Kami! only a bar with a % shows, once you're at least half way. Once you're Kami!, a bar shows what you need to stay there.
 - The **Ranks** page shows your rank, what the next rank needs, how to keep yours, every rank and your rank history per season. You get a message when you rank up or drop.
-- **Ranked reward titles**: hold Grinder, Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn its title for that season, like *SEASON 21 GRINDER*, each rank in its own colour. A "New item" screen shows your name with your new title; show it on your Profile.
+- **Ranked reward titles**: hold Warrior, Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn its title for that season, like *SEASON 21 WARRIOR*, each rank in its own colour. A "New item" screen shows your name with your new title; show it on your Profile.
 
 ### Training routines
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
@@ -130,6 +131,7 @@ RL Journal uses Rocket League's official [Stats API](https://www.rocketleague.co
 - **Honor Duels** are logged separately, with their own wins and losses. Duels you only watch (two others in your lobby) are not logged.
 - It works out which account you're playing on by itself, so it handles **multiple accounts** with no setup. The top bar shows *Game connected · your account*.
 - Training, workshop maps and offline games are never logged as games, and Free Play only if you say yes to tracking it. **Matches that never got going** (cancelled before kickoff, e.g. because a player didn't join) aren't logged either: no touches, no goals and no time on the clock means no game.
+- **Keep score against your friends:** choose who you played in a private match (on the day page or the **Friends** page), and the app remembers that player for the next games. Played a whole session with someone? Choose them once for all of that day's private matches, or set **Playing against now** before you start. The **Friends** page lists your wins and losses against each friend, with the goals and every game. You can also count games the app didn't log.
 - Private matches are logged too. In **Settings → Games & logging → Private matches** you can keep them out of your wins, losses and win rates (they still count as games), or not log them at all.
 - Win/loss tracking can be switched off separately for regular games and for Honor Duels.
 - You get a notification for each logged game.

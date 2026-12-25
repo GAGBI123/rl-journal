@@ -1,5 +1,5 @@
 // 1.27 (owner's wish): the "New item" screen for a ranked reward title, laid out like the owner's picture of
-// the one in Rocket League but in the title's own colours: NEW ITEM, "TITLE: SEASON 21 GRINDER", a ribbon, your
+// the one in Rocket League but in the title's own colours: NEW ITEM, "TITLE: SEASON 21 WARRIOR", a ribbon, your
 // name over the title on a player banner, and Equip now / OK / OK to all. Waits while the rank-up screen
 // is open. Escape = OK.
 import { useEffect, useRef } from 'react';

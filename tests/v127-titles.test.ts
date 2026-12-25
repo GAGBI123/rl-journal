@@ -1,8 +1,8 @@
-// 1.27 (owner's wish): ranked reward titles like Rocket League's season titles ("SEASON 20 GRINDER"; 1.27.1: "SEASON", not "S"): hold Grinder,
+// 1.27 (owner's wish): ranked reward titles like Rocket League's season titles ("SEASON 20 WARRIOR"; 1.27.1: "SEASON", not "S"): hold Warrior,
 // Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn that title for
 // that season. Shown on the Profile (pick one to show under your name), announced with a "New item" screen.
 // The profile name "Ascènd!" gets all four straight away.
-// 1.28: Grinder needs 8 ranked games a day on average (was 5), and one big day is switched off.
+// 1.28: Warrior needs 8 ranked games a day on average (was 5), and one big day is switched off.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -72,51 +72,51 @@ afterEach(() => {
 
 describe('the titles', () => {
   it('name the season and the rank, each rank in its own colour', () => {
-    expect(TITLE_LEVELS.map((l) => rankDef(l).name)).toEqual(['Grinder', 'Possessed', 'Ascended', 'Kami!']);
-    expect(titleText(21, 7)).toBe('SEASON 21 GRINDER');
+    expect(TITLE_LEVELS.map((l) => rankDef(l).name)).toEqual(['Warrior', 'Possessed', 'Ascended', 'Kami!']);
+    expect(titleText(21, 7)).toBe('SEASON 21 WARRIOR');
     expect(titleText(21, 10)).toBe('SEASON 21 KAMI!');
     expect(new Set(TITLE_LEVELS.map((l) => TITLE_COLORS[l])).size).toBe(4);
   });
 
-  it('Grinder for 7 days in a row earns SEASON 20 GRINDER, once the 7th day is over', () => {
+  it('Warrior for 7 days in a row earns SEASON 20 WARRIOR, once the 7th day is over', () => {
     const { data, season } = setup();
-    days(data, season, 1, 7, 75, 8); // Grinder on day 7 (and safe for its first 7 days)
+    days(data, season, 1, 13, 75, 8); // Warrior from day 7
     const before = titleState(data, day(13)); // days 7–12: 6 in a row
     expect(before.titles).toEqual([]);
     expect(before.liveSeason).toBe(20);
     expect(before.runs[7]).toBe(6);
     expect(before.runs[8]).toBe(0);
-    expect(titleState(data, day(14)).titles).toEqual([{ id: `${season.id}:7`, level: 7, season: 20, seasonId: season.id, date: day(13), text: 'SEASON 20 GRINDER' }]);
+    expect(titleState(data, day(14)).titles).toEqual([{ id: `${season.id}:7`, level: 7, season: 20, seasonId: season.id, date: day(13), text: 'SEASON 20 WARRIOR' }]);
   });
 
   it('a higher rank counts too: 7 days at Kami! earn all four', () => {
     const { data, season } = setup();
-    days(data, season, 1, 13, 120, 20); // Kami! from day 7
-    expect(texts(titleState(data, day(14)).titles)).toEqual(['SEASON 20 KAMI!', 'SEASON 20 ASCENDED', 'SEASON 20 POSSESSED', 'SEASON 20 GRINDER']);
+    days(data, season, 1, 13, 145, 20); // Kami! from day 7
+    expect(texts(titleState(data, day(14)).titles)).toEqual(['SEASON 20 KAMI!', 'SEASON 20 ASCENDED', 'SEASON 20 POSSESSED', 'SEASON 20 WARRIOR']);
     expect(titleState(data, day(14)).runs).toEqual({});
   });
 
   it('needs the days in a row: 5 at Possessed or higher is not enough', () => {
     const { data, season } = setup();
-    days(data, season, 1, 7, 120, 20); // Kami! with the average on day 7, then nothing: it drops a rank at a time
-    // End of each day: Kami! (day 7), Ascended (8–9), Possessed (10–11), Grinder (12–18), then lower.
+    days(data, season, 1, 7, 145, 20); // Kami! with the average on day 7, then nothing: it drops a rank at a time
+    // End of each day: Kami! (day 7), Ascended (8–9), Possessed (10–11), Warrior (12–13, 1.38), then lower.
     // 1.28: one big day is switched off, so this used to start with one big day of Kami! on day 1.
     const t = titleState(data, day(30)).titles;
-    expect(texts(t)).toEqual(['SEASON 20 GRINDER']);
+    expect(texts(t)).toEqual(['SEASON 20 WARRIOR']);
     expect(t[0].date).toBe(day(13));
   });
 
   it('keeps the titles of a season that is over, with its own number', () => {
     const data = createDefaultData();
     const a = createSeason(data, 20, '2026-01-01', 30);
-    for (let n = 0; n < 7; n++) {
+    for (let n = 0; n < 13; n++) {
       train(a, addDays('2026-01-01', n), 75);
       games(data, a, addDays('2026-01-01', n), 8);
     }
     a.status = 'closed';
     createSeason(data, 21, '2026-02-01', 60);
     const s = titleState(data, '2026-02-03');
-    expect(texts(s.titles)).toEqual(['SEASON 20 GRINDER']);
+    expect(texts(s.titles)).toEqual(['SEASON 20 WARRIOR']);
     expect(s.titles[0].date).toBe('2026-01-13');
     expect(s.liveSeason).toBe(21);
   });
@@ -127,7 +127,7 @@ describe('the tester', () => {
     const { data } = setup();
     data.profile = { name: TESTER };
     const t = titleState(data, day(1)).titles;
-    expect(texts(t)).toEqual(['SEASON 20 KAMI!', 'SEASON 20 ASCENDED', 'SEASON 20 POSSESSED', 'SEASON 20 GRINDER']);
+    expect(texts(t)).toEqual(['SEASON 20 KAMI!', 'SEASON 20 ASCENDED', 'SEASON 20 POSSESSED', 'SEASON 20 WARRIOR']);
     expect(t.map((x) => x.id)).toEqual(['tester:10', 'tester:9', 'tester:8', 'tester:7']);
   });
 
@@ -141,16 +141,16 @@ describe('the tester', () => {
   it('with no season yet, the titles carry the season going on in Rocket League', () => {
     const data = createDefaultData();
     data.profile = { name: TESTER };
-    expect(titleState(data, '2026-12-22').titles[3].text).toMatch(/^SEASON \d+ GRINDER$/);
+    expect(titleState(data, '2026-12-22').titles[3].text).toMatch(/^SEASON \d+ WARRIOR$/);
   });
 
   it("doesn't get a title twice when it's earned too", () => {
     const { data, season } = setup();
-    days(data, season, 1, 7, 75, 8);
+    days(data, season, 1, 13, 75, 8);
     data.profile = { name: TESTER };
     const t = titleState(data, day(14)).titles;
-    expect(texts(t).filter((x) => x === 'SEASON 20 GRINDER')).toHaveLength(1);
-    expect(t.find((x) => x.text === 'SEASON 20 GRINDER')!.id).toBe(`${season.id}:7`);
+    expect(texts(t).filter((x) => x === 'SEASON 20 WARRIOR')).toHaveLength(1);
+    expect(t.find((x) => x.text === 'SEASON 20 WARRIOR')!.id).toBe(`${season.id}:7`);
   });
 });
 
@@ -203,14 +203,14 @@ describe('the "New item" screen', () => {
   });
 
   it('goes through the titles waiting one by one, or all at once', () => {
-    const grinder: PlayerTitle = { id: 'tester:7', level: 7, season: 20, text: 'SEASON 20 GRINDER' };
+    const warrior: PlayerTitle = { id: 'tester:7', level: 7, season: 20, text: 'SEASON 20 WARRIOR' };
     useStore.setState({ titleQueue: [] });
-    useStore.getState().showTitles([grinder, kami()]);
-    useStore.getState().showTitles([grinder]); // already waiting
+    useStore.getState().showTitles([warrior, kami()]);
+    useStore.getState().showTitles([warrior]); // already waiting
     expect(useStore.getState().titleQueue.map((t) => t.id)).toEqual(['tester:7', 'tester:10']);
     useStore.getState().closeTitle();
     expect(useStore.getState().titleQueue.map((t) => t.id)).toEqual(['tester:10']);
-    useStore.getState().showTitles([grinder]);
+    useStore.getState().showTitles([warrior]);
     useStore.getState().closeTitle(true);
     expect(useStore.getState().titleQueue).toEqual([]);
   });
@@ -223,7 +223,7 @@ describe('the Profile page', () => {
     const html = render(data, 1, ProfilePage);
     expect(html).toContain('Titles');
     expect(html).toContain('4 earned');
-    for (const t of ['SEASON 20 KAMI!', 'SEASON 20 ASCENDED', 'SEASON 20 POSSESSED', 'SEASON 20 GRINDER']) expect(html).toContain(t);
+    for (const t of ['SEASON 20 KAMI!', 'SEASON 20 ASCENDED', 'SEASON 20 POSSESSED', 'SEASON 20 WARRIOR']) expect(html).toContain(t);
     expect(html).toContain('class="profile-title"');
     expect(html).toContain('Tester title');
     expect(html).not.toContain('title-tile locked');
@@ -234,8 +234,8 @@ describe('the Profile page', () => {
     days(data, season, 1, 3, 30, 0); // Enthusiast
     const html = render(data, 3, ProfilePage);
     expect(html.split('title-tile locked').length - 1).toBe(4);
-    expect(html).toContain('SEASON 20 GRINDER');
-    expect(html).toContain('7 days in a row at Grinder');
+    expect(html).toContain('SEASON 20 WARRIOR');
+    expect(html).toContain('7 days in a row at Warrior');
     expect(html).not.toContain('class="profile-title"');
   });
 });

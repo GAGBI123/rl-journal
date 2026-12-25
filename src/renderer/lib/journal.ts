@@ -3,6 +3,7 @@ import { cleanCombo } from '../../shared/pad';
 import {
   DATA_VERSION,
   clampOverlayScale,
+  cleanFriends,
   cleanProfile,
   OVERLAY_SIZE_PCT,
   type Activity,
@@ -163,6 +164,9 @@ export function normalizeData(raw: any): AppData {
   // 1.15: profile name + picture.
   const profile = cleanProfile(raw.profile);
   if (profile) data.profile = profile;
+  // 1.32: friends you play private matches against.
+  const friends = cleanFriends(raw.friends);
+  if (friends.length) data.friends = friends;
   for (const k of REMOVED_SETTINGS) delete (data.settings as any)[k];
   // 1.21: what the notifications last said about your rank: dropped if it's not readable.
   const rn = (data.settings as any).rankNotify;
@@ -172,6 +176,13 @@ export function normalizeData(raw: any): AppData {
   if (ts !== undefined) {
     if (Array.isArray(ts)) data.settings.titlesSeen = ts.filter((x: unknown) => typeof x === 'string');
     else delete data.settings.titlesSeen;
+  }
+  // 1.33: who private matches are played against now: dropped if it's not readable.
+  const fs = data.settings.friendSession as any;
+  if (fs !== undefined) {
+    const ids = Array.isArray(fs?.friendIds) ? fs.friendIds.filter((id: unknown) => friends.some((f) => f.id === id)) : [];
+    if (ids.length && typeof fs.date === 'string') data.settings.friendSession = { friendIds: ids, date: fs.date };
+    else delete data.settings.friendSession;
   }
   // 1.7: private matches are logged unless the user turns that off (they were ignored by default before).
   const rev = typeof raw.settings?.settingsRev === 'number' ? raw.settings.settingsRev : 0;
@@ -282,6 +293,13 @@ export function normalizeData(raw: any): AppData {
   }
   for (const m of data.matches) {
     if (m && typeof m === 'object' && (typeof m.note !== 'string' || !m.note.trim())) delete m.note;
+    if (m && typeof m === 'object' && m.friendIds !== undefined) {
+      const kept = Array.isArray(m.friendIds) ? m.friendIds.filter((id) => friends.some((f) => f.id === id)) : [];
+      // A game whose friends are all gone can be chosen again; [] (nobody on the list) stays.
+      if (kept.length || (Array.isArray(m.friendIds) && !m.friendIds.length)) m.friendIds = kept;
+      else delete m.friendIds;
+    }
+    if (m && typeof m === 'object' && m.opponents !== undefined && !Array.isArray(m.opponents)) delete m.opponents;
   }
   if (fromVersion < 2) migrateToV2(data);
   ensureActivityOrder(data);

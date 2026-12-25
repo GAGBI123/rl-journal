@@ -36,7 +36,7 @@ function announce(n: AppNotification | undefined) {
     title: n.title,
     body: n.body,
     kind: n.kind === 'error' ? 'error' : n.kind === 'sync' ? 'success' : 'info',
-    view: n.target?.dayId ? { name: 'day', seasonId: n.target.seasonId, dayId: n.target.dayId } : undefined,
+    view: n.page ? { name: n.page } : n.target?.dayId ? { name: 'day', seasonId: n.target.seasonId, dayId: n.target.dayId } : undefined,
   });
   if (data.settings.systemNotifications && (n.kind === 'sync' || n.kind === 'error')) {
     window.rlj.notify({ title: n.title, body: n.body });

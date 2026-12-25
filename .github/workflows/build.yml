@@ -144,7 +144,7 @@ jobs:
       - name: Free Play tracking, overlay, shortcuts, away pause and controller in a KDE Wayland session
         run: |
           docker run --rm --privileged -v "$PWD:/work" -w /work cachyos/cachyos:latest bash -c '
-            pacman -Syu --noconfirm --needed kwin xorg-xwayland xorg-xwininfo xorg-xprop xdotool xterm nodejs npm dbus gtk3 nss alsa-lib libxss libnotify imagemagick spectacle ttf-dejavu mesa libcap procps-ng python 2>&1 | tail -3
+            pacman -Syu --noconfirm --needed kwin xorg-xwayland xorg-xwininfo xorg-xprop xdotool xterm foot nodejs npm dbus gtk3 nss alsa-lib libxss libnotify imagemagick spectacle ttf-dejavu mesa libcap procps-ng python 2>&1 | tail -3
             pacman -Q kwin xorg-xwayland mesa
             bash scripts/ci-cachyos.sh app/RL-Journal-x86_64.AppImage cachyos-shots'
 

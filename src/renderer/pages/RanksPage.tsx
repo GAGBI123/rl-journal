@@ -2,7 +2,7 @@
 // 1.18: averages over 3 / 7 days to climb, 7 / 2 / 1 days to keep; no "rank X of 9" numbers.
 // 1.19: click your emblem to see the rank-up screen again.
 // 1.23 (owner's wish): one big day still works but is hidden: this page only shows the average rules.
-// 1.24: from Grinder up the next rank also shows its ranked games average (1.28: from Passionate up).
+// 1.24: from Warrior up the next rank also shows its ranked games average (1.28: from Passionate up).
 // 1.25: Journeyman between Enthusiast and Passionate; the help text names its ranks from RANKS.
 // 1.26 (owner's wish): Possessed, Ascended and Kami! are secret: no numbers for them anywhere on this page.
 import { useMemo } from 'react';
@@ -15,15 +15,20 @@ import {
   RANKS,
   SEASON_RESET,
   TOP_LEVEL,
+  climbShare,
   fmtAvg,
   fmtGames,
   holdText,
+  nextRankProgress,
   rankAvg,
   rankCheck,
   rankDef,
   rankGamesAvg,
+  rankGamesCheck,
   rankNow,
   reachText,
+  safeDays,
+  secretBarPct,
   wonWithBigDay,
   type RankDef,
   type RankEvent,
@@ -52,7 +57,7 @@ const THREE_DAY = OPEN.filter((r) => r.avgDays === 3);
 const SEVEN_DAY = OPEN.filter((r) => r.avgDays === 7);
 /** 1.26: the open ranks that can drop… */
 const DROPPING = OPEN.filter((r) => r.hold.kind === 'below');
-/** …by the days they're judged on, in rank order (Journeyman: 3; Passionate and Grinder: 7). */
+/** …by the days they're judged on, in rank order (Journeyman: 3; Passionate and Warrior: 7). */
 const DROP_GROUPS: { days: number; ranks: RankDef[] }[] = [];
 for (const r of DROPPING) {
   const days = r.hold.kind === 'below' ? r.hold.days : 0;
@@ -62,8 +67,9 @@ for (const r of DROPPING) {
 }
 const lastDays = (days: number) => (days === 1 ? 'every single day' : `your last ${days} days`);
 
-function Bar(props: { value: number; max: number; mark?: number }) {
-  const pct = Math.min(100, (Math.max(0, props.value) / Math.max(1, props.max)) * 100);
+/** `from`: where the bar starts (1.34: what the rank you hold needs, so the next rank gets a new bar). */
+function Bar(props: { value: number; max: number; mark?: number; from?: number }) {
+  const pct = climbShare(props.value, props.from, Math.max(1, props.max)) * 100;
   return (
     <div className={`rank-bar ${props.value >= props.max ? 'done' : ''}`}>
       <div style={{ width: `${pct}%` }} />
@@ -82,10 +88,13 @@ function holdState(def: RankDef, rank: SeasonRank | undefined, today: string, li
   if (!rank || !live) return { kind: 'locked' as const };
   if (def.hold.kind === 'locked') return rank.oneDay && rank.level > 1 ? { kind: 'check' as const, on: addDays(rank.since, 1) } : { kind: 'locked' as const };
   // 1.22: a rank won with one big day is only safe for 1 day.
-  const safeFrom = addDays(rank.since, rank.oneDay ? 1 : def.hold.days);
+  const safeFrom = addDays(rank.since, rank.oneDay ? 1 : safeDays(def));
   if (today < safeFrom) return { kind: 'safe' as const, safeFrom };
   const check = rankCheck(rank);
-  if (check?.avg !== undefined && check.avg < check.min) return { kind: 'warn' as const };
+  if (check?.avg !== undefined && check.avg < check.min) return { kind: 'warn' as const, by: 'training' as const };
+  // 1.38: or too few ranked games.
+  const games = rankGamesCheck(rank);
+  if (games?.avg !== undefined && games.avg < games.min) return { kind: 'warn' as const, by: 'games' as const };
   return { kind: 'ok' as const };
 }
 
@@ -94,7 +103,7 @@ const avgLabel = (days: number) => (days === 1 ? 'Timed training today' : days =
 
 function eventText(e: RankEvent) {
   const to = rankDef(e.to).name;
-  if (e.how === 'drop') return { title: `Dropped to ${to}`, how: 'training fell under the line' };
+  if (e.how === 'drop') return { title: `Dropped to ${to}`, how: e.by === 'games' ? 'ranked games fell under the line' : 'training fell under the line' };
   // 1.23: one big day is hidden, so a rank won that way just says "timed training".
   // 1.26: nor how a secret rank was reached.
   return { title: `Ranked up to ${to}`, how: e.how === 'avg' && !rankDef(e.to).secret ? `${rankDef(e.to).avgDays}-day average` : 'timed training' };
@@ -115,13 +124,17 @@ export function RanksPage() {
   const past = [...now.all].reverse();
   const avg7 = rank ? rankAvg(rank, 7) : undefined;
   const nextDays = next?.avgDays ?? 7;
+  // 1.37: a secret rank's bar, from 50 % on.
+  const near = secretBarPct(nextRankProgress(now));
   const nextAvg = rank ? rankAvg(rank, nextDays) : undefined;
-  // 1.24: Grinder and up also need an average of ranked games (1.28: Passionate too).
+  // 1.24: Warrior and up also need an average of ranked games (1.28: Passionate too).
   const nextGames = rank && next?.avgGames !== undefined ? rankGamesAvg(rank, nextDays) : undefined;
   const gamesRanks = OPEN.filter((r) => r.avgGames !== undefined);
   // What your rank is judged on (1.22: with one big day early in a season, the days it has so far).
   const check = rank ? rankCheck(rank) : undefined;
   const holdAvg = check?.avg;
+  // 1.38: from Passionate up, ranked games too.
+  const gamesCheck = rank ? rankGamesCheck(rank) : undefined;
   const holdLabel = avgLabel(check?.days ?? (def.hold.kind === 'below' ? def.hold.days : 7));
 
   return (
@@ -211,15 +224,26 @@ export function RanksPage() {
               </div>
             ) : next?.secret ? (
               // 1.26: a secret rank's averages aren't shown.
-              <div className="row" style={{ gap: 12, marginTop: 10 }}>
-                <RankEmblem level={next.level} size={46} />
-                <div>
-                  <div className="rank-next-name" style={rkStyle(next)}>
-                    {next.name}
+              <>
+                <div className="row" style={{ gap: 12, marginTop: 10 }}>
+                  <RankEmblem level={next.level} size={46} />
+                  <div>
+                    <div className="rank-next-name" style={rkStyle(next)}>
+                      {next.name}
+                    </div>
+                    <div className="muted small">{GODS_TEXT}</div>
                   </div>
-                  <div className="muted small">{GODS_TEXT}</div>
                 </div>
-              </div>
+                {near !== undefined && (
+                  <div className="rank-progress" style={rkStyle(next)}>
+                    <div className="rank-progress-head">
+                      <span>Your progress</span>
+                      <b>{near}%</b>
+                    </div>
+                    <Bar value={near} max={100} />
+                  </div>
+                )}
+              </>
             ) : next ? (
               <>
                 <div className="row" style={{ gap: 12, marginTop: 10 }} title={reachText(next)}>
@@ -241,7 +265,7 @@ export function RanksPage() {
                     <b>{nextAvg !== undefined ? `${Math.floor(nextAvg)} / ${next.avg} min a day` : `${next.avg} min a day`}</b>
                   </div>
                   {nextAvg !== undefined ? (
-                    <Bar value={Math.floor(nextAvg)} max={next.avg ?? 1} />
+                    <Bar value={Math.floor(nextAvg)} max={next.avg ?? 1} from={def.avg} />
                   ) : (
                     <div className="muted small">
                       Starts counting on day {nextDays} of the season ({formatDate(addDays(season.startDate, nextDays - 1))}).
@@ -255,7 +279,7 @@ export function RanksPage() {
                       <b>{nextGames !== undefined ? `${fmtGames(nextGames)} / ${next.avgGames} games a day` : `${next.avgGames} games a day`}</b>
                     </div>
                     {nextGames !== undefined ? (
-                      <Bar value={Number(fmtGames(nextGames))} max={next.avgGames} />
+                      <Bar value={Number(fmtGames(nextGames))} max={next.avgGames} from={def.avgGames} />
                     ) : (
                       <div className="muted small">
                         Starts counting on day {nextDays} of the season ({formatDate(addDays(season.startDate, nextDays - 1))}).
@@ -278,23 +302,38 @@ export function RanksPage() {
             <div className="small" style={{ marginTop: 8 }}>
               {holdText(def)}
             </div>
-            {def.hold.kind !== 'locked' && !def.secret && now.live && (
+            {def.hold.kind !== 'locked' && (!def.secret || def.showHold) && now.live && (
               <>
                 <div className="rank-progress" style={rkStyle(def)}>
                   <div className="rank-progress-head">
                     <span>{holdLabel}</span>
                     <b>{holdAvg !== undefined ? `${Math.floor(holdAvg)} min (needs ${def.hold.min})` : `needs ${def.hold.min} min`}</b>
                   </div>
-                  <Bar value={Math.floor(holdAvg ?? 0)} max={def.avg ?? def.hold.min} mark={def.hold.min} />
+                  <Bar value={Math.floor(holdAvg ?? 0)} max={def.showHold ? def.hold.min : (def.avg ?? def.hold.min)} mark={def.showHold ? undefined : def.hold.min} />
                 </div>
+                {gamesCheck && (
+                  <div className="rank-progress" style={rkStyle(def)}>
+                    <div className="rank-progress-head">
+                      <span>Ranked games a day ({gamesCheck.days}-day average)</span>
+                      <b>{gamesCheck.avg !== undefined ? `${fmtGames(gamesCheck.avg)} (needs ${gamesCheck.min})` : `needs ${gamesCheck.min}`}</b>
+                    </div>
+                    <Bar value={Number(fmtGames(gamesCheck.avg ?? 0))} max={def.showHold ? gamesCheck.min : (def.avgGames ?? gamesCheck.min)} mark={def.showHold ? undefined : gamesCheck.min} />
+                  </div>
+                )}
                 <div className="muted small" style={{ marginTop: 8 }}>
-                  {hold.kind === 'safe'
+                  {def.showHold // 1.39: Kami! is judged on every single day
+                    ? 'Fill both bars before the day is over to keep your rank.'
+                    : hold.kind === 'safe'
                     ? rank?.oneDay
                       ? `${def.name} can't drop before ${formatDate(hold.safeFrom)}. From the end of that day it drops to ${rankDef(def.level - 1).name} if your average is under ${def.hold.min} min a day.`
-                      : `${def.name} is safe for ${def.hold.days === 1 ? 'the first day' : `the first ${def.hold.days} days`} after you reach it: it can't drop before ${formatDate(hold.safeFrom)}.`
+                      : `${def.name} is safe for ${safeDays(def) === 1 ? 'the first day' : `the first ${safeDays(def)} days`} after you reach it: it can't drop before ${formatDate(hold.safeFrom)}.`
                     : hold.kind === 'warn'
-                      ? 'Your average is under the line. Train more today to stay where you are (today only counts against you once it is over).'
-                      : 'Your average is above the line. Keep it up!'}
+                      ? hold.by === 'games'
+                        ? 'Your ranked games average is under the line. Play more ranked games today to stay where you are (today only counts against you once it is over).'
+                        : 'Your average is under the line. Train more today to stay where you are (today only counts against you once it is over).'
+                      : gamesCheck
+                        ? 'You are above the line. Keep it up!'
+                        : 'Your average is above the line. Keep it up!'}
                 </div>
               </>
             )}
@@ -456,17 +495,16 @@ export function RanksPage() {
             <li>
               {names(gamesRanks)} also {gamesRanks.length > 1 ? 'need' : 'needs'} an <b>average of ranked games</b> a day over the same 7 days (
               {gamesRanks.map((r) => `${r.name}: ${r.avgGames} a day`).join(', ')}). Only ranked games the app logged from Rocket League count, not games you type in.
-              Keeping a rank only needs training.
+              To keep {gamesRanks.length > 1 ? 'them' : 'it'}, that average can't fall more than 2 games a day under what the rank needs.
             </li>
           )}
           <li>
-            Ranks up to {LAST_LOCKED.name} can't be lost during a season. {names(DROPPING)} drop one rank if your average falls more than 5 min a day under what they need (
+            Ranks up to {LAST_LOCKED.name} can't be lost during a season. {names(DROPPING)} drop one rank if your training average falls more than 5 min a day under what they need (
             {DROP_GROUPS.map((g) => `${names(g.ranks)}: ${lastDays(g.days)}`).join('; ')}; the exact numbers are in the list above). Once you're down to {LAST_LOCKED.name} you
             stay there.
           </li>
           <li>
-            A rank you reach is safe for as long as it's judged on:{' '}
-            {DROP_GROUPS.map((g) => `${g.days} ${g.days === 1 ? 'day' : 'days'} for ${names(g.ranks)}`).join(', ')}. The day you're on only counts against you once it's over.
+            {names(DROPPING)} are safe for the first {safeDays(FIRST_DROP)} days after you reach them. The day you're on only counts against you once it's over.
           </li>
           {SECRET.length > 0 && (
             <li>

@@ -1,5 +1,5 @@
-// 1.27 (owner's wish): ranked reward titles, like the season titles in Rocket League ("SEASON 21 GRINDER").
-// Hold Grinder, Possessed, Ascended or Kami! (or any rank above it) for 7 days in a row in a season and you
+// 1.27 (owner's wish): ranked reward titles, like the season titles in Rocket League ("SEASON 21 WARRIOR").
+// Hold Warrior, Possessed, Ascended or Kami! (or any rank above it) for 7 days in a row in a season and you
 // earn that rank's title for that season: "SEASON <number> <RANK>" (1.27.1, owner's wish: "SEASON", not "S"), each rank in its own colour. Worked out
 // from the rank history like the ranks themselves; only what you show (`profile.title`) and which titles were
 // already announced (`settings.titlesSeen`) are saved. A day counts once it's over (until then a rank can
@@ -10,7 +10,7 @@ import { currentSeason, seasonCalendar } from '../../shared/rlSeasons';
 import { addDays } from './dates';
 import { rankDef, rankNow } from './ranks';
 
-/** The ranks with a title: Grinder, Possessed, Ascended and Kami!. */
+/** The ranks with a title: Warrior, Possessed, Ascended and Kami!. */
 export const TITLE_LEVELS = [7, 8, 9, 10];
 /** Days in a row at the rank (or higher) that earn its title. */
 export const TITLE_DAYS = 7;
@@ -29,11 +29,11 @@ export interface PlayerTitle {
   seasonId?: string;
   /** The day that made it 7 in a row (unset for the tester's titles). */
   date?: string;
-  /** "SEASON 21 GRINDER". */
+  /** "SEASON 21 WARRIOR". */
   text: string;
 }
 
-/** "SEASON 21 GRINDER", "SEASON 21 KAMI!". */
+/** "SEASON 21 WARRIOR", "SEASON 21 KAMI!". */
 export function titleText(season: number, level: number) {
   return `SEASON ${season} ${rankDef(level).name.toUpperCase()}`;
 }

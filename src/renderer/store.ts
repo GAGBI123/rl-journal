@@ -19,6 +19,7 @@ export type View =
   | { name: 'maps' }
   | { name: 'profile' }
   | { name: 'ranks' }
+  | { name: 'friends' }
   | { name: 'accounts' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'about' };

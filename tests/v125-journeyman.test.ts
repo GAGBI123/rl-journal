@@ -122,7 +122,7 @@ describe('Journeyman', () => {
   it('a season that ends at Journeyman: the next one starts at Casual', () => {
     const data = createDefaultData();
     const a = createSeason(data, 20, '2026-01-01', 5);
-    for (const d of ['2026-01-01', '2026-01-02', '2026-01-03']) train(a, d, 40);
+    for (const d of ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05']) train(a, d, 40); // 1.38: only safe for 2 days, so keep training
     a.status = 'closed';
     createSeason(data, 21, '2026-02-01', 60);
     expect(rankNow(data, '2026-02-03').all.map((r) => [r.start, r.level])).toEqual([
@@ -133,7 +133,7 @@ describe('Journeyman', () => {
 
   it('has its words in the rank list', () => {
     expect(reachText(rankDef(5))).toBe('40 min of timed training a day on average over 3 days in a row.');
-    expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 3 days after you reach it.');
+    expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 2 days after you reach it.');
   });
 
   it('has its own emblem: a compass medal (diamond coloured since 1.26)', () => {
@@ -167,7 +167,7 @@ describe('what the notifications last said, after the update', () => {
   });
 
   it('moves up one place from Passionate up, so holding Passionate is not told as a rank up', () => {
-    expect(normalizeData(file(2, 6)).settings.rankNotify?.level).toBe(7); // Grinder stays Grinder
+    expect(normalizeData(file(2, 6)).settings.rankNotify?.level).toBe(7); // Warrior stays Warrior
     expect(normalizeData(file(2, 5)).settings.rankNotify?.level).toBe(6); // Passionate stays Passionate
     expect(normalizeData(file(2, 4)).settings.rankNotify?.level).toBe(4); // Enthusiast stays Enthusiast
   });

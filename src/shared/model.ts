@@ -215,6 +215,10 @@ export interface MatchRecord {
   overtime?: boolean;
   /** The user's note about this game. */
   note?: string;
+  /** 1.32, private matches: the players on the other team. */
+  opponents?: LocalPlayer[];
+  /** 1.32, private matches: the friends it was played against (missing = not chosen yet, [] = nobody on the list). */
+  friendIds?: string[];
   source: 'game';
 }
 
@@ -229,7 +233,7 @@ export interface AppNotification {
   /** Optional navigation target. */
   target?: { seasonId: string; dayId?: string };
   /** 1.21: a page to open instead (1.27: or the Profile, for a new title). */
-  page?: 'ranks' | 'profile';
+  page?: 'ranks' | 'profile' | 'friends';
 }
 
 /**
@@ -269,6 +273,8 @@ export interface Settings {
   rankNotify?: RankNotifyState;
   /** 1.27: ids of the ranked reward titles already announced (the "New item" screen), so none is shown twice. */
   titlesSeen?: string[];
+  /** 1.33: who the user is playing private matches against now; only for games of that day (`date`). */
+  friendSession?: { friendIds: string[]; date: string };
   closeToTray: boolean;
   /** Start when the user logs in (Windows and Linux). */
   startWithWindows: boolean;
@@ -432,6 +438,44 @@ export interface AppData {
   settings: Settings;
   /** 1.15: the Profile page (a name and a picture). Missing until the user sets one. */
   profile?: Profile;
+  /** 1.32: friends you play private matches against (Friends page). */
+  friends?: Friend[];
+}
+
+/** 1.32: a friend you keep score against in private matches. */
+export interface Friend {
+  id: string;
+  name: string;
+  /** Platform ids seen in games against them, so their next games are recognized. */
+  primaryIds: string[];
+  /** Wins / losses against them counted by hand (games the app didn't log). */
+  extraWins?: number;
+  extraLosses?: number;
+  createdAt: string;
+}
+
+export const FRIEND_NAME_MAX = 40;
+
+/** Clean friends list from a file: only ones with an id and a name. */
+export function cleanFriends(raw: unknown): Friend[] {
+  if (!Array.isArray(raw)) return [];
+  const count = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n >= 1 ? Math.floor(n) : undefined);
+  const out: Friend[] = [];
+  for (const f of raw) {
+    if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !f.id || typeof f.name !== 'string' || !f.name.trim()) continue;
+    if (out.some((x) => x.id === f.id)) continue;
+    const extraWins = count(f.extraWins);
+    const extraLosses = count(f.extraLosses);
+    out.push({
+      id: f.id,
+      name: f.name.trim().slice(0, FRIEND_NAME_MAX),
+      primaryIds: Array.isArray(f.primaryIds) ? f.primaryIds.filter((x: unknown) => typeof x === 'string') : [],
+      ...(extraWins ? { extraWins } : {}),
+      ...(extraLosses ? { extraLosses } : {}),
+      createdAt: typeof f.createdAt === 'string' ? f.createdAt : new Date().toISOString(),
+    });
+  }
+  return out;
 }
 
 /** The player's profile (Profile page). */

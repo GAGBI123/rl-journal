@@ -6,6 +6,8 @@
 # - The game (a stand-in fullscreen window with the class and title Proton gives it) reports Free Play: after a minute
 #   the offer must be on the overlay, above the game, and the pause shortcut must accept it.
 # - The stopwatch must pause when another window is in front, and go on when the game is back.
+# - On KDE Wayland (with foot installed) the same with the game as a native Wayland window, as in Proton's Wayland mode:
+#   the X server doesn't know that window, KWin has to say it.
 # Usage: ci-freeplay-check.sh <AppImage> <folder for screenshots>. SHOT = command that takes a screenshot to $1.
 set -u
 appimage="$(readlink -f "$1")"
@@ -39,6 +41,7 @@ grep -q 'PacketSendRate=[1-9]' "$ini" || fail "the game's ini still has the Stat
 # The game: its process, its fullscreen window, and what it reports. It's in front of the journal's window.
 bash -c 'exec -a RocketLeague.exe sleep 600' &
 xterm -class steam_app_default -T 'Rocket League (64-bit, DX11, Cooked)' -bg darkgreen -fullscreen -e 'sleep 600' &
+xgame=$!
 rl=""
 for _ in $(seq 1 30); do rl="$(window '^Rocket League \(64')"; [ -n "$rl" ] && break; sleep 0.5; done
 [ -n "$rl" ] || fail "no stand-in game window"
@@ -70,6 +73,30 @@ xdotool windowactivate "$rl"
 has 8 'timer resumed {"source":"away"}' || fail "the stopwatch didn't go on when the game was back"
 sleep 1
 shot 4-back
+
+if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v foot > /dev/null; then
+  grep -qF 'game focus: asking KWin' "$log" || fail "KWin isn't asked which window is in front"
+  count() { grep -cF -- "timer $1 {\"source\":\"away\"}" "$log"; }
+  # times <seconds> <paused|resumed> <how often by now>
+  times() { for _ in $(seq 1 $(($1 * 4))); do [ "$(count "$2")" = "$3" ] && return 0; sleep 0.25; done; return 1; }
+  paused="$(count paused)" resumed="$(count resumed)"
+  kill "$xgame"
+  times 8 paused $((paused + 1)) || fail "the stopwatch didn't pause when the game's window was gone"
+  foot -a steam_app_default -T 'Rocket League (64-bit, DX11, Cooked)' -F sleep 60 > /dev/null 2>&1 &
+  wgame=$!
+  times 8 resumed $((resumed + 1)) || fail "the game as a Wayland window wasn't recognised"
+  sleep 1
+  shot 5-wayland-game
+  foot -a discord -T 'Rocket League chat' sleep 60 > /dev/null 2>&1 &
+  chat=$!
+  times 8 paused $((paused + 2)) || fail "the stopwatch didn't pause when a window was opened over the Wayland game"
+  sleep 1
+  shot 6-out-of-the-wayland-game
+  kill "$chat"
+  times 8 resumed $((resumed + 2)) || fail "the stopwatch didn't go on when the Wayland game was back"
+  kill "$wgame"
+  echo "Wayland game: OK"
+fi
 echo "---- main.log"
 cat "$log"
 echo FREEPLAY_CHECK_OK
