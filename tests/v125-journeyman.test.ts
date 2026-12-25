@@ -122,7 +122,7 @@ describe('Journeyman', () => {
   it('a season that ends at Journeyman: the next one starts at Casual', () => {
     const data = createDefaultData();
     const a = createSeason(data, 20, '2026-01-01', 5);
-    for (const d of ['2026-01-01', '2026-01-02', '2026-01-03']) train(a, d, 40);
+    for (const d of ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05']) train(a, d, 40); // 1.38: only safe for 2 days, so keep training
     a.status = 'closed';
     createSeason(data, 21, '2026-02-01', 60);
     expect(rankNow(data, '2026-02-03').all.map((r) => [r.start, r.level])).toEqual([
