@@ -22,6 +22,7 @@ import {
   Trash2,
   Upload,
   type LucideIcon,
+  Medal,
 } from 'lucide-react';
 import { useStore, type SettingsTab } from '../store';
 import { confirmDialog, Field, Modal, Segmented, Toggle } from '../components/ui';
@@ -45,6 +46,7 @@ import {
 import { relativeTime, todayISO } from '../lib/dates';
 import { ShortcutInput } from '../components/ShortcutInput';
 import { PadInput } from '../components/PadInput';
+import { canUseRlRanks } from '../lib/rankStyle';
 import { AppearanceSettings } from '../components/Appearance';
 import { FreeplayOfferSettings } from '../components/FreeplayOffer';
 import { PlaceButton } from '../components/TrainingPlace';
@@ -583,6 +585,43 @@ function TimeFormatSetting() {
   );
 }
 
+/** 1.40 (owner's wish): the journal's own ranks or Rocket League's. Only the owner's profile name sees it for now. */
+export function RankStyleSetting() {
+  const allowed = useStore((s) => canUseRlRanks(s.data.profile?.name));
+  const style = useStore((s) => s.data.settings.rankStyle ?? 'journal');
+  const mutate = useStore((s) => s.mutate);
+  if (!allowed) return null;
+  return (
+    <>
+      <div className="section-title">
+        <h2>
+          <Medal size={15} /> Ranks
+        </h2>
+      </div>
+      <div className="card">
+        <div className="row between" style={{ alignItems: 'flex-start', gap: 16 }}>
+          <div>
+            <div style={{ fontWeight: 500 }}>Rank names and logos</div>
+            <div className="muted small">
+              {style === 'rl' ? 'Wood, Bronze, Silver … up to Supersonic Legend.' : "The journal's own ranks, from Not Invested up to Kami!."} What each rank needs stays the same.
+            </div>
+          </div>
+          <div style={{ flex: 'none' }}>
+            <Segmented
+              value={style}
+              onChange={(v) => mutate((d) => void (d.settings.rankStyle = v))}
+              options={[
+                { value: 'journal', label: 'Journal' },
+                { value: 'rl', label: 'Rocket League' },
+              ]}
+            />
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function SettingsPage() {
   const data = useStore((s) => s.data);
   const settings = data.settings;
@@ -693,6 +732,7 @@ export function SettingsPage() {
           <>
             <AppearanceSettings />
             <TimeFormatSetting />
+            <RankStyleSetting />
           </>
         )}
 

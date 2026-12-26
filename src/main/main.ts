@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, net, Notification, protocol, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, net, Notification, protocol, safeStorage, shell, Tray } from 'electron';
 import { promises as fs, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,6 +17,8 @@ import { AwayPauser, type Where } from '../shared/awayPause';
 import { PadExtraReader } from './padExtra';
 import { PAD_ACTIONS, type PadAction } from '../shared/pad';
 import { OverlayManager, rocketLeagueRunning } from './overlay';
+import { browserSignIn, Leaderboard, type LbFile } from './leaderboard';
+import { LEADERBOARD, leaderboardOn } from '../shared/leaderboard';
 import { playlistInfo } from '../shared/playlists';
 import { validSeasons } from '../shared/rlSeasons';
 import { MapService } from './maps/mapService';
@@ -498,6 +500,42 @@ function registerMapsIpc() {
   ipcMain.handle('overlay:prompt-press', (_e, yes: boolean) => answerPrompt(yes === true, 'overlay'));
 }
 
+// 1.43: the shared leaderboard (nothing is sent before the player joins it). Its sign-in is kept in its own file, locked
+// with the system's key store, never in the journal or its backups.
+const leaderboardFile = () => path.join(app.getPath('userData'), 'leaderboard.json');
+let leaderboard: Leaderboard | null = null;
+function startLeaderboard() {
+  if (!leaderboardOn()) return;
+  leaderboard = new Leaderboard({
+    // Test profiles can use a server of their own (scripts/ci-leaderboard-server.ts).
+    url: (testProfile && process.env.RLJ_LEADERBOARD_URL) || LEADERBOARD.url,
+    fetch: (url, init) => net.fetch(url, init),
+    load: async () => {
+      const f = JSON.parse(await fs.readFile(leaderboardFile(), 'utf8')) as LbFile & { locked?: boolean };
+      if (f.locked && f.token) {
+        try {
+          f.token = safeStorage.decryptString(Buffer.from(f.token, 'base64'));
+        } catch {
+          delete f.token; // Copied from another PC: sign in again.
+        }
+      }
+      delete f.locked;
+      return f;
+    },
+    save: async (f) => {
+      const locked = !!f.token && safeStorage.isEncryptionAvailable();
+      const out = locked ? { ...f, token: safeStorage.encryptString(f.token!).toString('base64'), locked } : f;
+      const tmp = `${leaderboardFile()}.tmp`;
+      // Without a key store (some Linux desktops) the sign-in is saved as it is: only this user may read it.
+      await fs.writeFile(tmp, JSON.stringify(out), { encoding: 'utf8', mode: 0o600 });
+      await fs.rename(tmp, leaderboardFile());
+    },
+    signIn: browserSignIn((url) => void shell.openExternal(url)),
+    onStatus: (s) => send('leaderboard:status', s),
+    log,
+  });
+}
+
 const updater = new Updater({
   onStatus: (s) => {
     if (s.state !== 'downloading') log('update', s);
@@ -830,6 +868,22 @@ function registerIpc() {
     syncMapHotkey();
   });
 
+  ipcMain.handle('leaderboard:get', async () => {
+    await leaderboard?.ready;
+    return leaderboard?.status() ?? null;
+  });
+  ipcMain.handle('leaderboard:join', async (_e, name: unknown) => {
+    const s = await leaderboard?.join(String(name ?? ''));
+    showWindow(); // The browser is in front after signing in.
+    return s ?? null;
+  });
+  ipcMain.handle('leaderboard:cancel', () => leaderboard?.cancel());
+  ipcMain.handle('leaderboard:rename', (_e, name: unknown) => leaderboard?.rename(String(name ?? '')) ?? null);
+  ipcMain.handle('leaderboard:update', (_e, s) => leaderboard?.update(s));
+  ipcMain.handle('leaderboard:board', (_e, scope: unknown) => leaderboard?.board(scope === 'all' ? 'all' : 'season') ?? { rows: [] });
+  ipcMain.handle('leaderboard:sign-out', () => leaderboard?.signOut() ?? null);
+  ipcMain.handle('leaderboard:leave', () => leaderboard?.leave() ?? null);
+
   // Newer Rocket League season dates from the project's GitHub (only when update checks are on).
   ipcMain.handle('seasons:fetch', async () => {
     try {
@@ -860,6 +914,7 @@ app.on('second-instance', (_e, argv) => {
 
 app.whenReady().then(() => {
   if (xwaylandRelaunch) return; // the XWayland instance takes over
+  startLeaderboard();
   registerIpc();
   registerMapsIpc();
   registerMapImages();

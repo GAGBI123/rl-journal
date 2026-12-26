@@ -132,7 +132,7 @@ export function AboutPage() {
       <div className="card about-app">
         <p>
           RL Journal keeps your Rocket League seasons, training and games in one place. Your journal stays on this computer: the app only talks to
-          Rocket League's own Stats API on this PC and, if update checks are on, to GitHub for new versions.
+          Rocket League's own Stats API on this PC, to GitHub for new versions if update checks are on, and to the shared leaderboard if you join it.
         </p>
         <p className="muted small">
           Open source under the MIT license. Fonts: Inter and Outfit (SIL Open Font License). Not affiliated with Psyonix or Epic Games.

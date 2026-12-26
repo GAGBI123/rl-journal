@@ -170,7 +170,7 @@ export function ProfilePage() {
       </div>
       <div className="card profile-titles">
         <div className="muted small">
-          Ranked rewards: hold Warrior, Possessed, Ascended or Kami! (or a higher rank) for {TITLE_DAYS} days in a row in a season and you earn its title for that season.
+          Ranked rewards: hold {TITLE_LEVELS.slice(0, -1).map((l) => rankDef(l).name).join(', ')} or {rankDef(TITLE_LEVELS[TITLE_LEVELS.length - 1]).name} (or a higher rank) for {TITLE_DAYS} days in a row in a season and you earn its title for that season.
           {titles.titles.length > 0 ? ' Pick one to show under your name, or click one to see its reward screen again.' : ''}
         </div>
         {(titles.titles.length > 0 || toEarn.length > 0) && (

@@ -3,6 +3,8 @@
 // beast (1.20) → a possessed figure → winged globe → winged sword.
 import { useId, type ReactNode } from 'react';
 import { rankDef } from '../lib/ranks';
+import { rankStyle } from '../lib/rankStyle';
+import { rlArt } from './RlEmblems';
 
 type Colors = [string, string, string];
 type Art = (id: string, c: Colors) => ReactNode;
@@ -681,7 +683,7 @@ export function RankEmblem(props: {
     <svg viewBox="0 0 64 64" width={size} height={size} className={cls} style={{ ['--rk' as any]: c[0] }} role="img" aria-label={props.title ?? r.name}>
       <title>{props.title ?? r.name}</title>
       <defs>{grad(`${id}f`, c[0], c[1])}</defs>
-      {ART[r.level - 1](id, c)}
+      {rankStyle() === 'rl' ? rlArt(r.level, id) : ART[r.level - 1](id, c)}
     </svg>
   );
 }

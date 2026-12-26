@@ -19,6 +19,9 @@ import {
   seasonLabel,
   skipRoutineItem,
 } from './lib/journal';
+import { leaderboardOn } from '../shared/leaderboard';
+import { leaderboardSummary } from './lib/leaderboard';
+import { currentDate } from './lib/journal';
 import { shortcutLabel } from './lib/shortcut';
 import type { AppData } from '../shared/model';
 import { moreOfPrevious, skippableTimer, skipRoutineItemNow, startRoutineItemTimer, type RoutineItemRef } from './lib/routineTimer';
@@ -139,6 +142,31 @@ export function startSyncRuntime() {
 
   startUpdates();
   startMaps();
+  startLeaderboard();
+}
+
+/** 1.43: sends the player's summary 15 s after the journal last changed and every half hour, once they've joined. */
+function startLeaderboard() {
+  if (!leaderboardOn()) return;
+  const joined = () => useStore.getState().leaderboard.state === 'joined';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const push = () => {
+    if (!joined()) return;
+    const { data } = useStore.getState();
+    void window.rlj.leaderboardUpdate(leaderboardSummary(data, currentDate(data.settings, todayISO())));
+  };
+  const soon = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(push, ms);
+  };
+  useStore.subscribe((s, prev) => {
+    if (!joined()) return;
+    if (prev.leaderboard.state !== 'joined') soon(0);
+    else if (s.data !== prev.data) soon(15_000);
+  });
+  setInterval(push, 30 * 60_000);
+  window.rlj.onLeaderboardStatus((leaderboard) => useStore.setState({ leaderboard }));
+  void window.rlj.leaderboardGet().then((leaderboard) => leaderboard && useStore.setState({ leaderboard }));
 }
 
 /** Log a finished timer to the day it was started on. */

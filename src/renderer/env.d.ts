@@ -2,6 +2,7 @@ import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonIn
 import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState, PickerKey } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
 import type { PadAction, PadExtraInfo, PadStyle } from '../shared/pad';
+import type { LbBoard, LbStatus, LbSummary } from '../shared/leaderboard';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
 export interface StatsApiStatus {
@@ -70,6 +71,16 @@ declare global {
       iconSet(dataUrl: string): Promise<string | null>;
       iconReset(): Promise<null>;
       setTitleBar(c: { color: string; symbolColor: string }): Promise<void>;
+      /** The shared leaderboard (1.43); null while the app has none. */
+      leaderboardGet(): Promise<LbStatus | null>;
+      leaderboardJoin(name: string): Promise<LbStatus | null>;
+      leaderboardCancel(): Promise<void>;
+      leaderboardRename(name: string): Promise<LbStatus | null>;
+      leaderboardUpdate(summary: LbSummary): Promise<void>;
+      leaderboardBoard(scope: 'season' | 'all'): Promise<LbBoard>;
+      leaderboardSignOut(): Promise<LbStatus | null>;
+      leaderboardLeave(): Promise<LbStatus | null>;
+      onLeaderboardStatus(cb: (s: LbStatus) => void): () => void;
       onOverlayFlash(cb: (action: TimerAction | 'skip') => void): () => void;
       onOverlaySkippable(cb: (on: boolean) => void): () => void;
       setOverlaySkippable(on: boolean): void;

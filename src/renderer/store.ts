@@ -2,9 +2,11 @@ import { create } from 'zustand';
 import type { AppData, LiveStatus, LocalPlayer, UpdateStatus } from '../shared/model';
 import { EMPTY_MAPS, type MapsState } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
+import type { LbStatus } from '../shared/leaderboard';
 import type { TimerState } from '../shared/timer';
 import { createDefaultData, normalizeData } from './lib/journal';
 import { setTimeFormat, uid } from './lib/format';
+import { setRankStyle, wantedRankStyle } from './lib/rankStyle';
 import type { PlayerTitle } from './lib/titles';
 
 /** Tabs of the Settings page. */
@@ -20,6 +22,7 @@ export type View =
   | { name: 'profile' }
   | { name: 'ranks' }
   | { name: 'friends' }
+  | { name: 'leaderboard' }
   | { name: 'accounts' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'about' };
@@ -45,6 +48,8 @@ interface State {
   maps: MapsState;
   /** What the overlay (and the top bar) shows below the timer: a question, or a map being loaded. */
   prompt: OverlayPrompt | null;
+  /** 1.43: the shared leaderboard's sign-in and sending. */
+  leaderboard: LbStatus;
   toasts: Toast[];
   /** 1.19: the rank the "Congratulations!" screen shows, or null when it's closed. */
   rankUp: number | null;
@@ -96,6 +101,7 @@ export const useStore = create<State>((set, get) => ({
   timer: null,
   maps: EMPTY_MAPS,
   prompt: null,
+  leaderboard: { state: 'out' },
   toasts: [],
   rankUp: null,
   rankUpBigDay: false,
@@ -136,6 +142,8 @@ export const useStore = create<State>((set, get) => ({
 // Durations everywhere follow Settings → Appearance → Times. Runs before React re-renders.
 useStore.subscribe((s, prev) => {
   if (s.data.settings.timeFormat !== prev.data.settings.timeFormat) setTimeFormat(s.data.settings.timeFormat);
+  // 1.40: the ranks' names, colours and emblems (the journal's own or Rocket League's).
+  setRankStyle(wantedRankStyle(s.data));
 });
 
 export async function loadInitialData() {

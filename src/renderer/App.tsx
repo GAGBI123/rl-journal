@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Map as MapIcon, Medal, Moon, RotateCcw, Settings, TriangleAlert, UserRound, Users, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Map as MapIcon, Medal, Moon, RotateCcw, Settings, TriangleAlert, Trophy, UserRound, Users, X } from 'lucide-react';
 import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
@@ -20,6 +20,8 @@ import { AboutPage } from './pages/AboutPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RanksPage } from './pages/RanksPage';
 import { FriendsPage } from './pages/FriendsPage';
+import { LeaderboardPage } from './pages/LeaderboardPage';
+import { leaderboardOn } from '../shared/leaderboard';
 import { rankDef, rankNotes, rankNow, wonWithBigDay } from './lib/ranks';
 import { applyTheme } from './lib/theme';
 import logo from '../../build/icon.svg';
@@ -43,6 +45,7 @@ function Sidebar() {
     { icon: UserRound, label: 'Profile', view: { name: 'profile' }, match: ['profile'] },
     { icon: Medal, label: 'Ranks', view: { name: 'ranks' }, match: ['ranks'] },
     { icon: Users, label: 'Friends', view: { name: 'friends' }, match: ['friends'] },
+    ...(leaderboardOn() ? [{ icon: Trophy, label: 'Leaderboard', view: { name: 'leaderboard' } as View, match: ['leaderboard'] as View['name'][] }] : []),
     { icon: ListChecks, label: 'Routines', view: { name: 'routines' }, match: ['routines'] },
     { icon: MapIcon, label: 'Maps', view: { name: 'maps' }, match: ['maps'] },
     { icon: BarChart3, label: 'Statistics', view: { name: 'stats' }, match: ['stats'] },
@@ -289,6 +292,7 @@ function TopBar() {
     if (view.name === 'profile') out.push('Profile');
     if (view.name === 'ranks') out.push('Ranks');
     if (view.name === 'friends') out.push('Friends');
+    if (view.name === 'leaderboard') out.push('Leaderboard');
     if (view.name === 'routines') out.push('Routines');
     if (view.name === 'maps') out.push('Maps');
     if (view.name === 'stats') out.push('Statistics');
@@ -406,6 +410,8 @@ function CurrentPage() {
       return <RanksPage />;
     case 'friends':
       return <FriendsPage />;
+    case 'leaderboard':
+      return <LeaderboardPage />;
     case 'routines':
       return <RoutinesPage />;
     case 'accounts':

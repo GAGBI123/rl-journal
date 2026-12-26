@@ -331,6 +331,8 @@ export interface Settings {
   /** Day page: the Training box shows minutes only (96 min), not hours and minutes (1.31.1, off by
    * default; click the time to switch). 1.31.0 saved it as `dayTrainingMinutes`, on by default: ignored. */
   dayMinutesOnly: boolean;
+  /** 1.40: how the ranks look: the journal's own (unset) or Rocket League's (only for the owner's profile name for now). */
+  rankStyle?: 'journal' | 'rl';
   /** Day page: how the tracked matches are sorted. */
   dayMatchesSort: MatchSort;
   /** Day page: how the entries of the games section(s) are sorted. */

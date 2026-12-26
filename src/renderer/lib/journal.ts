@@ -205,6 +205,7 @@ export function normalizeData(raw: any): AppData {
   if (!THEMES.has(data.settings.theme)) data.settings.theme = DEFAULT_SETTINGS.theme;
   if (!MATCH_SORTS.has(data.settings.dayMatchesSort)) data.settings.dayMatchesSort = DEFAULT_SETTINGS.dayMatchesSort;
   if (!ENTRY_SORTS.has(data.settings.dayGamesSort)) data.settings.dayGamesSort = DEFAULT_SETTINGS.dayGamesSort;
+  if (data.settings.rankStyle !== 'rl') delete data.settings.rankStyle;
   if (data.settings.timeFormat !== 'hours') data.settings.timeFormat = 'days';
   if (typeof data.settings.timerSkipHotkey !== 'string') data.settings.timerSkipHotkey = '';
   data.settings.padPause = cleanCombo(data.settings.padPause);
