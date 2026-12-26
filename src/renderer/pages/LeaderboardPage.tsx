@@ -5,10 +5,10 @@ import { useStore } from '../store';
 import { currentSeason, seasonCalendar } from '../../shared/rlSeasons';
 import { PROFILE_NAME_MAX } from '../../shared/model';
 import type { LbRow } from '../../shared/leaderboard';
-import { sortBoard, winRate, WINRATE_GAMES, type LbSort } from '../lib/leaderboard';
+import { sortBoard, type LbSort } from '../lib/leaderboard';
 import { rankDef } from '../lib/ranks';
 import { relativeTime, todayISO } from '../lib/dates';
-import { fmtNum, fmtPct } from '../lib/format';
+import { fmtMinutes, fmtNum } from '../lib/format';
 import { RankEmblem } from '../components/RankEmblem';
 import { confirmDialog, EmptyState } from '../components/ui';
 
@@ -16,7 +16,8 @@ const SORTS: [LbSort, string][] = [
   ['training', 'Training'],
   ['rank', 'Rank'],
   ['games', 'Ranked games'],
-  ['winrate', 'Win rate'],
+  ['trainingDay', 'Training a day'],
+  ['gamesDay', 'Games a day'],
 ];
 
 export function LeaderboardPage() {
@@ -50,7 +51,7 @@ function Join() {
     <div className="card lb-join">
       <h2>Join the leaderboard</h2>
       <p>
-        Everyone on it sees your name, your rank, your training hours, and your ranked games, wins and losses. They can also open your profile, with your picture, your title
+        Everyone on it sees your name, your rank, your training hours, your ranked games and your averages a day. They can also open your profile, with your wins and losses, your picture, your title
         and the activities you trained most, and add you as a friend. You can hide your profile after joining.
       </p>
       <p className="muted small">
@@ -185,7 +186,10 @@ function Joined() {
 
       {error && error !== status.error && <div className="card small lb-error">{error}</div>}
       {rows ? <LeaderboardTable rows={rows} sort={sort} onOpen={(player) => navigate({ name: 'player', player })} /> : !error && <EmptyState icon={<Trophy size={26} />} title="Loading the leaderboard…" />}
-      {sort === 'winrate' && <div className="muted small lb-note">Players with fewer than {WINRATE_GAMES} ranked games come last.</div>}
+      <div className="muted small lb-note">
+        Averages a day: the last 7 days with today, and this season since a player's first day in it.
+        {(sort === 'trainingDay' || sort === 'gamesDay') && ' Sorted by the last 7 days.'}
+      </div>
 
       <div className="lb-foot">
         <span className="muted small">
@@ -216,18 +220,31 @@ export function LeaderboardTable({ rows, sort, onOpen }: { rows: LbRow[]; sort: 
       <table className="lb-table">
         <thead>
           <tr>
-            <th>#</th>
-            <th>Player</th>
-            <th>Rank</th>
-            <th className="num">Training</th>
-            <th className="num">Ranked games</th>
-            <th className="num">Wins – losses</th>
-            <th className="num">Win rate</th>
+            <th rowSpan={2}>#</th>
+            <th rowSpan={2}>Player</th>
+            <th rowSpan={2}>Rank</th>
+            <th rowSpan={2} className="num">
+              Training
+            </th>
+            <th rowSpan={2} className="num">
+              Ranked games
+            </th>
+            <th colSpan={2} className="lb-group">
+              Training a day
+            </th>
+            <th colSpan={2} className="lb-group">
+              Ranked games a day
+            </th>
+          </tr>
+          <tr className="lb-sub">
+            <th className="num">7 days</th>
+            <th className="num">Season</th>
+            <th className="num">7 days</th>
+            <th className="num">Season</th>
           </tr>
         </thead>
         <tbody>
           {list.map((r, i) => {
-            const rate = winRate(r);
             const def = rankDef(r.level);
             return (
               <tr key={r.name} className={r.me ? 'me' : ''}>
@@ -245,10 +262,10 @@ export function LeaderboardTable({ rows, sort, onOpen }: { rows: LbRow[]; sort: 
                 </td>
                 <td className="num">{fmtNum(r.hours)} h</td>
                 <td className="num">{fmtNum(r.games)}</td>
-                <td className="num">
-                  <span className="up">{fmtNum(r.wins)}</span> – <span className="down">{fmtNum(r.losses)}</span>
-                </td>
-                <td className="num">{rate === undefined ? '—' : fmtPct(rate)}</td>
+                <td className="num">{fmtMinutes(r.weekMinutes)}</td>
+                <td className="num">{fmtMinutes(r.seasonMinutes)}</td>
+                <td className="num">{fmtNum(r.weekGames, 1)}</td>
+                <td className="num">{fmtNum(r.seasonGames, 1)}</td>
               </tr>
             );
           })}

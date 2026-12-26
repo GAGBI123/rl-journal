@@ -17,7 +17,7 @@ vi.hoisted(() => {
 });
 
 const day = (date: string, minutes: number, games = 0, wins = 0, losses = 0): LbDay => ({ date, minutes, games, wins, losses });
-const row = (name: string, x: Partial<LbRow> = {}): LbRow => ({ name, level: 1, hours: 0, games: 0, wins: 0, losses: 0, me: false, ...x });
+const row = (name: string, x: Partial<LbRow> = {}): LbRow => ({ name, level: 1, hours: 0, games: 0, wins: 0, losses: 0, me: false, weekMinutes: 0, weekGames: 0, seasonMinutes: 0, seasonGames: 0, ...x });
 
 describe('what is sent', () => {
   it('counts timed training and tracked ranked games only', () => {
@@ -59,7 +59,7 @@ describe('joining and sending', () => {
     expect(await lb.join('Me')).toMatchObject({ state: 'joined', name: 'Me' });
     const send = (minutes: number) => lb.update({ level: 5, days: [day('2026-10-01', minutes, 4, 2, 1)] });
     await send(130);
-    expect(await rows(lb)).toEqual([row('Me', { level: 5, hours: 2, games: 4, wins: 2, losses: 1, me: true })]);
+    expect(await rows(lb)).toMatchObject([{ name: 'Me', level: 5, hours: 2, games: 4, wins: 2, losses: 1, me: true }]);
     const n = s.calls.filter((c) => c === '/send').length;
     await send(130);
     expect(s.calls.filter((c) => c === '/send')).toHaveLength(n);
@@ -209,15 +209,15 @@ describe('the server on its own', () => {
 
 describe('the page', () => {
   it('orders the board', () => {
-    const rows = [row('A', { hours: 5, games: 100, wins: 60, losses: 40, level: 3 }), row('B', { hours: 9, games: 1, wins: 1, level: 1 }), row('C', { hours: 1, games: 50, wins: 35, losses: 15, level: 8 })];
+    const rows = [row('A', { hours: 5, games: 100, weekMinutes: 20, weekGames: 3, level: 3 }), row('B', { hours: 9, games: 1, weekMinutes: 90, level: 1 }), row('C', { hours: 1, games: 50, weekMinutes: 30, weekGames: 7.5, level: 8 })];
     const names = (by: Parameters<typeof sortBoard>[1]) => sortBoard(rows, by).map((r) => r.name).join('');
-    expect([names('training'), names('rank'), names('games'), names('winrate')]).toEqual(['BAC', 'CAB', 'ACB', 'CAB']);
+    expect([names('training'), names('rank'), names('games'), names('trainingDay'), names('gamesDay')]).toEqual(['BAC', 'CAB', 'ACB', 'BCA', 'CAB']);
   });
 
-  it('shows whole hours and no averages', () => {
-    const html = renderToStaticMarkup(createElement(LeaderboardTable, { rows: [row('Sam', { hours: 120, games: 30, wins: 20, losses: 10, level: 8, me: true })], sort: 'training', onOpen: () => undefined }));
-    for (const t of ['Sam', '(you)', 'Possessed', '120 h', '67%']) expect(html).toContain(t);
-    expect(html).not.toMatch(/average|NaN|undefined/i);
+  it('shows totals and averages a day, no wins and losses', () => {
+    const html = renderToStaticMarkup(createElement(LeaderboardTable, { rows: [row('Sam', { hours: 120, games: 30, wins: 20, losses: 10, weekMinutes: 105, seasonMinutes: 48, weekGames: 12.5, seasonGames: 6, level: 8, me: true })], sort: 'training', onOpen: () => undefined }));
+    for (const t of ['Sam', '(you)', 'Possessed', '120 h', '1h 45m', '48m', '12.5']) expect(html).toContain(t);
+    expect(html).not.toMatch(/wins|67%|NaN|undefined/i);
   });
 
   it('says what is shared before joining', () => {

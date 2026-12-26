@@ -153,18 +153,54 @@ async function send(id: string, body: any, env: Env) {
   return { ok: true };
 }
 
+const DAY = 86_400_000;
+/**
+ * 1.45 (owner's wish): averages a day, over the last 7 days (today counts, like for the ranks) and over the season:
+ * from the player's first day in it, but at least 7 days, so one big first day isn't an average.
+ */
+export function dayAverages(
+  recent: { date: string; minutes: number; games: number }[],
+  season: { minutes: number; games: number; first?: string | null; start?: string },
+  utcToday: string,
+) {
+  // Where the player lives it can already be tomorrow.
+  const today = recent.reduce((a, d) => (d.date > a ? d.date : a), utcToday);
+  const between = (from: string) => Math.round((Date.parse(today) - Date.parse(from)) / DAY) + 1;
+  const week = recent.filter((d) => between(d.date) <= 7);
+  const sum = (k: 'minutes' | 'games') => week.reduce((n, d) => n + d[k], 0);
+  const n = season.first && season.start ? Math.max(between(season.first), Math.min(7, between(season.start)), 1) : 1;
+  const one = (x: number) => Math.round(x * 10) / 10;
+  return { weekMinutes: Math.round(sum('minutes') / 7), weekGames: one(sum('games') / 7), seasonMinutes: Math.round(season.minutes / n), seasonGames: one(season.games / n) };
+}
+
 async function board(id: string, body: any, env: Env) {
   const all = body.scope === 'all';
   const s = all ? '' : 's_';
-  const season = currentSeason(seasonCalendar(), isoDay(Date.now()))?.number ?? 0;
+  const today = isoDay(Date.now());
+  const now = currentSeason(seasonCalendar(), today);
+  const season = now?.number ?? 0;
   const { results } = await env.DB.prepare(
-    `SELECT name, level, ${s}minutes / 60 AS hours, ${s}games AS games, ${s}wins AS wins, ${s}losses AS losses, id = ?1 AS me FROM players
+    `SELECT id, name, level, season = ?3 AS current, s_minutes, s_games, (SELECT MIN(date) FROM days WHERE player_id = players.id AND date >= ?4) AS first, ${s}minutes / 60 AS hours, ${s}games AS games, ${s}wins AS wins, ${s}losses AS losses, id = ?1 AS me FROM players
      WHERE (hidden = 0 OR id = ?1) AND (?2 OR season = ?3) AND (${s}minutes > 0 OR ${s}games > 0 OR id = ?1)
      ORDER BY id = ?1 DESC, ${s}minutes DESC, name LIMIT 500`,
   )
-    .bind(id, all ? 1 : 0, season)
+    .bind(id, all ? 1 : 0, season, now?.start ?? '9999')
     .all();
-  return { rows: results.map((r) => ({ ...r, me: !!r.me })) };
+  const { results: recent } = await env.DB.prepare(
+    'SELECT d.player_id AS id, d.date, d.minutes, d.games FROM json_each(?1) j CROSS JOIN days d ON d.player_id = j.value AND d.date >= ?2',
+  )
+    .bind(JSON.stringify(results.map((r) => r.id)), isoDay(Date.now() - 6 * DAY))
+    .all();
+  const days = new Map<string, any[]>();
+  for (const d of recent) days.set(d.id, [...(days.get(d.id) ?? []), d]);
+  return {
+    // Wins and losses are for apps older than 1.45.
+    rows: results.map(({ id: player, current, s_minutes, s_games, first, ...r }) => ({
+      ...r,
+      me: !!r.me,
+      ...dayAverages(days.get(player) ?? [], { minutes: current ? s_minutes : 0, games: current ? s_games : 0, first, start: now?.start }, today),
+    })),
+  };
 }
 
 /** A shared profile as it's stored: only a small real picture, a title that exists and short names. */

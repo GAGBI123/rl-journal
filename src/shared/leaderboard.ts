@@ -61,6 +61,11 @@ export interface LbRow {
   wins: number;
   losses: number;
   me: boolean;
+  /** 1.45: averages a day over the last 7 days and this season. */
+  weekMinutes: number;
+  weekGames: number;
+  seasonMinutes: number;
+  seasonGames: number;
 }
 
 export type LbTotals = Pick<LbRow, 'hours' | 'games' | 'wins' | 'losses'>;

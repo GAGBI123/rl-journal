@@ -65,10 +65,7 @@ export function leaderboardProfile(data: AppData, today: string): LbProfile {
   };
 }
 
-export type LbSort = 'training' | 'rank' | 'games' | 'winrate';
-
-/** Games with a result needed for a place by win rate, so 1 win out of 1 isn't first. */
-export const WINRATE_GAMES = 20;
+export type LbSort = 'training' | 'rank' | 'games' | 'trainingDay' | 'gamesDay';
 
 export function winRate(r: Pick<LbRow, 'wins' | 'losses'>): number | undefined {
   const n = r.wins + r.losses;
@@ -76,8 +73,13 @@ export function winRate(r: Pick<LbRow, 'wins' | 'losses'>): number | undefined {
 }
 
 export function sortBoard(rows: LbRow[], by: LbSort): LbRow[] {
-  const rate = (r: LbRow) => (r.wins + r.losses >= WINRATE_GAMES ? winRate(r)! : -1);
-  const value: Record<LbSort, (r: LbRow) => number> = { training: (r) => r.hours, rank: (r) => r.level, games: (r) => r.games, winrate: rate };
+  const value: Record<LbSort, (r: LbRow) => number> = {
+    training: (r) => r.hours,
+    rank: (r) => r.level,
+    games: (r) => r.games,
+    trainingDay: (r) => r.weekMinutes,
+    gamesDay: (r) => r.weekGames,
+  };
   const v = value[by];
   return [...rows].sort((a, b) => v(b) - v(a) || b.hours - a.hours || b.games - a.games || a.name.localeCompare(b.name));
 }
