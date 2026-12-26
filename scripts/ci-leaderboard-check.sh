@@ -94,7 +94,7 @@ shows 'On the leaderboard since' || fail "another player's profile doesn't open"
 shows 'Dribbles' || fail "the profile doesn't show what they trained"
 page "1" leaderboard-3-player
 click 'aside button, .nav-item' Friends
-shows 'RL Journal players in your games' || fail "the player in the logged game wasn't recognized"
+shows '1 game together' || fail "the player in the logged game wasn't recognized"
 page "1" leaderboard-4-friends
 click '.friend-match button' 'Add friend'
 shows '1 game as teammates' || fail "the game together isn't with the new friend"
