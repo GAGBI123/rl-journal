@@ -187,7 +187,7 @@ function Joined() {
       {error && error !== status.error && <div className="card small lb-error">{error}</div>}
       {rows ? <LeaderboardTable rows={rows} sort={sort} onOpen={(player) => navigate({ name: 'player', player })} /> : !error && <EmptyState icon={<Trophy size={26} />} title="Loading the leaderboard…" />}
       <div className="muted small lb-note">
-        Averages a day: the last 7 days with today, and this season since a player's first day in it.
+        Averages a day: over the last 7 days, and over all days of this season so far. Today counts too.
         {(sort === 'trainingDay' || sort === 'gamesDay') && ' Sorted by the last 7 days.'}
       </div>
 

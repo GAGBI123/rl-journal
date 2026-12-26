@@ -15,12 +15,11 @@ describe('averages a day', () => {
     expect(dayAverages([], { minutes: 0, games: 0 }, '2026-12-26').weekMinutes).toBe(0);
   });
 
-  it("counts the season from the player's first day, but at least 7 days", () => {
-    const season = (first: string, start = '2026-12-01') => dayAverages([], { minutes: 700, games: 35, first, start }, '2026-12-26');
+  it("divides the season's total by its days so far", () => {
+    const season = (start: string) => dayAverages([], { minutes: 700, games: 35, start }, '2026-12-26');
     expect(season('2026-12-07')).toMatchObject({ seasonMinutes: 35, seasonGames: 1.8 });
-    expect(season('2026-12-26')).toMatchObject({ seasonMinutes: 100, seasonGames: 5 });
-    // A season of 2 days so far.
-    expect(season('2026-12-26', '2026-12-25').seasonMinutes).toBe(350);
+    expect(season('2026-12-25').seasonMinutes).toBe(350);
+    expect(season('2026-12-26').seasonMinutes).toBe(700);
   });
 
   it('comes with the board, only for the days that count', async () => {
@@ -33,7 +32,9 @@ describe('averages a day', () => {
     await other.lb.join('Other');
     const [r] = (await rows(other.lb)).filter((x) => x.name === 'Sam');
     expect(r).toMatchObject({ weekMinutes: 20, weekGames: 2 });
-    if (currentSeason(seasonCalendar(), day(8))?.number === currentSeason(seasonCalendar(), day(0))?.number) expect(r).toMatchObject({ seasonMinutes: 93, seasonGames: 9.3 });
+    const start = currentSeason(seasonCalendar(), day(0))!.start;
+    const n = Math.round((Date.parse(day(0)) - Date.parse(start)) / 86_400_000) + 1;
+    if (start <= day(8)) expect(r).toMatchObject({ seasonMinutes: Math.round(840 / n), seasonGames: Math.round(840 / n) / 10 });
     expect(Object.keys(r).sort()).toEqual(['games', 'hours', 'level', 'losses', 'me', 'name', 'seasonGames', 'seasonMinutes', 'weekGames', 'weekMinutes', 'wins']);
     // The season tab has the same averages.
     expect((await rows(other.lb, 'season')).find((x) => x.name === 'Sam')).toMatchObject({ weekMinutes: r.weekMinutes, seasonMinutes: r.seasonMinutes });
