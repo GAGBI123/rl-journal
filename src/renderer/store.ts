@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { AppData, LiveStatus, LocalPlayer, UpdateStatus } from '../shared/model';
+import type { LbStatus } from '../shared/leaderboard';
 import type { TimerState } from '../shared/timer';
 import { createDefaultData, normalizeData } from './lib/journal';
 import { setTimeFormat, uid } from './lib/format';
@@ -18,6 +19,7 @@ export type View =
   | { name: 'profile' }
   | { name: 'ranks' }
   | { name: 'friends' }
+  | { name: 'leaderboard' }
   | { name: 'accounts' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'about' };
@@ -39,6 +41,8 @@ interface State {
   livePlayers: LocalPlayer[];
   update: UpdateStatus;
   timer: TimerState | null;
+  /** 1.43: the shared leaderboard's sign-in and sending. */
+  leaderboard: LbStatus;
   toasts: Toast[];
   /** 1.19: the rank the "Congratulations!" screen shows, or null when it's closed. */
   rankUp: number | null;
@@ -88,6 +92,7 @@ export const useStore = create<State>((set, get) => ({
   livePlayers: [],
   update: { state: 'idle' },
   timer: null,
+  leaderboard: { state: 'out' },
   toasts: [],
   rankUp: null,
   rankUpBigDay: false,

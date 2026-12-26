@@ -1,4 +1,5 @@
 import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonInfo, StatsApiSetupResult, UpdateStatus } from '../shared/model';
+import type { LbBoard, LbStatus, LbSummary } from '../shared/leaderboard';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
 export interface StatsApiStatus {
@@ -58,6 +59,16 @@ declare global {
       iconSet(dataUrl: string): Promise<string | null>;
       iconReset(): Promise<null>;
       setTitleBar(c: { color: string; symbolColor: string }): Promise<void>;
+      /** The shared leaderboard (1.43); null while the app has none. */
+      leaderboardGet(): Promise<LbStatus | null>;
+      leaderboardJoin(name: string): Promise<LbStatus | null>;
+      leaderboardCancel(): Promise<void>;
+      leaderboardRename(name: string): Promise<LbStatus | null>;
+      leaderboardUpdate(summary: LbSummary): Promise<void>;
+      leaderboardBoard(from: string | null): Promise<LbBoard>;
+      leaderboardSignOut(): Promise<LbStatus | null>;
+      leaderboardLeave(): Promise<LbStatus | null>;
+      onLeaderboardStatus(cb: (s: LbStatus) => void): () => void;
       onOverlayFlash(cb: (action: TimerAction) => void): () => void;
     };
   }

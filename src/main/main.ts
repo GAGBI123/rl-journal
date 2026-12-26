@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, net, Notification, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, net, Notification, safeStorage, shell, Tray } from 'electron';
 import { promises as fs, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { getDataFolder, loadData, saveData } from './storage';
@@ -13,6 +13,8 @@ import { isAddTime, isCount, isEnded, isReady, type TimerAction, type TimerCompl
 import { TimerService } from './timer';
 import { OverlayManager } from './overlay';
 import { GameFocusWatcher } from './gameFocus';
+import { browserSignIn, Leaderboard, type LbFile } from './leaderboard';
+import { LEADERBOARD, leaderboardOn } from '../shared/leaderboard';
 import { playlistInfo } from '../shared/playlists';
 import { validSeasons } from '../shared/rlSeasons';
 import { clearCustomIcon, customIconDataUrl, hasCustomIcon, iconImage, iconPath, setCustomIcon, syncShortcutIcons } from './appIcon';
@@ -187,6 +189,40 @@ const overlay = new OverlayManager({
   hint: () =>
     [registeredHotkey && `${keyLabel(registeredHotkey)}: ${isReady(timer.get()) ? 'start' : isEnded(timer.get()) ? '+5 min' : 'pause'}`, registeredFinish && `${keyLabel(registeredFinish)}: done`].filter(Boolean).join(' · '),
 });
+
+// 1.43: the shared leaderboard (nothing is sent before the player joins it). Its sign-in is kept in its own file, locked
+// with the system's key store, never in the journal or its backups.
+const leaderboardFile = () => path.join(app.getPath('userData'), 'leaderboard.json');
+let leaderboard: Leaderboard | null = null;
+function startLeaderboard() {
+  if (!leaderboardOn()) return;
+  leaderboard = new Leaderboard({
+    ...LEADERBOARD,
+    fetch: (url, init) => net.fetch(url, init),
+    load: async () => {
+      const f = JSON.parse(await fs.readFile(leaderboardFile(), 'utf8')) as LbFile & { locked?: boolean };
+      if (f.locked && f.refresh) {
+        try {
+          f.refresh = safeStorage.decryptString(Buffer.from(f.refresh, 'base64'));
+        } catch {
+          delete f.refresh; // Copied from another PC: sign in again.
+        }
+      }
+      delete f.locked;
+      return f;
+    },
+    save: async (f) => {
+      const locked = !!f.refresh && safeStorage.isEncryptionAvailable();
+      const out = locked ? { ...f, refresh: safeStorage.encryptString(f.refresh!).toString('base64'), locked } : f;
+      const tmp = `${leaderboardFile()}.tmp`;
+      await fs.writeFile(tmp, JSON.stringify(out), 'utf8');
+      await fs.rename(tmp, leaderboardFile());
+    },
+    signIn: browserSignIn((url) => void shell.openExternal(url)),
+    onStatus: (s) => send('leaderboard:status', s),
+    log,
+  });
+}
 
 const updater = new Updater({
   onStatus: (s) => {
@@ -477,6 +513,22 @@ function registerIpc() {
     syncHotkey();
   });
 
+  ipcMain.handle('leaderboard:get', async () => {
+    await leaderboard?.ready;
+    return leaderboard?.status() ?? null;
+  });
+  ipcMain.handle('leaderboard:join', async (_e, name: unknown) => {
+    const s = await leaderboard?.join(String(name ?? ''));
+    showWindow(); // The browser is in front after signing in.
+    return s ?? null;
+  });
+  ipcMain.handle('leaderboard:cancel', () => leaderboard?.cancel());
+  ipcMain.handle('leaderboard:rename', (_e, name: unknown) => leaderboard?.rename(String(name ?? '')) ?? null);
+  ipcMain.handle('leaderboard:update', (_e, s) => leaderboard?.update(s));
+  ipcMain.handle('leaderboard:board', (_e, from: string | null) => leaderboard?.board(from) ?? { rows: [] });
+  ipcMain.handle('leaderboard:sign-out', () => leaderboard?.signOut() ?? null);
+  ipcMain.handle('leaderboard:leave', () => leaderboard?.leave() ?? null);
+
   // Newer Rocket League season dates from the project's GitHub (only when update checks are on).
   ipcMain.handle('seasons:fetch', async () => {
     try {
@@ -507,6 +559,7 @@ app.on('second-instance', (_e, argv) => {
 
 app.whenReady().then(() => {
   if (xwaylandRelaunch) return; // the XWayland instance takes over
+  startLeaderboard();
   registerIpc();
   timer.restore();
   syncHotkey();

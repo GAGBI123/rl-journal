@@ -1,0 +1,22 @@
+# Checks the leaderboard's database rules on a real Postgres.
+name: Leaderboard database
+on:
+  push:
+    paths: ['supabase/**', '.github/workflows/leaderboard-db.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h localhost -U postgres -f supabase/test.sql
+        env:
+          PGPASSWORD: test

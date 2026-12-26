@@ -132,7 +132,7 @@ RL Journal NewPath uses Rocket League's official [Stats API](https://www.rocketl
 ![Appearance](docs/screenshots/appearance.png)
 
 ### Your data
-- Everything is stored locally on your computer. There's no account and no cloud.
+- Everything is stored locally on your computer. There's no account and no cloud (unless you choose to join the shared leaderboard).
   - Windows: `%APPDATA%\RL Journal\journal.json`
   - Linux: `~/.config/RL Journal/journal.json`
 - A daily backup is kept for 14 days, and you can export and import backups in Settings.
@@ -186,6 +186,7 @@ Every release is built by GitHub Actions from the source code in this repository
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. In detail:
 
 - **Your journal stays on your computer.** There is no account, no telemetry and no analytics.
+- **Shared leaderboard (optional):** nothing is sent unless you press **Join with Discord** on the Leaderboard page. From then on the app sends your leaderboard name, your rank and, for each day, your timed training minutes, ranked games, wins and losses to the project's database, hosted by [Supabase](https://supabase.com/privacy). Your notes, routines, friends and Rocket League accounts are never sent. Signing in gives that database your Discord name, picture and e-mail address; other players never see those. Everyone on the leaderboard sees your leaderboard name, rank, whole hours, games, wins and losses. **Leave and delete my scores** deletes all of it.
 - **Rocket League Stats API:** to log games, the app connects to the game's Stats API on your own computer (`localhost`). This connection never leaves your PC. You can turn it off in **Accounts & Sync**.
 - **Updates:** every few hours the app asks GitHub (github.com) whether a newer version exists, and downloads it from there. Like any download, GitHub sees your IP address ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). Nothing about you or your journal is sent. You can turn automatic checks off in **Settings → App & updates**.
 - **Season dates:** when you add a season (and update checks are on), the app downloads the Rocket League season calendar (`seasons.json`) from this GitHub repository, so it knows about new seasons. Nothing is sent.
