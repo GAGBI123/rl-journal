@@ -4,7 +4,7 @@ import { dayAverages } from '../server/worker';
 import { currentSeason, seasonCalendar } from '../src/shared/rlSeasons';
 import { online, pc, rows } from './leaderboardOnline';
 
-const d = (date: string, minutes: number, games = 0) => ({ date, minutes, games });
+const d = (date: string, minutes: number, games = 0) => ({ date, minutes, games, wins: 0, losses: 0 });
 
 describe('averages a day', () => {
   it('counts the last 7 days, today too, and empty days as 0', () => {
