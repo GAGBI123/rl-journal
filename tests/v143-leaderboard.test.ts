@@ -216,7 +216,7 @@ describe('the page', () => {
 
   it('shows totals and averages a day, no wins and losses', () => {
     const html = renderToStaticMarkup(createElement(LeaderboardTable, { rows: [row('Sam', { hours: 120, games: 30, wins: 20, losses: 10, weekMinutes: 105, seasonMinutes: 48, weekGames: 12.5, seasonGames: 6, level: 8, me: true })], sort: 'training', onOpen: () => undefined }));
-    for (const t of ['Sam', '(you)', 'Possessed', '120 h', '1h 45m', '48m', '12.5']) expect(html).toContain(t);
+    for (const t of ['Sam', '(you)', 'Possessed', '120 h', '1h 45m', '48m', '12.5', '7 days avg', 'Season avg']) expect(html).toContain(t);
     expect(html).not.toMatch(/wins|67%|NaN|undefined/i);
   });
 

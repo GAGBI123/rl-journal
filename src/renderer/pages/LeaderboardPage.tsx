@@ -237,10 +237,10 @@ export function LeaderboardTable({ rows, sort, onOpen }: { rows: LbRow[]; sort: 
             </th>
           </tr>
           <tr className="lb-sub">
-            <th className="num">7 days</th>
-            <th className="num">Season</th>
-            <th className="num">7 days</th>
-            <th className="num">Season</th>
+            <th className="num">7 days avg</th>
+            <th className="num">Season avg</th>
+            <th className="num">7 days avg</th>
+            <th className="num">Season avg</th>
           </tr>
         </thead>
         <tbody>
