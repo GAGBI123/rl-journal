@@ -21,6 +21,7 @@ import {
 } from './lib/journal';
 import { leaderboardOn } from '../shared/leaderboard';
 import { leaderboardSummary } from './lib/leaderboard';
+import { recognize, recognizeMatch } from './lib/recognize';
 import { currentDate } from './lib/journal';
 import { shortcutLabel } from './lib/shortcut';
 import type { AppData } from '../shared/model';
@@ -95,10 +96,14 @@ export function startSyncRuntime() {
   });
   window.rlj.onLiveMatch((m) => {
     let note: AppNotification | undefined;
+    let logged: string | undefined;
     useStore.getState().mutate((d) => {
-      note = applyLiveMatch(d, m).notification;
+      const out = applyLiveMatch(d, m);
+      note = out.notification;
+      if (out.logged) logged = d.matches[d.matches.length - 1].id;
     });
     announce(note);
+    if (logged) void recognizeMatch(logged).then(announce);
   });
 
   // Push settings that the main process needs, now and whenever they change.
@@ -160,11 +165,14 @@ function startLeaderboard() {
     timer = setTimeout(push, ms);
   };
   useStore.subscribe((s, prev) => {
+    // Players who connected since the last time: at the start (or when you connect) and once a day.
+    if (s.leaderboard.share && !prev.leaderboard.share) void recognize();
     if (!joined()) return;
     if (prev.leaderboard.state !== 'joined') soon(0);
     else if (s.data !== prev.data) soon(15_000);
   });
   setInterval(push, 30 * 60_000);
+  setInterval(() => void recognize(), 24 * 3600_000);
   window.rlj.onLeaderboardStatus((leaderboard) => useStore.setState({ leaderboard }));
   void window.rlj.leaderboardGet().then((leaderboard) => leaderboard && useStore.setState({ leaderboard }));
 }

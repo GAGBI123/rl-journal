@@ -3,6 +3,8 @@
 # this computer (ci-leaderboard-server.ts) and a stand-in for the browser and Discord. Clicks through the page:
 # - Nothing is asked or sent before joining.
 # - Join with Discord opens the browser, comes back to the app, and the scores arrive (only the summary).
+# - Rocket League accounts are only sent as hashes, and a player of the leaderboard is recognized in a logged game.
+# - Another player's profile opens, and hiding your own takes it off the server.
 # - After a restart you're still signed in, and new training is sent.
 # - Leave and delete removes everything from the server.
 # Usage: ci-leaderboard-check.sh <AppImage> <folder for screenshots>
@@ -26,6 +28,11 @@ const entry = (id, minutes, by) => ({ id, activityId: "act-freeplay", measure: "
 j.settings.updateChecks = false;
 j.seasons[0].days[3].entries.push(entry("e1", 95, "timer"));
 j.seasons[0].days[2].entries.push(entry("e2", 60, "hand"));
+// A ranked 2v2 with one of the leaderboard players as a teammate, and somebody who does not use the app.
+const day = j.seasons[0].days[3];
+j.accounts = [{ id: "acc-1", label: "DemoPlayer", platform: "epic", inGameNames: ["DemoPlayer"], color: "#3b82f6", primaryIds: ["Epic|fake-me|0"], liveGame: true, createdAt: at }];
+day.entries.push({ id: "g1", activityId: "act-2s", measure: "amount", amount: 1, wins: 1, losses: 0, auto: true, createdAt: at });
+j.matches = [{ id: "m1", guid: "g-1", at, date: day.date, seasonId: "season-1", dayId: day.id, entryId: "g1", activityId: "act-2s", accountId: "acc-1", playlistId: 11, mode: "Ranked 2s", result: "win", teamScore: 3, opponentScore: 1, others: [{ name: "kes", primaryId: "Steam|player-0|0", mate: true }, { name: "Stranger", primaryId: "Steam|nobody|0" }], source: "game" }];
 fs.writeFileSync(f, JSON.stringify(j));' "$RLJ_USER_DATA"
 
 # The browser: signs in at "Discord" and goes where that sends it.
@@ -80,6 +87,20 @@ grep -q SECRET "$work/server.log" && fail "a note was sent"
 shows 'Kestrel' || fail "the board doesn't show the other players"
 shows '(you)' || fail "the board doesn't show you"
 page "1" leaderboard-2-board
+db_has 5 '"accounts":[{"account":' || fail "the profile didn't arrive"
+grep -qiE 'fake-me|player-0|nobody|Stranger' "$work/server.log" && fail "a Rocket League account left this PC unscrambled"
+click '.lb-open' Kestrel
+shows 'On the leaderboard since' || fail "another player's profile doesn't open"
+shows 'Dribbles' || fail "the profile doesn't show what they trained"
+page "1" leaderboard-3-player
+click 'aside button, .nav-item' Friends
+shows 'RL Journal players in your games' || fail "the player in the logged game wasn't recognized"
+page "1" leaderboard-4-friends
+click '.friend-match button' 'Add friend'
+shows '1 game as teammates' || fail "the game together isn't with the new friend"
+click 'aside button, .nav-item' Leaderboard
+click '.lb-foot button' 'Hide my profile'
+db_has 5 '"profile":[],"accounts":[]' || fail "hiding the profile didn't take it off the server"
 [ "$(stat -c %a "$RLJ_USER_DATA/leaderboard.json")" = 600 ] || fail "others can read the sign-in"
 node -e 'const f = JSON.parse(require("fs").readFileSync(process.argv[1])); console.log("sign-in kept in the key store:", !!f.locked)' "$RLJ_USER_DATA/leaderboard.json"
 
@@ -98,7 +119,7 @@ db_has 25 '"minutes":125' || fail "new training wasn't sent"
 click '.lb-foot button' 'Leave and delete'
 sleep 0.5
 click '.modal button, [role=dialog] button' 'Leave and delete'
-db_has 5 '{"player":[],"days":[],"sessions":0}' || fail "leaving didn't delete everything: $(db)"
+db_has 5 '{"player":[],"days":[],"profile":[],"accounts":[],"sessions":0}' || fail "leaving didn't delete everything: $(db)"
 shows 'Join the leaderboard' || fail "still on the board after leaving"
 echo "---- main.log"
 cat "$log"

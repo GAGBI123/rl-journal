@@ -1,12 +1,13 @@
 // 1.32: your friends and your wins and losses against each of them in private matches.
 import { useState } from 'react';
-import { ChevronDown, Minus, Pencil, Plus, Swords, Trash2, Users } from 'lucide-react';
+import { ChevronDown, Minus, Pencil, Plus, Swords, Trash2, UserPlus, Users } from 'lucide-react';
 import { useStore } from '../store';
 import { FRIEND_NAME_MAX, type MatchRecord } from '../../shared/model';
-import { addFriend, countByHand, deleteFriend, friendRecords, matchesWithoutFriend, matchOutcome, renameFriend, sessionFriends, setFriendSession, versusText, type FriendRecord } from '../lib/friends';
+import { addPlayer, countByHand, deleteFriend, friendRecords, matchesWithoutFriend, matchOutcome, playersToAdd, renameFriend, sessionFriends, setFriendSession, versusText, type FriendRecord } from '../lib/friends';
 import { formatDate, todayISO } from '../lib/dates';
 import { currentDate } from '../lib/journal';
 import { fmtNum, fmtPct, plural } from '../lib/format';
+import { AddPlayer, PlayedWith } from '../components/AddPlayer';
 import { FriendButton, FriendDayButton } from '../components/FriendPicker';
 import { confirmDialog, EmptyState } from '../components/ui';
 
@@ -14,10 +15,10 @@ export function FriendsPage() {
   const data = useStore((s) => s.data);
   const mutate = useStore((s) => s.mutate);
   const navigate = useStore((s) => s.navigate);
-  const [name, setName] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const records = friendRecords(data);
+  const others = playersToAdd(data);
   const waiting = matchesWithoutFriend(data);
   // By day, so a whole session can be chosen at once.
   const days = [...new Set(waiting.map((m) => m.dayId))].map((id) => waiting.filter((m) => m.dayId === id));
@@ -31,22 +32,12 @@ export function FriendsPage() {
         <div>
           <h1>Friends</h1>
           <div className="subtitle">
-            <Swords size={15} /> Your wins and losses against each friend in private matches
+            <Swords size={15} /> Every game with your friends, on any of their accounts
           </div>
         </div>
-        <form
-          className="actions"
-          onSubmit={(e) => {
-            e.preventDefault();
-            mutate((d) => void addFriend(d, name));
-            setName('');
-          }}
-        >
-          <input className="input" style={{ width: 200 }} value={name} maxLength={FRIEND_NAME_MAX} placeholder="Friend's name" aria-label="Friend's name" onChange={(e) => setName(e.target.value)} />
-          <button type="submit" className="btn primary" disabled={!name.trim()}>
-            <Plus size={15} /> Add friend
-          </button>
-        </form>
+        <div className="actions">
+          <AddPlayer />
+        </div>
       </div>
 
       {data.settings.ignorePrivateMatches && (
@@ -117,6 +108,25 @@ export function FriendsPage() {
         </>
       )}
 
+      {others.length > 0 && (
+        <>
+          <div className="section-title">
+            <h2>RL Journal players in your games</h2>
+          </div>
+          <div className="card">
+            {others.slice(0, 12).map((p) => (
+              <div key={p.id} className="friend-match">
+                <b>{p.name}</b>
+                <span className="muted">{plural(p.games, 'game')} together</span>
+                <button className="btn small" style={{ marginLeft: 'auto' }} onClick={() => mutate((d) => void addPlayer(d, p))}>
+                  <UserPlus size={13} /> Add friend
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       <div className="section-title">
         <h2>Records</h2>
       </div>
@@ -127,7 +137,7 @@ export function FriendsPage() {
           ))}
         </div>
       ) : (
-        <EmptyState icon={<Users size={26} />} title="No friends yet" body="Add a friend above, or play a private match and choose who you played against." />
+        <EmptyState icon={<Users size={26} />} title="No friends yet" body="Add a friend by their RL Journal name. They need a Rocket League account connected, so your games together are found by themselves." />
       )}
     </div>
   );
@@ -140,9 +150,10 @@ function MatchLine({ m }: { m: MatchRecord }) {
       <span className={result === 'win' ? 'up' : result === 'loss' ? 'down' : 'muted'}>{result === 'win' ? 'Win' : result === 'loss' ? 'Loss' : 'Unknown'}</span>
       <b>{m.teamScore !== undefined ? `${m.teamScore}–${m.opponentScore ?? 0}${m.overtime ? ' OT' : ''}` : '—'}</b>
       <span className="muted">
-        {formatDate(m.date)} · {new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+        {m.mode} · {formatDate(m.date)} · {new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
         {m.opponents?.length ? ` · ${m.opponents.map((p) => p.name).join(', ')}` : ''}
       </span>
+      <PlayedWith match={m} />
       <FriendButton match={m} />
     </div>
   );
@@ -152,9 +163,10 @@ function FriendCard({ r, open, onToggle }: { r: FriendRecord; open: boolean; onT
   const mutate = useStore((s) => s.mutate);
   const toast = useStore((s) => s.toast);
   const [draft, setDraft] = useState<string | null>(null);
-  const { friend, matches, wins, losses, streak } = r;
+  const [more, setMore] = useState(false);
+  const { friend, matches, all, mates, online, wins, losses, streak } = r;
   const games = wins + losses;
-  const lead = wins === losses ? (games ? 'All square' : 'No games yet') : wins > losses ? `You lead by ${wins - losses}` : `${friend.name} leads by ${losses - wins}`;
+  const lead = wins === losses ? (games ? 'All square' : all.length ? 'No private matches yet' : 'No games yet') : wins > losses ? `You lead by ${wins - losses}` : `${friend.name} leads by ${losses - wins}`;
   const rename = () => {
     if (draft === null) return;
     let ok = false;
@@ -167,7 +179,7 @@ function FriendCard({ r, open, onToggle }: { r: FriendRecord; open: boolean; onT
   const remove = async () => {
     const ok = await confirmDialog({
       title: `Remove ${friend.name}?`,
-      body: 'Your record against them is removed. The games stay in your journal.',
+      body: 'Your record with them is removed. The games stay in your journal.',
       confirmLabel: 'Remove',
       danger: true,
     });
@@ -181,9 +193,10 @@ function FriendCard({ r, open, onToggle }: { r: FriendRecord; open: boolean; onT
           <span className="muted small">
             {lead}
             {streak && streak.count > 1 ? ` · ${streak.count} ${streak.result === 'win' ? 'wins' : 'losses'} in a row` : ''}
+            {mates.games ? ` · ${plural(mates.games, 'game')} as teammates` : ''}
           </span>
         </span>
-        <span className="friend-score">
+        <span className="friend-score" title="Private matches against each other">
           <span className="up">{fmtNum(wins)}</span>
           <span className="muted">–</span>
           <span className="down">{fmtNum(losses)}</span>
@@ -193,14 +206,44 @@ function FriendCard({ r, open, onToggle }: { r: FriendRecord; open: boolean; onT
       </button>
       {open && (
         <div className="friend-body">
-          {matches.length > 0 && (
-            <div className="muted small" style={{ marginBottom: 8 }}>
-              Goals in logged games: {fmtNum(r.goalsFor)} for you, {fmtNum(r.goalsAgainst)} for {friend.name}
+          {!friend.playerId && (
+            <div className="friend-connect">
+              <span className="small">
+                {friend.name} isn't connected to an RL Journal player yet. Connect them to find your games together on all their accounts.
+              </span>
+              <AddPlayer friendId={friend.id} />
             </div>
           )}
-          {matches.map((m) => (
+          {all.length > 0 && (
+            <div className="friend-sums">
+              {(
+                [
+                  ['Games together', fmtNum(all.length)],
+                  ['As teammates', `${fmtNum(mates.wins)} – ${fmtNum(mates.losses)}`],
+                  ['Against, private', `${fmtNum(wins)} – ${fmtNum(losses)}`],
+                  ['Against, online', `${fmtNum(online.wins)} – ${fmtNum(online.losses)}`],
+                ] as const
+              ).map(([label, value]) => (
+                <span key={label}>
+                  <b>{value}</b>
+                  <span className="muted small">{label}</span>
+                </span>
+              ))}
+            </div>
+          )}
+          {matches.length > 0 && (
+            <div className="muted small" style={{ marginBottom: 8 }}>
+              Goals in private matches: {fmtNum(r.goalsFor)} for you, {fmtNum(r.goalsAgainst)} for {friend.name}
+            </div>
+          )}
+          {(more ? all : all.slice(0, 20)).map(({ match: m }) => (
             <MatchLine key={m.id} m={m} />
           ))}
+          {all.length > 20 && (
+            <button className="btn small ghost" onClick={() => setMore(!more)}>
+              {more ? 'Show fewer' : `Show all ${all.length} games`}
+            </button>
+          )}
           <div className="friend-hand">
             <span className="muted small">Games the app didn't log:</span>
             {(['win', 'loss'] as const).map((what) => (

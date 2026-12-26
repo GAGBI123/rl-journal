@@ -28,6 +28,12 @@ CREATE TABLE IF NOT EXISTS days (
   losses INTEGER NOT NULL,
   PRIMARY KEY (player_id, date)
 ) WITHOUT ROWID;
+-- 1.44: what a player shows on their profile. Apart from `players`, so the board never reads the pictures.
+CREATE TABLE IF NOT EXISTS profiles (player_id TEXT PRIMARY KEY, picture TEXT, title TEXT, activities TEXT NOT NULL);
+-- 1.44: the Rocket League accounts players connected, as hashes, and a random id friends keep (never the Discord id).
+CREATE TABLE IF NOT EXISTS accounts (account TEXT PRIMARY KEY, player_id TEXT NOT NULL) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS accounts_player ON accounts (player_id);
+CREATE TABLE IF NOT EXISTS tags (player_id TEXT PRIMARY KEY, tag TEXT NOT NULL UNIQUE);
 -- Only hashes of the sign-in keys are kept.
 CREATE TABLE IF NOT EXISTS sessions (key_hash TEXT PRIMARY KEY, discord_id TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS logins (code_hash TEXT PRIMARY KEY, discord_id TEXT NOT NULL, challenge TEXT NOT NULL, expires INTEGER NOT NULL);

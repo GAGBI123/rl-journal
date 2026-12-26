@@ -1,10 +1,10 @@
 // Applies finished live-game matches to the journal.
 // All functions mutate the given draft and return what happened, for notifications.
-import type { Account, AppData, AppNotification, LiveMatchResult, LocalPlayer, MatchPlayer, Platform } from '../../shared/model';
+import type { Account, AppData, AppNotification, LiveMatchResult, LocalPlayer, MatchPlayer, MatchRecord, Platform } from '../../shared/model';
 import { playlistInfo } from '../../shared/playlists';
 import { isoFromTimestamp } from './dates';
 import { uid } from './format';
-import { friendById, friendRecord, newMatchFriends, versusText } from './friends';
+import { friendById, friendRecord, newMatchFriends, playedText, realId, versusText } from './friends';
 import { addToDay, currentDate, dayNumber, ensureSyncDay, findOrCreateActivity, gamesSection, SECTION_COLORS, seasonLabel } from './journal';
 
 export interface SyncOutcome {
@@ -179,7 +179,13 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
       ? result.players.filter((p) => p.teamNum !== player.teamNum && (p.teamNum === 0 || p.teamNum === 1)).map((p) => ({ name: p.name, primaryId: p.primaryId }))
       : [];
   const friendIds = info.kind === 'private' ? newMatchFriends(data, opponents, date) : undefined;
-  data.matches.push({
+  // 1.44: everyone else in the game, to know which games were played with friends and RL Journal players.
+  const others = player
+    ? result.players
+        .filter((p) => realId(p.primaryId) && !same(p.primaryId, player.primaryId) && (p.teamNum === 0 || p.teamNum === 1) && (info.kind !== 'private' || p.teamNum === player.teamNum))
+        .map((p) => ({ name: p.name, primaryId: p.primaryId, ...(p.teamNum === player.teamNum ? { mate: true } : {}) }))
+    : [];
+  const match: MatchRecord = {
     id: uid(),
     guid: result.guid,
     at: result.endedAt,
@@ -200,8 +206,10 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
     overtime: result.overtime || undefined,
     ...(opponents.length ? { opponents } : {}),
     ...(friendIds ? { friendIds } : {}),
+    ...(others.length ? { others } : {}),
     source: 'game',
-  });
+  };
+  data.matches.push(match);
 
   const score = teamScore !== undefined && opponentScore !== undefined ? ` ${teamScore}–${opponentScore}` : '';
   const res =
@@ -211,12 +219,13 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
   const friend = friendIds?.length === 1 ? friendById(data, friendIds[0]) : undefined;
   const h2h = friend && friendRecord(data, friend);
   const vs = h2h ? ` · vs ${h2h.friend.name}, now ${h2h.wins}–${h2h.losses}` : friendIds ? ` · ${versusText(data, friendIds)}` : '';
+  const known = playedText(data, match);
   const choose = info.kind === 'private' && !friendIds;
   const open = date < played ? ' (the day is still open)' : date > played ? ' (next day: today was ended)' : '';
   const n = notify(data, {
     kind: 'sync',
     title: `${activity.name} game logged`,
-    body: `${res}${vs}${who} → ${seasonLabel(target.season)}, Day ${dayNumber(target.season, target.day)}${target.created ? ' (day added)' : ''}${open}${choose ? '. Click to choose who you played against.' : ''}`,
+    body: `${res}${vs}${known ? ` · ${known}` : ''}${who} → ${seasonLabel(target.season)}, Day ${dayNumber(target.season, target.day)}${target.created ? ' (day added)' : ''}${open}${choose ? '. Click to choose who you played against.' : ''}`,
     target: { seasonId: target.season.id, dayId: target.day.id },
     ...(choose ? { page: 'friends' as const } : {}),
   });

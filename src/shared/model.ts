@@ -219,6 +219,8 @@ export interface MatchRecord {
   opponents?: LocalPlayer[];
   /** 1.32, private matches: the friends it was played against (missing = not chosen yet, [] = nobody on the list). */
   friendIds?: string[];
+  /** 1.44: the other players of the game (private matches: only your teammates, see `opponents` for the rest). */
+  others?: OtherPlayer[];
   source: 'game';
 }
 
@@ -253,6 +255,25 @@ export interface RankNotifyState {
 export interface LocalPlayer {
   name: string;
   primaryId?: string;
+}
+
+export interface OtherPlayer extends LocalPlayer {
+  /** On your team. */
+  mate?: boolean;
+}
+
+/** 1.44: an RL Journal player recognized in your games, with the accounts they were seen on. */
+export interface RljPlayer {
+  id: string;
+  name: string;
+  accounts: string[];
+}
+
+export function cleanRljPlayers(raw: unknown): RljPlayer[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && p.id && typeof p.name === 'string' && p.name && Array.isArray(p.accounts))
+    .map((p) => ({ id: p.id, name: p.name, accounts: p.accounts.filter((a: unknown) => typeof a === 'string') }));
 }
 
 export interface Settings {
@@ -442,6 +463,8 @@ export interface AppData {
   profile?: Profile;
   /** 1.32: friends you play private matches against (Friends page). */
   friends?: Friend[];
+  /** 1.44: RL Journal players recognized in your games. */
+  rljPlayers?: RljPlayer[];
 }
 
 /** 1.32: a friend you keep score against in private matches. */
@@ -450,6 +473,8 @@ export interface Friend {
   name: string;
   /** Platform ids seen in games against them, so their next games are recognized. */
   primaryIds: string[];
+  /** 1.44: the RL Journal player this is (missing for friends added by name before 1.44, until they're connected). */
+  playerId?: string;
   /** Wins / losses against them counted by hand (games the app didn't log). */
   extraWins?: number;
   extraLosses?: number;
@@ -472,6 +497,7 @@ export function cleanFriends(raw: unknown): Friend[] {
       id: f.id,
       name: f.name.trim().slice(0, FRIEND_NAME_MAX),
       primaryIds: Array.isArray(f.primaryIds) ? f.primaryIds.filter((x: unknown) => typeof x === 'string') : [],
+      ...(typeof f.playerId === 'string' && f.playerId ? { playerId: f.playerId } : {}),
       ...(extraWins ? { extraWins } : {}),
       ...(extraLosses ? { extraLosses } : {}),
       createdAt: typeof f.createdAt === 'string' ? f.createdAt : new Date().toISOString(),

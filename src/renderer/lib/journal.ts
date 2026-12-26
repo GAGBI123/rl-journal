@@ -4,6 +4,7 @@ import {
   DATA_VERSION,
   clampOverlayScale,
   cleanFriends,
+  cleanRljPlayers,
   cleanProfile,
   OVERLAY_SIZE_PCT,
   type Activity,
@@ -167,6 +168,8 @@ export function normalizeData(raw: any): AppData {
   // 1.32: friends you play private matches against.
   const friends = cleanFriends(raw.friends);
   if (friends.length) data.friends = friends;
+  const rlj = cleanRljPlayers(raw.rljPlayers);
+  if (rlj.length) data.rljPlayers = rlj;
   for (const k of REMOVED_SETTINGS) delete (data.settings as any)[k];
   // 1.21: what the notifications last said about your rank: dropped if it's not readable.
   const rn = (data.settings as any).rankNotify;
@@ -301,6 +304,7 @@ export function normalizeData(raw: any): AppData {
       else delete m.friendIds;
     }
     if (m && typeof m === 'object' && m.opponents !== undefined && !Array.isArray(m.opponents)) delete m.opponents;
+    if (m && typeof m === 'object' && m.others !== undefined && !Array.isArray(m.others)) delete m.others;
   }
   if (fromVersion < 2) migrateToV2(data);
   ensureActivityOrder(data);

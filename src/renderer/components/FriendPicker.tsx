@@ -1,12 +1,13 @@
 // 1.32: "who did you play against?" for a private match (day page, a game's details, Friends page).
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Plus, Users } from 'lucide-react';
+import { Check, UserPlus, Users } from 'lucide-react';
 import { useStore } from '../store';
-import { FRIEND_NAME_MAX, type MatchRecord } from '../../shared/model';
-import { addFriend, friendForPlayer, isPrivateMatch, restOfDay, sessionFriends, setDayFriends, setFriendSession, setMatchFriends, versusText } from '../lib/friends';
+import type { MatchRecord } from '../../shared/model';
+import { addPlayer, isPrivateMatch, knownPlayer, restOfDay, sessionFriends, setDayFriends, setFriendSession, setMatchFriends, versusText } from '../lib/friends';
 import { formatDate, todayISO } from '../lib/dates';
 import { currentDate } from '../lib/journal';
+import { AddPlayer } from './AddPlayer';
 import { Modal, Toggle } from './ui';
 
 /** Choose once for all of a day's private matches without a friend. `match` = the newest of them. */
@@ -42,7 +43,6 @@ function FriendModal({ match, wholeDay = false, onClose }: { match: MatchRecord;
   const data = useStore((s) => s.data);
   const mutate = useStore((s) => s.mutate);
   const [picked, setPicked] = useState<string[]>(match.friendIds ?? []);
-  const [name, setName] = useState('');
   const rest = restOfDay(data, match).length;
   const [all, setAll] = useState(wholeDay);
   // Games still to come: only for a match of the current day.
@@ -50,23 +50,14 @@ function FriendModal({ match, wholeDay = false, onClose }: { match: MatchRecord;
   const [next, setNext] = useState(() => sessionFriends(data, today).length > 0);
   const [nextTouched, setNextTouched] = useState(false);
   const friends = [...(data.friends ?? [])].sort((a, b) => a.name.localeCompare(b.name));
-  // Players of the game that aren't on the list yet: one click adds them.
-  const newPlayers = (match.opponents ?? []).filter(
-    (p) => p.name && !friendForPlayer(data, p) && !friends.some((f) => f.name.toLowerCase() === p.name.toLowerCase()),
-  );
+  // RL Journal players of the game that aren't on the list yet: one click adds them.
+  const known = (match.opponents ?? []).map((p) => knownPlayer(data, p));
+  const newPlayers = known.flatMap((k, i) => (k?.playerId && !k.friend && known.findIndex((x) => x?.playerId === k.playerId) === i ? [{ id: k.playerId, name: k.name }] : []));
   const toggle = (id: string) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
-  const add = (n: string) => {
-    let id: string | undefined;
-    mutate((d) => {
-      id = addFriend(d, n)?.id;
-    });
-    if (id) setPicked((l) => (l.includes(id!) ? l : [...l, id!]));
-  };
+  const pick = (id: string) => setPicked((l) => (l.includes(id) ? l : [...l, id]));
   const save = () => {
-    // A name typed in but not added yet counts too.
     mutate((d) => {
-      const typed = addFriend(d, name)?.id;
-      const ids = typed ? [...picked, typed] : picked;
+      const ids = picked;
       if (all) setDayFriends(d, match.id, ids);
       else setMatchFriends(d, match.id, ids);
       // Changing one old game doesn't change who is being played now, unless the user touched the switch.
@@ -94,12 +85,21 @@ function FriendModal({ match, wholeDay = false, onClose }: { match: MatchRecord;
       {newPlayers.length > 0 && (
         <>
           <div className="muted small" style={{ marginBottom: 6 }}>
-            In this game
+            RL Journal players in this game
           </div>
           <div className="chips" style={{ marginBottom: 14 }}>
-            {newPlayers.map((p, i) => (
-              <button key={`${p.name}-${i}`} className="chip dashed" title="Add to your friends" onClick={() => add(p.name)}>
-                <Plus size={14} /> {p.name}
+            {newPlayers.map((p) => (
+              <button
+                key={p.id}
+                className="chip dashed"
+                title="Add to your friends"
+                onClick={() => {
+                  let id = '';
+                  mutate((d) => void (id = addPlayer(d, p).id));
+                  pick(id);
+                }}
+              >
+                <UserPlus size={14} /> {p.name}
               </button>
             ))}
           </div>
@@ -119,20 +119,7 @@ function FriendModal({ match, wholeDay = false, onClose }: { match: MatchRecord;
           </div>
         </>
       )}
-      <form
-        className="row"
-        style={{ gap: 8 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          add(name);
-          setName('');
-        }}
-      >
-        <input className="input" value={name} maxLength={FRIEND_NAME_MAX} placeholder="Add a friend by name" aria-label="Friend's name" onChange={(e) => setName(e.target.value)} />
-        <button type="submit" className="btn" disabled={!name.trim()}>
-          <Plus size={15} /> Add
-        </button>
-      </form>
+      <AddPlayer onAdded={pick} />
       {rest > 0 && (
         <Toggle
           title={`All private matches of this day (${rest} more)`}

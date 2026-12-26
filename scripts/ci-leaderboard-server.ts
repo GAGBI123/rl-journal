@@ -60,6 +60,11 @@ for (const [i, [name, level, n, minutes, games, wins]] of PLAYERS.entries()) {
   await ask('/join', key, { name });
   const days = Array.from({ length: n }, (_, d) => ({ date: new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10), minutes, games, wins, losses: games - wins }));
   await ask('/send', key, { level, days });
+  // Everyone but the last one shows their profile, with one Rocket League account (Steam|player-0|0, …).
+  if (i < PLAYERS.length - 1) {
+    const account = createHash('sha256').update(`rl:steam|player-${i}|0`).digest('base64url');
+    await ask('/profile', key, { title: level >= 7 ? { level, season: 24 } : undefined, activities: [{ name: 'Free Play', minutes: n * minutes * 0.6 }, { name: 'Dribbles', minutes: n * minutes * 0.3 }], accounts: [account] });
+  }
 }
 
 const calls: string[] = [];
@@ -70,13 +75,13 @@ createServer(async (req, res) => {
   if (url.pathname === '/test/session') return reply({ token: session(ME) });
   if (url.pathname === '/test/db') {
     const all = (sql: string) => db.prepare(sql).all(ME);
-    return reply({ player: all('SELECT * FROM players WHERE id = ?'), days: all('SELECT * FROM days WHERE player_id = ?'), sessions: all('SELECT discord_id FROM sessions WHERE discord_id = ?').length });
+    return reply({ player: all('SELECT * FROM players WHERE id = ?'), days: all('SELECT * FROM days WHERE player_id = ?'), profile: all('SELECT * FROM profiles WHERE player_id = ?'), accounts: all('SELECT account FROM accounts WHERE player_id = ?'), sessions: all('SELECT discord_id FROM sessions WHERE discord_id = ?').length });
   }
   calls.push(`${req.method} ${url.pathname}`);
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
   const body = Buffer.concat(chunks);
-  if (url.pathname === '/send' || url.pathname === '/join') console.log(url.pathname, body.toString());
+  if (['/send', '/join', '/profile', '/recognize'].includes(url.pathname)) console.log(url.pathname, body.toString());
   const headers = Object.fromEntries(Object.entries(req.headers).filter(([, v]) => typeof v === 'string')) as Record<string, string>;
   const out = await worker.fetch(new Request(url, { method: req.method, headers, body: req.method === 'POST' ? body : undefined }), env);
   res.writeHead(out.status, Object.fromEntries(out.headers)).end(await out.text());
