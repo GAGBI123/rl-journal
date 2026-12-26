@@ -18,10 +18,26 @@ export interface LbDay {
   losses: number;
 }
 
+/** 1.44: what other players see when they open your profile (only while you share it). */
+export interface LbProfile {
+  picture?: string;
+  /** The ranked reward title you show. */
+  title?: { level: number; season: number };
+  /** Most trained activities, all time. */
+  activities: { name: string; minutes: number }[];
+}
+
 export interface LbSummary {
   level: number;
   days: LbDay[];
+  /** 1.44 (owner's wish): the name of the journal's Profile page, also your name on the leaderboard. */
+  name?: string;
+  profile?: LbProfile;
 }
+
+/** Limits of a shared profile (the app's own pictures are 256 px JPEGs, well under this). */
+export const LB_PICTURE_MAX = 150_000;
+export const LB_ACTIVITIES = 8;
 
 export interface LbRow {
   name: string;
@@ -34,6 +50,24 @@ export interface LbRow {
   me: boolean;
 }
 
+export type LbTotals = Pick<LbRow, 'hours' | 'games' | 'wins' | 'losses'>;
+
+/** 1.44: a player's profile, as others see it. */
+export interface LbPlayer {
+  name: string;
+  level: number;
+  me: boolean;
+  /** The day they joined. */
+  joined: string;
+  season: LbTotals;
+  all: LbTotals;
+  /** False: this player doesn't share a picture, title and activities. */
+  shared: boolean;
+  picture?: string;
+  title?: { level: number; season: number };
+  activities: { name: string; hours: number }[];
+}
+
 export interface LbStatus {
   /** 'needsName': signed in, but not on the board yet (the name was taken). */
   state: 'out' | 'signingIn' | 'needsName' | 'joined';
@@ -43,6 +77,10 @@ export interface LbStatus {
   /** Something is still waiting to be sent (it's tried again by itself). */
   waiting?: boolean;
   error?: string;
+  /** 1.44: other players can see your picture, title and most trained activities. */
+  share?: boolean;
+  /** 1.44: the profile name that's already taken by somebody else, so the leaderboard still shows `name`. */
+  nameTaken?: string;
 }
 
 export type LbBoard = { rows: LbRow[] } | { error: string };

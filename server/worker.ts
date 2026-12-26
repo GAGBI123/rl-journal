@@ -2,7 +2,7 @@
 // Discord only tells it who somebody is: it asks for the Discord id, keeps that, and throws the Discord keys away.
 // A player can only change their own rows, and nobody can read another player's days: the board has whole-hour totals.
 import { currentSeason, seasonCalendar } from '../src/shared/rlSeasons';
-import { LB_PORT } from '../src/shared/leaderboard';
+import { LB_ACTIVITIES, LB_PICTURE_MAX, LB_PORT } from '../src/shared/leaderboard';
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -20,7 +20,7 @@ const APP = `http://127.0.0.1:${LB_PORT}/callback`;
 const LOGIN_MS = 10 * 60_000;
 const NAME_MAX = 40;
 const MAX_DAYS = 400;
-const MAX_BODY = 100_000;
+const MAX_BODY = 250_000;
 
 class Refuse extends Error {
   constructor(
@@ -88,13 +88,14 @@ async function token(body: any, env: Env) {
   return { token: key };
 }
 
-export function cleanName(raw: unknown) {
+export function cleanName(raw: unknown, max = NAME_MAX) {
   const name = String(raw ?? '')
     .normalize('NFC')
     .replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, '')
     .trim();
-  return Array.from(name).slice(0, NAME_MAX).join('').trim();
+  return Array.from(name).slice(0, max).join('').trim();
 }
+const nameKey = (name: string) => name.normalize('NFKC').toLowerCase();
 
 async function join(id: string, body: any, env: Env) {
   const name = cleanName(body.name);
@@ -104,7 +105,7 @@ async function join(id: string, body: any, env: Env) {
     await env.DB.prepare(
       'INSERT INTO players (id, name, name_key, joined_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT (id) DO UPDATE SET name = excluded.name, name_key = excluded.name_key',
     )
-      .bind(id, name, name.normalize('NFKC').toLowerCase(), now)
+      .bind(id, name, nameKey(name), now)
       .run();
   } catch (e) {
     if (/UNIQUE/i.test(String(e))) throw new Refuse('NAME_TAKEN');
@@ -166,9 +167,60 @@ async function board(id: string, body: any, env: Env) {
   return { rows: results.map((r) => ({ ...r, me: !!r.me })) };
 }
 
+/** A shared profile as it's stored: only a small real picture, a title that exists and short names. */
+export function cleanProfile(raw: any) {
+  const pic = raw?.picture;
+  const picture = typeof pic === 'string' && pic.length <= LB_PICTURE_MAX && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(pic) ? pic : null;
+  const { level, season } = raw?.title ?? {};
+  const title = Number.isInteger(level) && level >= 7 && level <= 10 && Number.isInteger(season) && season >= 1 && season <= 999 ? { level, season } : null;
+  const list: unknown[] = Array.isArray(raw?.activities) ? raw.activities : [];
+  const activities = list
+    .slice(0, LB_ACTIVITIES)
+    .map((a: any) => ({ name: cleanName(a?.name, 60), minutes: whole(a?.minutes, 10_000_000) }))
+    .filter((a) => a.name && a.minutes);
+  return { picture, title, activities };
+}
+
+async function saveProfile(id: string, body: any, env: Env) {
+  if (body.off) {
+    await env.DB.prepare('DELETE FROM profiles WHERE player_id = ?').bind(id).run();
+    return { ok: true };
+  }
+  if (!(await env.DB.prepare('SELECT 1 AS ok FROM players WHERE id = ?').bind(id).first())) throw new Refuse('NOT_JOINED');
+  const p = cleanProfile(body);
+  await env.DB.prepare('INSERT INTO profiles (player_id, picture, title, activities) VALUES (?, ?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET picture = excluded.picture, title = excluded.title, activities = excluded.activities')
+    .bind(id, p.picture, p.title && JSON.stringify(p.title), JSON.stringify(p.activities))
+    .run();
+  return { ok: true };
+}
+
+/** A player's profile, found by the name on the board. Whole hours only, like the board. */
+async function player(id: string, body: any, env: Env) {
+  const r = await env.DB.prepare(
+    'SELECT p.*, f.player_id AS shared, f.picture, f.title, f.activities FROM players p LEFT JOIN profiles f ON f.player_id = p.id WHERE p.name_key = ?1 AND (p.hidden = 0 OR p.id = ?2)',
+  )
+    .bind(nameKey(cleanName(body.name)), id)
+    .first();
+  if (!r) throw new Refuse('NO_PLAYER', 404);
+  const now = (currentSeason(seasonCalendar(), isoDay(Date.now()))?.number ?? 0) === r.season;
+  const hours = (m: number) => Math.floor(m / 60);
+  return {
+    name: r.name,
+    level: r.level,
+    me: r.id === id,
+    joined: r.joined_at.slice(0, 10),
+    season: now ? { hours: hours(r.s_minutes), games: r.s_games, wins: r.s_wins, losses: r.s_losses } : { hours: 0, games: 0, wins: 0, losses: 0 },
+    all: { hours: hours(r.minutes), games: r.games, wins: r.wins, losses: r.losses },
+    shared: !!r.shared,
+    ...(r.picture ? { picture: r.picture } : {}),
+    ...(r.title ? { title: JSON.parse(r.title) } : {}),
+    activities: (JSON.parse(r.activities ?? '[]') as { name: string; minutes: number }[]).map((a) => ({ name: a.name, hours: hours(a.minutes) })),
+  };
+}
+
 /** Deletes everything about the player. */
 async function leave(id: string, env: Env) {
-  await env.DB.batch(['days WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
+  await env.DB.batch(['days WHERE player_id', 'profiles WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
   return { ok: true };
 }
 
@@ -203,6 +255,10 @@ async function handle(req: Request, env: Env): Promise<Response> {
       return json(await send(id, body, env));
     case '/board':
       return json(await board(id, body, env));
+    case '/player':
+      return json(await player(id, body, env));
+    case '/profile':
+      return json(await saveProfile(id, body, env));
     case '/leave':
       return json(await leave(id, env));
     case '/signout':

@@ -20,6 +20,7 @@ export type View =
   | { name: 'ranks' }
   | { name: 'friends' }
   | { name: 'leaderboard' }
+  | { name: 'player'; player: string }
   | { name: 'accounts' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'about' };

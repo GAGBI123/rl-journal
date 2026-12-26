@@ -3,7 +3,7 @@
 // simply still different, and goes out the next time.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { changedDays, dayKey, LB_PORT, type LbBoard, type LbRow, type LbStatus, type LbSummary } from '../shared/leaderboard';
+import { changedDays, dayKey, LB_PORT, type LbBoard, type LbPlayer, type LbRow, type LbStatus, type LbSummary } from '../shared/leaderboard';
 
 export interface LbFile {
   /** The key this PC got when signing in. */
@@ -13,6 +13,10 @@ export interface LbFile {
   level?: number;
   lastSent?: string;
   sent?: Record<string, string>;
+  /** 1.44: others may see the profile. Unset for players who joined before it existed, until they say yes. */
+  share?: boolean;
+  /** Hash of the profile as last sent. */
+  profileKey?: string;
 }
 
 export interface LbDeps {
@@ -32,7 +36,8 @@ const HEARTBEAT = 12 * 3600_000;
 const TIMEOUT = 15_000;
 
 const MESSAGES: Record<string, string> = {
-  NAME_TAKEN: 'That name is already taken. Pick another one.',
+  NAME_TAKEN: 'Somebody on the leaderboard already has that name. Pick another one.',
+  NO_PLAYER: "This player isn't on the leaderboard any more.",
   NAME_EMPTY: 'Type a name first.',
   SIGNED_OUT: 'You were signed out. Join with Discord again to keep sending; your scores are still there.',
   OFFLINE: "Can't reach the leaderboard right now. Your scores are kept and sent later.",
@@ -47,6 +52,9 @@ export class Leaderboard {
   private signingIn: AbortController | null = null;
   private error?: string;
   private waiting = false;
+  /** The profile name last tried (once per start, so a name that became free is found again). */
+  private triedName?: string;
+  private nameTaken?: string;
   /** Goes up on sign-out / leave, so an answer that was still on its way is ignored. */
   private session = 0;
   readonly ready: Promise<void>;
@@ -59,9 +67,9 @@ export class Leaderboard {
   }
 
   status(): LbStatus {
-    const { token, joined, name, lastSent } = this.file;
+    const { token, joined, name, lastSent, share } = this.file;
     const state = this.signingIn ? 'signingIn' : !token ? 'out' : joined ? 'joined' : 'needsName';
-    return { state, name, lastSent, waiting: this.waiting || undefined, error: this.error };
+    return { state, name, lastSent, waiting: this.waiting || undefined, error: this.error, share: !!share, nameTaken: this.nameTaken };
   }
   private tell() {
     this.deps.onStatus(this.status());
@@ -118,7 +126,7 @@ export class Leaderboard {
       return this.tell();
     }
     if (!this.file.token && !(await this.signInWithDiscord())) return this.tell();
-    return this.rename(name);
+    return this.enter(name);
   }
 
   /** Whether you're signed in now (false: cancelled, or it failed and `error` says so). */
@@ -134,7 +142,7 @@ export class Leaderboard {
       const { token } = await this.request('/token', { code, verifier });
       if (typeof token !== 'string' || !token) throw new LbError('NO_TOKEN');
       this.file.token = token;
-      // Maybe another Discord account than last time: rename() puts it on the board and sends everything.
+      // Maybe another Discord account than last time: enter() puts it on the board and sends everything.
       this.file.joined = false;
       return true;
     } catch (e) {
@@ -150,18 +158,18 @@ export class Leaderboard {
     this.signingIn?.abort();
   }
 
-  /** Puts you on the board, or changes your name on it. */
-  async rename(name: string): Promise<LbStatus> {
-    await this.ready;
-    this.error = undefined;
+  /** Puts you on the board. */
+  private async enter(name: string): Promise<LbStatus> {
     try {
       this.file.name = String((await this.ask('/join', { name })).name);
-      if (!this.file.joined) {
-        // Just joined: everything goes out (again).
-        this.file.joined = true;
-        this.file.sent = {};
-        delete this.file.lastSent;
-      }
+      this.triedName = name;
+      this.nameTaken = undefined;
+      // Just joined: everything goes out (again). The join page says the profile is shared; hiding it is remembered.
+      this.file.joined = true;
+      this.file.sent = {};
+      this.file.share ??= true;
+      delete this.file.profileKey;
+      delete this.file.lastSent;
       await this.deps.save(this.file);
       void this.flush();
     } catch (e) {
@@ -182,10 +190,39 @@ export class Leaderboard {
     return this.sending;
   }
 
+  /** The journal's profile name is the leaderboard name. If somebody else has it, the old one stays. */
+  private async sendName(name: string | undefined) {
+    if (!name || name === this.file.name || name === this.triedName) {
+      if (name && name === this.file.name) this.nameTaken = undefined;
+      return;
+    }
+    try {
+      this.file.name = String((await this.ask('/join', { name })).name);
+      this.nameTaken = undefined;
+      await this.deps.save(this.file);
+    } catch (e) {
+      if (!(e instanceof LbError) || e.message !== 'NAME_TAKEN') throw e;
+      this.nameTaken = name;
+    }
+    this.triedName = name;
+  }
+
+  private async sendProfile(profile: LbSummary['profile']) {
+    if (!this.file.share || !profile) return;
+    const key = createHash('sha256').update(JSON.stringify(profile)).digest('base64url');
+    if (key === this.file.profileKey) return;
+    await this.ask('/profile', profile);
+    this.file.profileKey = key;
+    await this.deps.save(this.file);
+  }
+
   private async sendAll() {
     const session = this.session;
     if (!this.latest || !this.file.joined || !this.file.token) return;
     try {
+      await this.sendName(this.latest.name);
+      if (session !== this.session) return;
+      await this.sendProfile(this.latest.profile);
       while (this.latest && session === this.session) {
         const { level, days } = this.latest;
         const todo = changedDays(days, this.file.sent ?? {}).slice(0, BATCH);
@@ -229,6 +266,33 @@ export class Leaderboard {
     }
   }
 
+  async player(name: string): Promise<LbPlayer | { error: string }> {
+    await this.ready;
+    try {
+      return await this.ask('/player', { name });
+    } catch (e) {
+      return { error: text(e) };
+    }
+  }
+
+  /** Show your profile to other players, or take it off the leaderboard. */
+  async setShare(on: boolean): Promise<LbStatus> {
+    await this.ready;
+    // Not while a send is still on its way: it could put the profile back.
+    await this.sending;
+    this.error = undefined;
+    try {
+      if (!on) await this.ask('/profile', { off: true });
+      this.file.share = on;
+      delete this.file.profileKey;
+      await this.deps.save(this.file);
+      if (on) await this.flush();
+    } catch (e) {
+      this.error = e instanceof LbError && e.message === 'OFFLINE' ? "Can't reach the leaderboard, so your profile still shows. Try again later." : text(e);
+    }
+    return this.tell();
+  }
+
   /** Stop on this PC; the scores stay on the board. */
   async signOut(gone = false): Promise<LbStatus> {
     await this.ready;
@@ -237,7 +301,8 @@ export class Leaderboard {
     if (this.file.token && !gone) void this.request('/signout', {}, this.file.token).catch(() => undefined);
     this.waiting = false;
     this.error = undefined;
-    this.file = { name: this.file.name };
+    this.triedName = this.nameTaken = undefined;
+    this.file = { name: this.file.name, ...(this.file.share === false ? { share: false } : {}) };
     await this.deps.save(this.file);
     return this.tell();
   }

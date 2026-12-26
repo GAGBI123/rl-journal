@@ -1,5 +1,5 @@
 import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonInfo, StatsApiSetupResult, UpdateStatus } from '../shared/model';
-import type { LbBoard, LbStatus, LbSummary } from '../shared/leaderboard';
+import type { LbBoard, LbPlayer, LbStatus, LbSummary } from '../shared/leaderboard';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
 export interface StatsApiStatus {
@@ -63,7 +63,8 @@ declare global {
       leaderboardGet(): Promise<LbStatus | null>;
       leaderboardJoin(name: string): Promise<LbStatus | null>;
       leaderboardCancel(): Promise<void>;
-      leaderboardRename(name: string): Promise<LbStatus | null>;
+      leaderboardPlayer(name: string): Promise<LbPlayer | { error: string }>;
+      leaderboardShare(on: boolean): Promise<LbStatus | null>;
       leaderboardUpdate(summary: LbSummary): Promise<void>;
       leaderboardBoard(scope: 'season' | 'all'): Promise<LbBoard>;
       leaderboardSignOut(): Promise<LbStatus | null>;

@@ -1,6 +1,8 @@
 // 1.43: what the leaderboard gets from the journal, and the order of the board.
 import type { AppData } from '../../shared/model';
-import type { LbDay, LbRow, LbSummary } from '../../shared/leaderboard';
+import { LB_ACTIVITIES, type LbDay, type LbProfile, type LbRow, type LbSummary } from '../../shared/leaderboard';
+import { trainingHours } from './profile';
+import { shownTitle, titleState } from './titles';
 import { rankNow, seasonTotals } from './ranks';
 
 /** Your rank and the totals of every day with timed training or tracked ranked games (the same ones the ranks count). */
@@ -44,7 +46,21 @@ export function leaderboardSummary(data: AppData, today: string): LbSummary {
     if (d.minutes || d.games) out.push(d);
   }
   out.sort((a, b) => (a.date < b.date ? -1 : 1));
-  return { level: rankNow(data, today).level, days: out };
+  const name = data.profile?.name?.trim();
+  return { level: rankNow(data, today).level, days: out, ...(name ? { name } : {}), profile: leaderboardProfile(data, today) };
+}
+
+/** 1.44: what others see on your profile. Sent only while you share it. */
+export function leaderboardProfile(data: AppData, today: string): LbProfile {
+  const title = shownTitle(titleState(data, today).titles, data.profile?.title);
+  const picture = data.profile?.picture;
+  return {
+    ...(picture ? { picture } : {}),
+    ...(title ? { title: { level: title.level, season: title.season } } : {}),
+    activities: trainingHours(data)
+      .rows.slice(0, LB_ACTIVITIES)
+      .map((r) => ({ name: r.name, minutes: Math.round(r.minutes) })),
+  };
 }
 
 export type LbSort = 'training' | 'rank' | 'games' | 'winrate';
@@ -52,7 +68,7 @@ export type LbSort = 'training' | 'rank' | 'games' | 'winrate';
 /** Games with a result needed for a place by win rate, so 1 win out of 1 isn't first. */
 export const WINRATE_GAMES = 20;
 
-export function winRate(r: LbRow): number | undefined {
+export function winRate(r: Pick<LbRow, 'wins' | 'losses'>): number | undefined {
   const n = r.wins + r.losses;
   return n ? r.wins / n : undefined;
 }

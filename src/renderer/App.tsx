@@ -19,6 +19,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { RanksPage } from './pages/RanksPage';
 import { FriendsPage } from './pages/FriendsPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
+import { PlayerPage } from './pages/PlayerPage';
 import { leaderboardOn } from '../shared/leaderboard';
 import { rankDef, rankNotes, rankNow, wonWithBigDay } from './lib/ranks';
 import { applyTheme } from './lib/theme';
@@ -43,7 +44,7 @@ function Sidebar() {
     { icon: UserRound, label: 'Profile', view: { name: 'profile' }, match: ['profile'] },
     { icon: Medal, label: 'Ranks', view: { name: 'ranks' }, match: ['ranks'] },
     { icon: Users, label: 'Friends', view: { name: 'friends' }, match: ['friends'] },
-    ...(leaderboardOn() ? [{ icon: Trophy, label: 'Leaderboard', view: { name: 'leaderboard' } as View, match: ['leaderboard'] as View['name'][] }] : []),
+    ...(leaderboardOn() ? [{ icon: Trophy, label: 'Leaderboard', view: { name: 'leaderboard' } as View, match: ['leaderboard', 'player'] as View['name'][] }] : []),
     { icon: ListChecks, label: 'Routines', view: { name: 'routines' }, match: ['routines'] },
     { icon: BarChart3, label: 'Statistics', view: { name: 'stats' }, match: ['stats'] },
     { icon: Link2, label: 'Accounts & Sync', view: { name: 'accounts' }, match: ['accounts'] },
@@ -289,7 +290,8 @@ function TopBar() {
     if (view.name === 'profile') out.push('Profile');
     if (view.name === 'ranks') out.push('Ranks');
     if (view.name === 'friends') out.push('Friends');
-    if (view.name === 'leaderboard') out.push('Leaderboard');
+    if (view.name === 'leaderboard' || view.name === 'player') out.push('Leaderboard');
+    if (view.name === 'player') out.push(view.player);
     if (view.name === 'routines') out.push('Routines');
     if (view.name === 'stats') out.push('Statistics');
     if (view.name === 'accounts') out.push('Accounts & Sync');
@@ -405,6 +407,8 @@ function CurrentPage() {
       return <FriendsPage />;
     case 'leaderboard':
       return <LeaderboardPage />;
+    case 'player':
+      return <PlayerPage key={view.player} name={view.player} />;
     case 'routines':
       return <RoutinesPage />;
     case 'accounts':

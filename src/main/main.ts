@@ -523,7 +523,8 @@ function registerIpc() {
     return s ?? null;
   });
   ipcMain.handle('leaderboard:cancel', () => leaderboard?.cancel());
-  ipcMain.handle('leaderboard:rename', (_e, name: unknown) => leaderboard?.rename(String(name ?? '')) ?? null);
+  ipcMain.handle('leaderboard:player', (_e, name: unknown) => leaderboard?.player(String(name ?? '')) ?? { error: 'The leaderboard is off.' });
+  ipcMain.handle('leaderboard:share', (_e, on: unknown) => leaderboard?.setShare(on === true) ?? null);
   ipcMain.handle('leaderboard:update', (_e, s) => leaderboard?.update(s));
   ipcMain.handle('leaderboard:board', (_e, scope: unknown) => leaderboard?.board(scope === 'all' ? 'all' : 'season') ?? { rows: [] });
   ipcMain.handle('leaderboard:sign-out', () => leaderboard?.signOut() ?? null);

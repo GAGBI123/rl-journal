@@ -1,6 +1,6 @@
 // 1.43 (owner's wish): the shared leaderboard. Joining is a choice; until then nothing is sent or shown.
 import { useCallback, useEffect, useState } from 'react';
-import { Lock, LogOut, Pencil, RefreshCw, Trash2, Trophy } from 'lucide-react';
+import { Eye, EyeOff, Lock, LogOut, RefreshCw, Trash2, Trophy } from 'lucide-react';
 import { useStore } from '../store';
 import { currentSeason, seasonCalendar } from '../../shared/rlSeasons';
 import { PROFILE_NAME_MAX } from '../../shared/model';
@@ -39,13 +39,20 @@ export function LeaderboardPage() {
 
 function Join() {
   const status = useStore((s) => s.leaderboard);
-  const profileName = useStore((s) => s.data.profile?.name);
-  const [name, setName] = useState(status.name ?? profileName ?? '');
+  const profileName = useStore((s) => s.data.profile?.name) ?? '';
+  const mutate = useStore((s) => s.mutate);
+  const [draft, setDraft] = useState(profileName);
   const busy = status.state === 'signingIn';
+  // Your journal name is used. Only without one, or when somebody else has it, you type one here (it's your profile's name too).
+  const ask = !profileName || status.state === 'needsName';
+  const name = (ask ? draft : profileName).trim();
   return (
     <div className="card lb-join">
       <h2>Join the leaderboard</h2>
-      <p>Everyone on it sees your name, your rank, your training hours, and your ranked games, wins and losses.</p>
+      <p>
+        Everyone on it sees your name, your rank, your training hours, and your ranked games, wins and losses. They can also open your profile, with your picture, your title
+        and the activities you trained most. You can hide your profile after joining.
+      </p>
       <p className="muted small">
         <Lock size={13} /> Your notes, routines, friends and Rocket League accounts never leave this PC. Discord is only used to know it's you: the
         leaderboard keeps your Discord ID (never your e-mail address), and other players don't see it. You can leave and delete everything at any time.
@@ -55,11 +62,18 @@ function Join() {
         style={{ gap: 8 }}
         onSubmit={(e) => {
           e.preventDefault();
+          if (name !== profileName) mutate((d) => void (d.profile = { ...(d.profile ?? {}), name }));
           void window.rlj.leaderboardJoin(name);
         }}
       >
-        <input className="input" style={{ width: 240 }} value={name} maxLength={PROFILE_NAME_MAX} disabled={busy} placeholder="Your name on the leaderboard" aria-label="Your name on the leaderboard" onChange={(e) => setName(e.target.value)} />
-        <button type="submit" className="btn primary" disabled={busy || !name.trim()}>
+        {ask ? (
+          <input className="input" style={{ width: 240 }} value={draft} maxLength={PROFILE_NAME_MAX} disabled={busy} placeholder="Your name" aria-label="Your name" onChange={(e) => setDraft(e.target.value)} />
+        ) : (
+          <span>
+            You join as <b>{profileName}</b>
+          </span>
+        )}
+        <button type="submit" className="btn primary" disabled={busy || !name}>
           {status.state === 'needsName' ? 'Use this name' : 'Join with Discord'}
         </button>
         {busy && (
@@ -68,20 +82,24 @@ function Join() {
           </button>
         )}
       </form>
-      {busy && <p className="muted small">Finish signing in on the page that opened in your browser.</p>}
+      {busy ? (
+        <p className="muted small">Finish signing in on the page that opened in your browser.</p>
+      ) : (
+        <p className="muted small">{ask ? 'This is also the name on your Profile page.' : 'The name comes from your Profile page. Change it there and it changes here too.'}</p>
+      )}
     </div>
   );
 }
 
 function Joined() {
   const status = useStore((s) => s.leaderboard);
+  const navigate = useStore((s) => s.navigate);
   const extra = useStore((s) => s.data.settings.rlSeasons);
   const [season, setSeason] = useState(true);
   const [sort, setSort] = useState<LbSort>('training');
   const [rows, setRows] = useState<LbRow[] | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
   const now = currentSeason(seasonCalendar(extra), todayISO());
 
   const [turn, setTurn] = useState(0);
@@ -121,6 +139,23 @@ function Joined() {
 
   return (
     <>
+      {status.nameTaken && (
+        <div className="card small lb-error" role="alert">
+          Somebody on the leaderboard already has the name {status.nameTaken}, so you still show as {status.name}. Pick another name on your{' '}
+          <button className="crumb-btn" onClick={() => navigate({ name: 'profile' })}>
+            Profile page
+          </button>
+          .
+        </div>
+      )}
+      {!status.share && (
+        <div className="card small lb-share">
+          <span>Other players can't open your full profile. Show them your picture, your title and the activities you trained most?</span>
+          <button className="btn small" onClick={() => void window.rlj.leaderboardShare(true)}>
+            <Eye size={13} /> Show my profile
+          </button>
+        </div>
+      )}
       <div className="lb-bar">
         <div className="chips">
           <button className={`chip ${season ? 'on' : ''}`} aria-pressed={season} onClick={() => pick(true)}>
@@ -143,49 +178,32 @@ function Joined() {
       </div>
 
       {error && error !== status.error && <div className="card small lb-error">{error}</div>}
-      {rows ? <LeaderboardTable rows={rows} sort={sort} /> : !error && <EmptyState icon={<Trophy size={26} />} title="Loading the leaderboard…" />}
+      {rows ? <LeaderboardTable rows={rows} sort={sort} onOpen={(player) => navigate({ name: 'player', player })} /> : !error && <EmptyState icon={<Trophy size={26} />} title="Loading the leaderboard…" />}
       {sort === 'winrate' && <div className="muted small lb-note">Players with fewer than {WINRATE_GAMES} ranked games come last.</div>}
 
       <div className="lb-foot">
         <span className="muted small">
           {status.waiting ? 'Your newest scores are waiting to be sent.' : status.lastSent ? `Your scores were sent ${relativeTime(status.lastSent)}.` : 'Your scores are on their way.'}
         </span>
-        {draft === null ? (
-          <span className="row" style={{ gap: 6 }}>
-            <button className="btn small ghost" onClick={() => setDraft(status.name ?? '')}>
-              <Pencil size={13} /> Change name
+        <span className="row" style={{ gap: 6 }}>
+          {status.share && (
+            <button className="btn small ghost" onClick={() => void window.rlj.leaderboardShare(false)} title="Others then only see what's on the leaderboard itself, not your picture, title and activities.">
+              <EyeOff size={13} /> Hide my profile
             </button>
-            <button className="btn small ghost" onClick={() => void window.rlj.leaderboardSignOut()} title="Stop sending from this PC. Your scores stay on the leaderboard.">
-              <LogOut size={13} /> Sign out
-            </button>
-            <button className="btn small ghost" onClick={() => void leave()}>
-              <Trash2 size={13} /> Leave and delete my scores
-            </button>
-          </span>
-        ) : (
-          <form
-            className="row"
-            style={{ gap: 6 }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void window.rlj.leaderboardRename(draft).then((s) => s && !s.error && setDraft(null));
-            }}
-          >
-            <input className="input" style={{ width: 200 }} autoFocus value={draft} maxLength={PROFILE_NAME_MAX} aria-label="New name" onChange={(e) => setDraft(e.target.value)} />
-            <button type="submit" className="btn small primary" disabled={!draft.trim()}>
-              Save
-            </button>
-            <button type="button" className="btn small ghost" onClick={() => setDraft(null)}>
-              Cancel
-            </button>
-          </form>
-        )}
+          )}
+          <button className="btn small ghost" onClick={() => void window.rlj.leaderboardSignOut()} title="Stop sending from this PC. Your scores stay on the leaderboard.">
+            <LogOut size={13} /> Sign out
+          </button>
+          <button className="btn small ghost" onClick={() => void leave()}>
+            <Trash2 size={13} /> Leave and delete my scores
+          </button>
+        </span>
       </div>
     </>
   );
 }
 
-export function LeaderboardTable({ rows, sort }: { rows: LbRow[]; sort: LbSort }) {
+export function LeaderboardTable({ rows, sort, onOpen }: { rows: LbRow[]; sort: LbSort; onOpen: (name: string) => void }) {
   const list = sortBoard(rows, sort);
   return (
     <div className="card lb-card">
@@ -209,7 +227,9 @@ export function LeaderboardTable({ rows, sort }: { rows: LbRow[]; sort: LbSort }
               <tr key={r.name} className={r.me ? 'me' : ''}>
                 <td className={`lb-place p${i + 1}`}>{i + 1}</td>
                 <td className="lb-name">
-                  {r.name}
+                  <button className="lb-open" onClick={() => onOpen(r.name)} title={`Open ${r.name}'s profile`}>
+                    {r.name}
+                  </button>
                   {r.me && <span className="muted small"> (you)</span>}
                 </td>
                 <td>

@@ -1,14 +1,14 @@
 // 1.43: the shared leaderboard: what is sent, that nothing gets lost or counted twice, and the page.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { addToDay, createDefaultData, createSeason, newEntry } from '../src/renderer/lib/journal';
 import { leaderboardSummary, sortBoard } from '../src/renderer/lib/leaderboard';
 import { changedDays, type LbDay, type LbRow } from '../src/shared/leaderboard';
-import { browserSignIn, Leaderboard, type LbDeps, type LbFile } from '../src/main/leaderboard';
-import worker, { cleanDays, type Env } from '../server/worker';
+import { browserSignIn, Leaderboard } from '../src/main/leaderboard';
+import { cleanDays } from '../server/worker';
+import { browser, call, online, pc, rows, URL_, type Online } from './leaderboardOnline';
 import { useStore } from '../src/renderer/store';
 import { LeaderboardPage, LeaderboardTable } from '../src/renderer/pages/LeaderboardPage';
 
@@ -38,7 +38,7 @@ describe('what is sent', () => {
     log('ranked-2s', ['win', 'win', 'loss', 'unknown'], 5);
     log('casual-2s', ['win']);
     const s = leaderboardSummary(data, season.days[1].date);
-    expect(s).toEqual({ level: 1, days: [day('2026-10-01', 40, 4, 2, 1)] });
+    expect(s).toMatchObject({ level: 1, days: [day('2026-10-01', 40, 4, 2, 1)] });
     expect(JSON.stringify(s)).not.toContain('secret');
   });
 
@@ -49,83 +49,6 @@ describe('what is sent', () => {
     expect(changedDays([], sent)).toEqual([]);
   });
 });
-
-const sqlite = process.getBuiltinModule('node:sqlite');
-
-/** The real server code on a real (in-memory) database, with a stand-in for Discord. */
-function online(): { env: Env; db: InstanceType<typeof sqlite.DatabaseSync> } {
-  const db = new sqlite.DatabaseSync(':memory:');
-  db.exec(readFileSync('server/schema.sql', 'utf8'));
-  db.exec(readFileSync('server/schema.sql', 'utf8'));
-  const statement = (sql: string, args: any[] = []): any => ({
-    bind: (...a: any[]) => statement(sql, a),
-    first: async () => db.prepare(sql).get(...args) ?? null,
-    all: async () => ({ results: db.prepare(sql).all(...args).map((r: any) => ({ ...r })) }),
-    run: async () => db.prepare(sql).run(...args),
-  });
-  const batch = async (list: any[]) => {
-    db.exec('BEGIN');
-    try {
-      for (const x of list) await x.run();
-      db.exec('COMMIT');
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
-    }
-  };
-  return { env: { DB: { prepare: (sql) => statement(sql), batch }, DISCORD_CLIENT_ID: 'cid', DISCORD_CLIENT_SECRET: 'shh' }, db };
-}
-type Online = ReturnType<typeof online>;
-
-const URL_ = 'https://lb.test';
-const call = (o: Online, path: string, init?: RequestInit) => worker.fetch(new Request(URL_ + path, init), o.env);
-
-/** What the browser does: our /login, Discord, our /callback, and back to the app. */
-async function browser(o: Online, url: string, discordId: string): Promise<URL> {
-  const toDiscord = new URL((await worker.fetch(new Request(url), o.env)).headers.get('location')!);
-  expect(toDiscord.origin + toDiscord.pathname).toBe('https://discord.com/oauth2/authorize');
-  expect(toDiscord.searchParams.get('scope')).toBe('identify');
-  expect(toDiscord.searchParams.get('redirect_uri')).toBe(`${URL_}/callback`);
-  vi.stubGlobal('fetch', async (u: string, init: any) => {
-    if (u.endsWith('/oauth2/token')) {
-      expect(new URLSearchParams(init.body).get('client_secret')).toBe('shh');
-      return new Response(JSON.stringify({ access_token: 'discord' }));
-    }
-    return new Response(JSON.stringify({ id: discordId, username: 'someone' }));
-  });
-  try {
-    const res = await call(o, `/callback?code=dc&state=${encodeURIComponent(toDiscord.searchParams.get('state')!)}`);
-    return new URL(res.headers.get('location')!);
-  } finally {
-    vi.unstubAllGlobals();
-  }
-}
-
-/** The app on one PC, talking to `o`. */
-function pc(o: Online, discordId = '100001', file: LbFile | null = null) {
-  const s = { file, online: true, calls: [] as string[], opened: 0 };
-  const deps: LbDeps = {
-    url: URL_,
-    load: async () => structuredClone(s.file),
-    save: async (f) => void (s.file = structuredClone(f)),
-    signIn: async (url) => {
-      s.opened++;
-      return browser(o, url, discordId);
-    },
-    onStatus: () => undefined,
-    fetch: async (url, init) => {
-      if (!s.online) throw new Error('no internet');
-      s.calls.push(new URL(url).pathname);
-      return worker.fetch(new Request(url, init), o.env);
-    },
-  };
-  return { s, deps, lb: new Leaderboard(deps) };
-}
-const rows = async (lb: Leaderboard, scope: 'season' | 'all' = 'all') => {
-  const b = await lb.board(scope);
-  if ('error' in b) throw new Error(b.error);
-  return b.rows;
-};
 
 describe('joining and sending', () => {
   it('sends nothing before joining, then everything, then only changes', async () => {
@@ -185,10 +108,9 @@ describe('joining and sending', () => {
     const o = online();
     await pc(o).lb.join('Ascènd!');
     const { s, lb } = pc(o, '100002');
-    expect(await lb.join(' ASCÈND!\u200b ')).toMatchObject({ state: 'needsName', error: expect.stringContaining('already taken') });
+    expect(await lb.join(' ASCÈND!\u200b ')).toMatchObject({ state: 'needsName', error: expect.stringContaining('already has that name') });
     expect(await lb.join('Free')).toMatchObject({ state: 'joined', name: 'Free', error: undefined });
     expect(s.opened).toBe(1);
-    expect(await lb.rename('ascènd!')).toMatchObject({ name: 'Free', error: expect.stringContaining('already taken') });
   });
 
   it('shows this season apart, hides hidden players and players without scores', async () => {
@@ -221,7 +143,7 @@ describe('joining and sending', () => {
     s.online = true;
     expect(await lb.leave()).toMatchObject({ state: 'out' });
     expect(s.file).toEqual({ name: 'Me' });
-    for (const t of ['players', 'days', 'sessions', 'logins']) expect(o.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+    for (const t of ['players', 'days', 'profiles', 'sessions', 'logins']) expect(o.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
   });
 
   it('can be cancelled while the browser is open', async () => {
@@ -293,7 +215,7 @@ describe('the page', () => {
   });
 
   it('shows whole hours and no averages', () => {
-    const html = renderToStaticMarkup(createElement(LeaderboardTable, { rows: [row('Sam', { hours: 120, games: 30, wins: 20, losses: 10, level: 8, me: true })], sort: 'training' }));
+    const html = renderToStaticMarkup(createElement(LeaderboardTable, { rows: [row('Sam', { hours: 120, games: 30, wins: 20, losses: 10, level: 8, me: true })], sort: 'training', onOpen: () => undefined }));
     for (const t of ['Sam', '(you)', 'Possessed', '120 h', '67%']) expect(html).toContain(t);
     expect(html).not.toMatch(/average|NaN|undefined/i);
   });
@@ -303,6 +225,6 @@ describe('the page', () => {
     data.profile = { name: 'Ascènd!' };
     (useStore.getInitialState() as any).data = data;
     const html = renderToStaticMarkup(createElement(LeaderboardPage));
-    for (const t of ['Join with Discord', 'never your e-mail address', 'never leave this PC', 'value="Ascènd!"']) expect(html).toContain(t);
+    for (const t of ['Join with Discord', 'never your e-mail address', 'never leave this PC', 'You join as <b>Ascènd!</b>']) expect(html).toContain(t);
   });
 });
