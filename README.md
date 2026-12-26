@@ -131,6 +131,10 @@ RL Journal NewPath uses Rocket League's official [Stats API](https://www.rocketl
 
 ![Appearance](docs/screenshots/appearance.png)
 
+### Leaderboard
+- **A shared leaderboard**, if you want to be on it: join with Discord and compare your rank, training hours, ranked games and win rate with everyone else who joined, this season or all time.
+- Nothing is sent until you join, and **Leave and delete my scores** removes everything again.
+
 ### Your data
 - Everything is stored locally on your computer. There's no account and no cloud (unless you choose to join the shared leaderboard).
   - Windows: `%APPDATA%\RL Journal\journal.json`
