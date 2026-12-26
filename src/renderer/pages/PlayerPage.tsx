@@ -1,11 +1,13 @@
 // 1.44 (owner's wish): another player's profile, opened from the leaderboard.
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Dumbbell, Trophy, UserRound } from 'lucide-react';
+import { ArrowLeft, Dumbbell, Trophy, UserPlus, UserRound } from 'lucide-react';
 import { useStore } from '../store';
 import type { LbPlayer, LbTotals } from '../../shared/leaderboard';
 import { winRate } from '../lib/leaderboard';
 import { rankDef } from '../lib/ranks';
 import { TITLE_COLORS, titleText } from '../lib/titles';
+import { addPlayer } from '../lib/friends';
+import { recognize } from '../lib/recognize';
 import { formatLongDate } from '../lib/dates';
 import { fmtNum, fmtPct } from '../lib/format';
 import { RankEmblem } from '../components/RankEmblem';
@@ -47,6 +49,8 @@ export function PlayerPage({ name }: { name: string }) {
 
 export function PlayerProfile({ p }: { p: LbPlayer }) {
   const rank = rankDef(p.level);
+  const friend = useStore((s) => !!p.tag && !!s.data.friends?.some((f) => f.playerId === p.tag));
+  const mutate = useStore((s) => s.mutate);
   const most = Math.max(1, ...p.activities.map((a) => a.hours));
   return (
     <div className="page profile-page">
@@ -62,6 +66,27 @@ export function PlayerProfile({ p }: { p: LbPlayer }) {
           <div className="muted small" style={{ marginTop: 6 }}>
             {p.me ? 'This is how other players see you' : `On the leaderboard since ${formatLongDate(p.joined)}`}
           </div>
+          {!p.me &&
+            (friend ? (
+              <div className="small" style={{ marginTop: 8 }}>
+                On your friends list
+              </div>
+            ) : p.tag ? (
+              <button
+                className="btn small"
+                style={{ marginTop: 8 }}
+                onClick={() => {
+                  mutate((d) => void addPlayer(d, { id: p.tag!, name: p.name }));
+                  void recognize();
+                }}
+              >
+                <UserPlus size={13} /> Add friend
+              </button>
+            ) : (
+              <div className="muted small" style={{ marginTop: 8 }}>
+                No Rocket League account connected, so you can't add them as a friend yet.
+              </div>
+            ))}
         </div>
         <div className="profile-rank still" style={{ ['--rk' as any]: rank.colors[0] }}>
           <RankEmblem level={p.level} size={80} />

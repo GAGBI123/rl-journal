@@ -2,6 +2,7 @@
 import type { AppData } from '../../shared/model';
 import { LB_ACTIVITIES, type LbDay, type LbProfile, type LbRow, type LbSummary } from '../../shared/leaderboard';
 import { trainingHours } from './profile';
+import { realId } from './friends';
 import { shownTitle, titleState } from './titles';
 import { rankNow, seasonTotals } from './ranks';
 
@@ -57,6 +58,7 @@ export function leaderboardProfile(data: AppData, today: string): LbProfile {
   return {
     ...(picture ? { picture } : {}),
     ...(title ? { title: { level: title.level, season: title.season } } : {}),
+    accounts: data.accounts.filter((a) => a.liveGame).flatMap((a) => a.primaryIds.filter(realId)),
     activities: trainingHours(data)
       .rows.slice(0, LB_ACTIVITIES)
       .map((r) => ({ name: r.name, minutes: Math.round(r.minutes) })),

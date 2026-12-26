@@ -53,6 +53,7 @@ const api = {
   leaderboardJoin: (name: string) => ipcRenderer.invoke('leaderboard:join', name),
   leaderboardCancel: () => ipcRenderer.invoke('leaderboard:cancel'),
   leaderboardPlayer: (name: string) => ipcRenderer.invoke('leaderboard:player', name),
+  leaderboardRecognize: (accounts: string[]) => ipcRenderer.invoke('leaderboard:recognize', accounts),
   leaderboardShare: (on: boolean) => ipcRenderer.invoke('leaderboard:share', on),
   leaderboardUpdate: (summary: unknown) => ipcRenderer.invoke('leaderboard:update', summary),
   leaderboardBoard: (scope: 'season' | 'all') => ipcRenderer.invoke('leaderboard:board', scope),

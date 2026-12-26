@@ -524,6 +524,7 @@ function registerIpc() {
   });
   ipcMain.handle('leaderboard:cancel', () => leaderboard?.cancel());
   ipcMain.handle('leaderboard:player', (_e, name: unknown) => leaderboard?.player(String(name ?? '')) ?? { error: 'The leaderboard is off.' });
+  ipcMain.handle('leaderboard:recognize', (_e, ids: unknown) => leaderboard?.recognize(Array.isArray(ids) ? ids.map(String) : []) ?? null);
   ipcMain.handle('leaderboard:share', (_e, on: unknown) => leaderboard?.setShare(on === true) ?? null);
   ipcMain.handle('leaderboard:update', (_e, s) => leaderboard?.update(s));
   ipcMain.handle('leaderboard:board', (_e, scope: unknown) => leaderboard?.board(scope === 'all' ? 'all' : 'season') ?? { rows: [] });

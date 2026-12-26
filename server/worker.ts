@@ -2,7 +2,7 @@
 // Discord only tells it who somebody is: it asks for the Discord id, keeps that, and throws the Discord keys away.
 // A player can only change their own rows, and nobody can read another player's days: the board has whole-hour totals.
 import { currentSeason, seasonCalendar } from '../src/shared/rlSeasons';
-import { LB_ACTIVITIES, LB_PICTURE_MAX, LB_PORT } from '../src/shared/leaderboard';
+import { LB_ACCOUNTS, LB_ACTIVITIES, LB_ASK, LB_PICTURE_MAX, LB_PORT } from '../src/shared/leaderboard';
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -183,21 +183,48 @@ export function cleanProfile(raw: any) {
 
 async function saveProfile(id: string, body: any, env: Env) {
   if (body.off) {
-    await env.DB.prepare('DELETE FROM profiles WHERE player_id = ?').bind(id).run();
+    await env.DB.batch(['profiles', 'accounts'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)));
     return { ok: true };
   }
   if (!(await env.DB.prepare('SELECT 1 AS ok FROM players WHERE id = ?').bind(id).first())) throw new Refuse('NOT_JOINED');
   const p = cleanProfile(body);
-  await env.DB.prepare('INSERT INTO profiles (player_id, picture, title, activities) VALUES (?, ?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET picture = excluded.picture, title = excluded.title, activities = excluded.activities')
-    .bind(id, p.picture, p.title && JSON.stringify(p.title), JSON.stringify(p.activities))
-    .run();
-  return { ok: true };
+  const accounts = cleanAccounts(body.accounts, LB_ACCOUNTS);
+  const list = JSON.stringify(accounts);
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO profiles (player_id, picture, title, activities) VALUES (?, ?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET picture = excluded.picture, title = excluded.title, activities = excluded.activities').bind(
+      id,
+      p.picture,
+      p.title && JSON.stringify(p.title),
+      JSON.stringify(p.activities),
+    ),
+    env.DB.prepare('DELETE FROM accounts WHERE player_id = ?1 AND account NOT IN (SELECT value FROM json_each(?2))').bind(id, list),
+    // An account belongs to one player: whoever connected it first keeps it until they take it off.
+    env.DB.prepare('INSERT OR IGNORE INTO accounts (account, player_id) SELECT value, ?1 FROM json_each(?2) WHERE true').bind(id, list),
+    env.DB.prepare('INSERT OR IGNORE INTO tags (player_id, tag) VALUES (?, ?)').bind(id, randomKey()),
+  ]);
+  const mine = await env.DB.prepare('SELECT COUNT(*) AS n FROM accounts WHERE player_id = ?').bind(id).first();
+  return { ok: true, taken: accounts.length - mine.n };
+}
+
+/** Hashed Rocket League account ids (SHA-256, base64url), without doubles. */
+export const cleanAccounts = (raw: unknown, max: number): string[] =>
+  Array.isArray(raw) ? [...new Set(raw.filter((a): a is string => typeof a === 'string' && /^[\w-]{43}$/.test(a)))].slice(0, max) : [];
+
+/** Which of these accounts belong to other players here. What was asked isn't kept. */
+async function recognize(id: string, body: any, env: Env) {
+  const { results } = await env.DB.prepare(
+    `SELECT a.account, t.tag AS id, p.name FROM json_each(?1) j CROSS JOIN accounts a ON a.account = j.value
+     JOIN players p ON p.id = a.player_id JOIN tags t ON t.player_id = p.id WHERE p.hidden = 0 AND p.id <> ?2`,
+  )
+    .bind(JSON.stringify(cleanAccounts(body.accounts, LB_ASK)), id)
+    .all();
+  return { players: results };
 }
 
 /** A player's profile, found by the name on the board. Whole hours only, like the board. */
 async function player(id: string, body: any, env: Env) {
   const r = await env.DB.prepare(
-    'SELECT p.*, f.player_id AS shared, f.picture, f.title, f.activities FROM players p LEFT JOIN profiles f ON f.player_id = p.id WHERE p.name_key = ?1 AND (p.hidden = 0 OR p.id = ?2)',
+    'SELECT p.*, f.player_id AS shared, f.picture, f.title, f.activities, (SELECT tag FROM tags WHERE player_id = p.id AND EXISTS (SELECT 1 FROM accounts WHERE player_id = p.id)) AS tag FROM players p LEFT JOIN profiles f ON f.player_id = p.id WHERE p.name_key = ?1 AND (p.hidden = 0 OR p.id = ?2)',
   )
     .bind(nameKey(cleanName(body.name)), id)
     .first();
@@ -212,6 +239,7 @@ async function player(id: string, body: any, env: Env) {
     season: now ? { hours: hours(r.s_minutes), games: r.s_games, wins: r.s_wins, losses: r.s_losses } : { hours: 0, games: 0, wins: 0, losses: 0 },
     all: { hours: hours(r.minutes), games: r.games, wins: r.wins, losses: r.losses },
     shared: !!r.shared,
+    ...(r.tag ? { tag: r.tag } : {}),
     ...(r.picture ? { picture: r.picture } : {}),
     ...(r.title ? { title: JSON.parse(r.title) } : {}),
     activities: (JSON.parse(r.activities ?? '[]') as { name: string; minutes: number }[]).map((a) => ({ name: a.name, hours: hours(a.minutes) })),
@@ -220,7 +248,7 @@ async function player(id: string, body: any, env: Env) {
 
 /** Deletes everything about the player. */
 async function leave(id: string, env: Env) {
-  await env.DB.batch(['days WHERE player_id', 'profiles WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
+  await env.DB.batch(['days WHERE player_id', 'profiles WHERE player_id', 'accounts WHERE player_id', 'tags WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
   return { ok: true };
 }
 
@@ -257,6 +285,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
       return json(await board(id, body, env));
     case '/player':
       return json(await player(id, body, env));
+    case '/recognize':
+      return json(await recognize(id, body, env));
     case '/profile':
       return json(await saveProfile(id, body, env));
     case '/leave':

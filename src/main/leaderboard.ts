@@ -3,7 +3,7 @@
 // simply still different, and goes out the next time.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { changedDays, dayKey, LB_PORT, type LbBoard, type LbPlayer, type LbRow, type LbStatus, type LbSummary } from '../shared/leaderboard';
+import { changedDays, dayKey, LB_ASK, LB_PORT, type LbBoard, type LbFound, type LbPlayer, type LbRow, type LbStatus, type LbSummary } from '../shared/leaderboard';
 
 export interface LbFile {
   /** The key this PC got when signing in. */
@@ -37,13 +37,16 @@ const TIMEOUT = 15_000;
 
 const MESSAGES: Record<string, string> = {
   NAME_TAKEN: 'Somebody on the leaderboard already has that name. Pick another one.',
-  NO_PLAYER: "This player isn't on the leaderboard any more.",
+  NO_PLAYER: "This player isn't on the leaderboard. Check the name.",
   NAME_EMPTY: 'Type a name first.',
   SIGNED_OUT: 'You were signed out. Join with Discord again to keep sending; your scores are still there.',
   OFFLINE: "Can't reach the leaderboard right now. Your scores are kept and sent later.",
 };
 class LbError extends Error {}
 const text = (e: unknown) => (e instanceof LbError && MESSAGES[e.message]) || 'Something went wrong with the leaderboard. Try again later.';
+
+/** Rocket League account ids only leave this PC as hashes. */
+const hashAccount = (id: string) => createHash('sha256').update(`rl:${id.trim().toLowerCase()}`).digest('base64url');
 
 export class Leaderboard {
   private file: LbFile = {};
@@ -55,6 +58,9 @@ export class Leaderboard {
   /** The profile name last tried (once per start, so a name that became free is found again). */
   private triedName?: string;
   private nameTaken?: string;
+  /** Hash of the profile sent since the start: one with an account of somebody else is tried again next time. */
+  private sentProfile?: string;
+  private accountTaken = false;
   /** Goes up on sign-out / leave, so an answer that was still on its way is ignored. */
   private session = 0;
   readonly ready: Promise<void>;
@@ -69,7 +75,7 @@ export class Leaderboard {
   status(): LbStatus {
     const { token, joined, name, lastSent, share } = this.file;
     const state = this.signingIn ? 'signingIn' : !token ? 'out' : joined ? 'joined' : 'needsName';
-    return { state, name, lastSent, waiting: this.waiting || undefined, error: this.error, share: !!share, nameTaken: this.nameTaken };
+    return { state, name, lastSent, waiting: this.waiting || undefined, error: this.error, share: !!share, nameTaken: this.nameTaken, accountTaken: this.accountTaken || undefined };
   }
   private tell() {
     this.deps.onStatus(this.status());
@@ -168,6 +174,7 @@ export class Leaderboard {
       this.file.joined = true;
       this.file.sent = {};
       this.file.share ??= true;
+      this.sentProfile = undefined;
       delete this.file.profileKey;
       delete this.file.lastSent;
       await this.deps.save(this.file);
@@ -209,10 +216,14 @@ export class Leaderboard {
 
   private async sendProfile(profile: LbSummary['profile']) {
     if (!this.file.share || !profile) return;
-    const key = createHash('sha256').update(JSON.stringify(profile)).digest('base64url');
-    if (key === this.file.profileKey) return;
-    await this.ask('/profile', profile);
-    this.file.profileKey = key;
+    const body = { ...profile, accounts: (profile.accounts ?? []).map(hashAccount) };
+    const key = createHash('sha256').update(JSON.stringify(body)).digest('base64url');
+    if (key === this.file.profileKey || key === this.sentProfile) return;
+    const { taken } = await this.ask('/profile', body);
+    this.sentProfile = key;
+    this.accountTaken = taken > 0;
+    if (this.accountTaken) delete this.file.profileKey;
+    else this.file.profileKey = key;
     await this.deps.save(this.file);
   }
 
@@ -275,6 +286,27 @@ export class Leaderboard {
     }
   }
 
+  /** Which of these Rocket League accounts belong to RL Journal players. null: couldn't ask (or you aren't connected yourself). */
+  async recognize(accounts: string[]): Promise<LbFound[] | null> {
+    await this.ready;
+    if (!this.file.joined || !this.file.share) return null;
+    const ids = new Map(accounts.map((a) => [hashAccount(a), a]));
+    const hashes = [...ids.keys()];
+    const out: LbFound[] = [];
+    try {
+      for (let i = 0; i < hashes.length; i += LB_ASK) {
+        const { players } = await this.ask('/recognize', { accounts: hashes.slice(i, i + LB_ASK) });
+        for (const p of players as LbFound[]) {
+          const account = ids.get(p.account);
+          if (account) out.push({ account, id: String(p.id), name: String(p.name) });
+        }
+      }
+      return out;
+    } catch {
+      return null;
+    }
+  }
+
   /** Show your profile to other players, or take it off the leaderboard. */
   async setShare(on: boolean): Promise<LbStatus> {
     await this.ready;
@@ -284,6 +316,8 @@ export class Leaderboard {
     try {
       if (!on) await this.ask('/profile', { off: true });
       this.file.share = on;
+      this.sentProfile = undefined;
+      this.accountTaken = false;
       delete this.file.profileKey;
       await this.deps.save(this.file);
       if (on) await this.flush();
@@ -301,7 +335,8 @@ export class Leaderboard {
     if (this.file.token && !gone) void this.request('/signout', {}, this.file.token).catch(() => undefined);
     this.waiting = false;
     this.error = undefined;
-    this.triedName = this.nameTaken = undefined;
+    this.triedName = this.nameTaken = this.sentProfile = undefined;
+    this.accountTaken = false;
     this.file = { name: this.file.name, ...(this.file.share === false ? { share: false } : {}) };
     await this.deps.save(this.file);
     return this.tell();

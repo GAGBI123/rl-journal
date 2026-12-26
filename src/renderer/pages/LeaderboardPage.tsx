@@ -51,10 +51,11 @@ function Join() {
       <h2>Join the leaderboard</h2>
       <p>
         Everyone on it sees your name, your rank, your training hours, and your ranked games, wins and losses. They can also open your profile, with your picture, your title
-        and the activities you trained most. You can hide your profile after joining.
+        and the activities you trained most, and add you as a friend. You can hide your profile after joining.
       </p>
       <p className="muted small">
-        <Lock size={13} /> Your notes, routines, friends and Rocket League accounts never leave this PC. Discord is only used to know it's you: the
+        <Lock size={13} /> Your notes, routines and friends list never leave this PC. Your Rocket League accounts are connected as scrambled codes: when another connected
+        player has a game with one of them, their app shows your RL Journal name. The accounts in your games are checked the same way and aren't kept. Discord is only used to know it's you: the
         leaderboard keeps your Discord ID (never your e-mail address), and other players don't see it. You can leave and delete everything at any time.
       </p>
       <form
@@ -130,7 +131,7 @@ function Joined() {
   const leave = async () => {
     const ok = await confirmDialog({
       title: 'Leave the leaderboard?',
-      body: "Your name, scores and sign-in are deleted from it. This can't be undone, but you can join again: your journal stays as it is.",
+      body: "Your name, scores, profile, connected accounts and sign-in are deleted from it. This can't be undone, but you can join again: your journal stays as it is.",
       confirmLabel: 'Leave and delete',
       danger: true,
     });
@@ -148,9 +149,14 @@ function Joined() {
           .
         </div>
       )}
+      {status.accountTaken && (
+        <div className="card small lb-error" role="alert">
+          One of your Rocket League accounts is already connected to another player, so it doesn't count as yours. If it isn't yours, remove it on the Accounts page.
+        </div>
+      )}
       {!status.share && (
         <div className="card small lb-share">
-          <span>Other players can't open your full profile. Show them your picture, your title and the activities you trained most?</span>
+          <span>Other players can't open your full profile or add you as a friend. Show them your picture, title and most trained activities, and let connected players see your RL Journal name when one of your Rocket League accounts is in their game?</span>
           <button className="btn small" onClick={() => void window.rlj.leaderboardShare(true)}>
             <Eye size={13} /> Show my profile
           </button>
@@ -187,7 +193,7 @@ function Joined() {
         </span>
         <span className="row" style={{ gap: 6 }}>
           {status.share && (
-            <button className="btn small ghost" onClick={() => void window.rlj.leaderboardShare(false)} title="Others then only see what's on the leaderboard itself, not your picture, title and activities.">
+            <button className="btn small ghost" onClick={() => void window.rlj.leaderboardShare(false)} title="Others then only see what's on the leaderboard itself, not your picture, title and activities. They can't add you or recognize you in games either.">
               <EyeOff size={13} /> Hide my profile
             </button>
           )}

@@ -25,6 +25,8 @@ export interface LbProfile {
   title?: { level: number; season: number };
   /** Most trained activities, all time. */
   activities: { name: string; minutes: number }[];
+  /** Your Rocket League account ids. They only leave the PC as hashes (src/main/leaderboard.ts). */
+  accounts?: string[];
 }
 
 export interface LbSummary {
@@ -38,6 +40,17 @@ export interface LbSummary {
 /** Limits of a shared profile (the app's own pictures are 256 px JPEGs, well under this). */
 export const LB_PICTURE_MAX = 150_000;
 export const LB_ACTIVITIES = 8;
+/** Most connected accounts of one player, and most accounts asked about at once. */
+export const LB_ACCOUNTS = 50;
+export const LB_ASK = 500;
+
+/** 1.44: an account from your games that belongs to an RL Journal player. */
+export interface LbFound {
+  account: string;
+  /** The player's id for friends: random, stays the same when they change their name. */
+  id: string;
+  name: string;
+}
 
 export interface LbRow {
   name: string;
@@ -63,6 +76,8 @@ export interface LbPlayer {
   all: LbTotals;
   /** False: this player doesn't share a picture, title and activities. */
   shared: boolean;
+  /** Their id for friends; missing while no Rocket League account is connected. */
+  tag?: string;
   picture?: string;
   title?: { level: number; season: number };
   activities: { name: string; hours: number }[];
@@ -81,6 +96,8 @@ export interface LbStatus {
   share?: boolean;
   /** 1.44: the profile name that's already taken by somebody else, so the leaderboard still shows `name`. */
   nameTaken?: string;
+  /** 1.44: one of your Rocket League accounts is already connected to somebody else. */
+  accountTaken?: boolean;
 }
 
 export type LbBoard = { rows: LbRow[] } | { error: string };

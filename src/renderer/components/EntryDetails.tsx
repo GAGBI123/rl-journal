@@ -4,6 +4,7 @@ import { ArrowRightLeft, Check, Hand, ListChecks, NotebookPen, Pencil, Timer, Ti
 import { useStore } from '../store';
 import { activityById, deleteSession, entryAccountParts, entrySessions, inRecord, matchInRecord, setMatchNote, updateSession } from '../lib/journal';
 import { fmtMinutes, fmtNum } from '../lib/format';
+import { PlayedWith } from './AddPlayer';
 import { FriendButton } from './FriendPicker';
 import { confirmDialog, NumberInput } from './ui';
 import type { Account, Day, Entry, EntrySession, MatchRecord, Season, SessionSource } from '../../shared/model';
@@ -123,6 +124,7 @@ function GameRow(props: {
         ) : (
           <span className="ed-stats muted">No stats</span>
         )}
+        <PlayedWith match={m} />
         <FriendButton match={m} />
         {looksNotStarted(m) && (
           <span className="badge suspect" title="No touches, points or goals: this match probably never started (e.g. it was cancelled). Delete it if it wasn't a real game.">
