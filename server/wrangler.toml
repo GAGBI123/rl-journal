@@ -1,0 +1,9 @@
+name = "rl-journal-leaderboard"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rl-journal-leaderboard"
+database_id = "FILLED_IN_BY_THE_WORKFLOW"

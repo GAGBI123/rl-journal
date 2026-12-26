@@ -54,7 +54,7 @@ const api = {
   leaderboardCancel: () => ipcRenderer.invoke('leaderboard:cancel'),
   leaderboardRename: (name: string) => ipcRenderer.invoke('leaderboard:rename', name),
   leaderboardUpdate: (summary: unknown) => ipcRenderer.invoke('leaderboard:update', summary),
-  leaderboardBoard: (from: string | null) => ipcRenderer.invoke('leaderboard:board', from),
+  leaderboardBoard: (scope: 'season' | 'all') => ipcRenderer.invoke('leaderboard:board', scope),
   leaderboardSignOut: () => ipcRenderer.invoke('leaderboard:sign-out'),
   leaderboardLeave: () => ipcRenderer.invoke('leaderboard:leave'),
   onLeaderboardStatus: on('leaderboard:status'),

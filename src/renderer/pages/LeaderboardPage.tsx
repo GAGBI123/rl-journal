@@ -47,8 +47,8 @@ function Join() {
       <h2>Join the leaderboard</h2>
       <p>Everyone on it sees your name, your rank, your training hours, and your ranked games, wins and losses.</p>
       <p className="muted small">
-        <Lock size={13} /> Your notes, routines, friends and Rocket League accounts never leave this PC. Discord is only used to know it's you: signing in gives the
-        leaderboard's database your Discord name, picture and e-mail address, and other players never see those. You can leave and delete everything at any time.
+        <Lock size={13} /> Your notes, routines, friends and Rocket League accounts never leave this PC. Discord is only used to know it's you: the
+        leaderboard keeps your Discord ID (never your e-mail address), and other players don't see it. You can leave and delete everything at any time.
       </p>
       <form
         className="row"
@@ -83,7 +83,6 @@ function Joined() {
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const now = currentSeason(seasonCalendar(extra), todayISO());
-  const from = season && now ? now.start : null;
 
   const [turn, setTurn] = useState(0);
   const refresh = useCallback(() => setTurn((n) => n + 1), []);
@@ -91,7 +90,7 @@ function Joined() {
   useEffect(() => {
     let old = false;
     setLoading(true);
-    void window.rlj.leaderboardBoard(from).then((b) => {
+    void window.rlj.leaderboardBoard(season ? 'season' : 'all').then((b) => {
       if (old) return;
       setLoading(false);
       // Without a connection the last board stays.
@@ -104,7 +103,7 @@ function Joined() {
     return () => {
       old = true;
     };
-  }, [from, turn, status.lastSent, status.name]);
+  }, [season, turn, status.lastSent, status.name]);
 
   const pick = (s: boolean) => {
     if (s !== season) setRows(null);
@@ -205,7 +204,7 @@ export function LeaderboardTable({ rows, sort }: { rows: LbRow[]; sort: LbSort }
         <tbody>
           {list.map((r, i) => {
             const rate = winRate(r);
-            const def = r.level ? rankDef(r.level) : undefined;
+            const def = rankDef(r.level);
             return (
               <tr key={r.name} className={r.me ? 'me' : ''}>
                 <td className={`lb-place p${i + 1}`}>{i + 1}</td>
@@ -214,13 +213,9 @@ export function LeaderboardTable({ rows, sort }: { rows: LbRow[]; sort: LbSort }
                   {r.me && <span className="muted small"> (you)</span>}
                 </td>
                 <td>
-                  {def ? (
-                    <span className="lb-rank" style={{ color: def.colors[0] }}>
-                      <RankEmblem level={def.level} size={26} title={def.name} /> {def.name}
-                    </span>
-                  ) : (
-                    <span className="muted">—</span>
-                  )}
+                  <span className="lb-rank" style={{ color: def.colors[0] }}>
+                    <RankEmblem level={def.level} size={26} title={def.name} /> {def.name}
+                  </span>
                 </td>
                 <td className="num">{fmtNum(r.hours)} h</td>
                 <td className="num">{fmtNum(r.games)}</td>

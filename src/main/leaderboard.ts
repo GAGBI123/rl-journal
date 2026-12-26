@@ -6,7 +6,8 @@ import { createServer } from 'node:http';
 import { changedDays, dayKey, LB_PORT, type LbBoard, type LbRow, type LbStatus, type LbSummary } from '../shared/leaderboard';
 
 export interface LbFile {
-  refresh?: string;
+  /** The key this PC got when signing in. */
+  token?: string;
   name?: string;
   joined?: boolean;
   level?: number;
@@ -16,7 +17,6 @@ export interface LbFile {
 
 export interface LbDeps {
   url: string;
-  key: string;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   load: () => Promise<LbFile | null>;
   save: (f: LbFile) => Promise<void>;
@@ -42,8 +42,6 @@ const text = (e: unknown) => (e instanceof LbError && MESSAGES[e.message]) || 'S
 
 export class Leaderboard {
   private file: LbFile = {};
-  private access: { token: string; until: number } | null = null;
-  private refreshing: Promise<string> | null = null;
   private latest: LbSummary | null = null;
   private sending: Promise<void> | null = null;
   private signingIn: AbortController | null = null;
@@ -61,8 +59,8 @@ export class Leaderboard {
   }
 
   status(): LbStatus {
-    const { refresh, joined, name, lastSent } = this.file;
-    const state = this.signingIn ? 'signingIn' : !refresh ? 'out' : joined ? 'joined' : 'needsName';
+    const { token, joined, name, lastSent } = this.file;
+    const state = this.signingIn ? 'signingIn' : !token ? 'out' : joined ? 'joined' : 'needsName';
     return { state, name, lastSent, waiting: this.waiting || undefined, error: this.error };
   }
   private tell() {
@@ -75,7 +73,7 @@ export class Leaderboard {
     try {
       res = await this.deps.fetch(this.deps.url + path, {
         method: 'POST',
-        headers: { apikey: this.deps.key, 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(TIMEOUT),
       });
@@ -90,51 +88,24 @@ export class Leaderboard {
       /* not JSON */
     }
     if (res.ok) return json;
-    this.deps.log?.('leaderboard', path.split('?')[0], res.status, json?.code ?? json?.error_code ?? '', json?.message ?? json?.msg ?? '');
+    this.deps.log?.('leaderboard', path, res.status, json?.error ?? '');
     if (res.status >= 500 || res.status === 429) throw new LbError('OFFLINE');
-    if (res.status === 401) throw new LbError('UNAUTHORIZED');
-    throw new LbError(typeof json?.message === 'string' ? json.message : `HTTP_${res.status}`);
+    throw new LbError(typeof json?.error === 'string' ? json.error : `HTTP_${res.status}`);
   }
 
-  private async keepSession(json: any) {
-    if (typeof json?.access_token !== 'string' || typeof json?.refresh_token !== 'string') throw new LbError('BAD_SESSION');
-    this.access = { token: json.access_token, until: Date.now() + (Number(json.expires_in) || 3600) * 1000 - 60_000 };
-    this.file.refresh = json.refresh_token;
-    // Saved right away: the old one stops working once it's used.
-    await this.deps.save(this.file);
-    return this.access.token;
-  }
-
-  private token(): Promise<string> {
-    if (this.access && Date.now() < this.access.until) return Promise.resolve(this.access.token);
-    this.refreshing ??= (async () => {
-      const session = this.session;
-      if (!this.file.refresh) throw new LbError('SIGNED_OUT');
-      try {
-        const json = await this.request('/auth/v1/token?grant_type=refresh_token', { refresh_token: this.file.refresh });
-        if (session !== this.session) throw new LbError('SIGNED_OUT');
-        return await this.keepSession(json);
-      } catch (e) {
-        if (e instanceof LbError && e.message !== 'OFFLINE' && session === this.session) {
-          // The sign-in is no longer valid. What was sent stays remembered for the next one.
-          this.access = null;
-          delete this.file.refresh;
-          await this.deps.save(this.file);
-          throw new LbError('SIGNED_OUT');
-        }
-        throw e;
-      }
-    })().finally(() => (this.refreshing = null));
-    return this.refreshing;
-  }
-
-  private async rpc(name: string, body: object): Promise<any> {
+  /** A question only the signed-in player can ask. */
+  private async ask(path: string, body: object): Promise<any> {
+    const { token } = this.file;
+    if (!token) throw new LbError('SIGNED_OUT');
     try {
-      return await this.request(`/rest/v1/rpc/${name}`, body, await this.token());
+      return await this.request(path, body, token);
     } catch (e) {
-      if (!(e instanceof LbError) || e.message !== 'UNAUTHORIZED') throw e;
-      this.access = null;
-      return this.request(`/rest/v1/rpc/${name}`, body, await this.token());
+      if (e instanceof LbError && e.message === 'SIGNED_OUT' && this.file.token === token) {
+        // The sign-in is no longer valid. What was sent stays remembered for the next one.
+        delete this.file.token;
+        await this.deps.save(this.file);
+      }
+      throw e;
     }
   }
 
@@ -146,7 +117,7 @@ export class Leaderboard {
       this.error = MESSAGES.NAME_EMPTY;
       return this.tell();
     }
-    if (!this.file.refresh && !(await this.signInWithDiscord())) return this.tell();
+    if (!this.file.token && !(await this.signInWithDiscord())) return this.tell();
     return this.rename(name);
   }
 
@@ -156,17 +127,13 @@ export class Leaderboard {
     this.tell();
     try {
       const verifier = randomBytes(48).toString('base64url');
-      const q = new URLSearchParams({
-        provider: 'discord',
-        redirect_to: `http://127.0.0.1:${LB_PORT}/callback`,
-        code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-        code_challenge_method: 's256',
-      });
-      const back = await this.deps.signIn(`${this.deps.url}/auth/v1/authorize?${q}`, abort.signal);
+      const back = await this.deps.signIn(`${this.deps.url}/login?challenge=${createHash('sha256').update(verifier).digest('base64url')}`, abort.signal);
       if (!back) return false;
       const code = back.searchParams.get('code');
       if (!code) throw new LbError('NO_CODE');
-      await this.keepSession(await this.request('/auth/v1/token?grant_type=pkce', { auth_code: code, code_verifier: verifier }));
+      const { token } = await this.request('/token', { code, verifier });
+      if (typeof token !== 'string' || !token) throw new LbError('NO_TOKEN');
+      this.file.token = token;
       // Maybe another Discord account than last time: rename() puts it on the board and sends everything.
       this.file.joined = false;
       return true;
@@ -188,7 +155,7 @@ export class Leaderboard {
     await this.ready;
     this.error = undefined;
     try {
-      this.file.name = String(await this.rpc('lb_join', { p_name: name }));
+      this.file.name = String((await this.ask('/join', { name })).name);
       if (!this.file.joined) {
         // Just joined: everything goes out (again).
         this.file.joined = true;
@@ -217,7 +184,7 @@ export class Leaderboard {
 
   private async sendAll() {
     const session = this.session;
-    if (!this.latest || !this.file.joined || !this.file.refresh) return;
+    if (!this.latest || !this.file.joined || !this.file.token) return;
     try {
       while (this.latest && session === this.session) {
         const { level, days } = this.latest;
@@ -225,7 +192,7 @@ export class Leaderboard {
         const recent = Date.now() - Date.parse(this.file.lastSent ?? '') < HEARTBEAT;
         if (!todo.length && level === this.file.level && recent) break;
         this.waiting = true;
-        await this.rpc('lb_send', { p_level: level, p_days: todo });
+        await this.ask('/send', { level, days: todo });
         if (session !== this.session) return;
         // Only what the server took counts as sent.
         this.file.sent = { ...this.file.sent, ...Object.fromEntries(todo.map((d) => [d.date, dayKey(d)])) };
@@ -247,14 +214,14 @@ export class Leaderboard {
     this.tell();
   }
 
-  async board(from: string | null): Promise<LbBoard> {
+  async board(scope: 'season' | 'all'): Promise<LbBoard> {
     await this.ready;
     try {
-      const rows = await this.rpc('lb_board', { p_from: from });
+      const { rows } = await this.ask('/board', { scope });
       return { rows: Array.isArray(rows) ? (rows as LbRow[]) : [] };
     } catch (e) {
       const error = text(e);
-      if (!this.file.refresh) {
+      if (!this.file.token) {
         this.error = error;
         this.tell();
       }
@@ -263,10 +230,11 @@ export class Leaderboard {
   }
 
   /** Stop on this PC; the scores stay on the board. */
-  async signOut(): Promise<LbStatus> {
+  async signOut(gone = false): Promise<LbStatus> {
     await this.ready;
     this.session++;
-    this.access = null;
+    // If the leaderboard can't be reached the key just stays unused.
+    if (this.file.token && !gone) void this.request('/signout', {}, this.file.token).catch(() => undefined);
     this.waiting = false;
     this.error = undefined;
     this.file = { name: this.file.name };
@@ -278,12 +246,12 @@ export class Leaderboard {
   async leave(): Promise<LbStatus> {
     await this.ready;
     try {
-      await this.rpc('lb_leave', {});
+      await this.ask('/leave', {});
     } catch (e) {
       this.error = e instanceof LbError && e.message === 'OFFLINE' ? "Can't reach the leaderboard, so nothing was deleted yet. Try again later." : text(e);
       return this.tell();
     }
-    return this.signOut();
+    return this.signOut(true);
   }
 }
 

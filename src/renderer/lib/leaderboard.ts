@@ -59,7 +59,7 @@ export function winRate(r: LbRow): number | undefined {
 
 export function sortBoard(rows: LbRow[], by: LbSort): LbRow[] {
   const rate = (r: LbRow) => (r.wins + r.losses >= WINRATE_GAMES ? winRate(r)! : -1);
-  const value: Record<LbSort, (r: LbRow) => number> = { training: (r) => r.hours, rank: (r) => r.level ?? 0, games: (r) => r.games, winrate: rate };
+  const value: Record<LbSort, (r: LbRow) => number> = { training: (r) => r.hours, rank: (r) => r.level, games: (r) => r.games, winrate: rate };
   const v = value[by];
   return [...rows].sort((a, b) => v(b) - v(a) || b.hours - a.hours || b.games - a.games || a.name.localeCompare(b.name));
 }

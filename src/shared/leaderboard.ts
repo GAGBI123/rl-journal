@@ -1,16 +1,13 @@
 // 1.43 (owner's wish): the shared leaderboard. Optional: nothing is sent until the player joins with Discord.
 // Only this summary leaves the PC: a name, the rank, and per day the timed training minutes, ranked games, wins
-// and losses. The database is the owner's Supabase project (supabase/leaderboard.sql).
+// and losses. The online part is server/worker.ts, in the owner's Cloudflare account.
 
-/**
- * The project's address and its *publishable* key (made to be public; the rules in leaderboard.sql protect the
- * data). Never put a secret key here. While empty, the leaderboard doesn't show in the app at all.
- */
-export const LEADERBOARD = { url: '', key: '' };
+/** The online part (server/, a Cloudflare Worker). Empty = the leaderboard doesn't show in the app at all. */
+export const LEADERBOARD = { url: 'https://rl-journal-leaderboard.skullend.workers.dev' };
 
-export const leaderboardOn = () => !!LEADERBOARD.url && !!LEADERBOARD.key;
+export const leaderboardOn = () => !!LEADERBOARD.url;
 
-/** Where Discord's sign-in comes back to on this PC. Allowed in Supabase as `http://127.0.0.1:47823/callback`. */
+/** Where Discord's sign-in comes back to on this PC. */
 export const LB_PORT = 47823;
 
 export interface LbDay {
@@ -28,8 +25,7 @@ export interface LbSummary {
 
 export interface LbRow {
   name: string;
-  /** Null when the player hasn't opened the app since the board's start date. */
-  level: number | null;
+  level: number;
   /** Whole hours of timed training. */
   hours: number;
   games: number;

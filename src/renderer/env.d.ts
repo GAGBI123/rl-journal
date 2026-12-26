@@ -65,7 +65,7 @@ declare global {
       leaderboardCancel(): Promise<void>;
       leaderboardRename(name: string): Promise<LbStatus | null>;
       leaderboardUpdate(summary: LbSummary): Promise<void>;
-      leaderboardBoard(from: string | null): Promise<LbBoard>;
+      leaderboardBoard(scope: 'season' | 'all'): Promise<LbBoard>;
       leaderboardSignOut(): Promise<LbStatus | null>;
       leaderboardLeave(): Promise<LbStatus | null>;
       onLeaderboardStatus(cb: (s: LbStatus) => void): () => void;

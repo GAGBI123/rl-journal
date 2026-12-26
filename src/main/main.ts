@@ -201,19 +201,19 @@ function startLeaderboard() {
     fetch: (url, init) => net.fetch(url, init),
     load: async () => {
       const f = JSON.parse(await fs.readFile(leaderboardFile(), 'utf8')) as LbFile & { locked?: boolean };
-      if (f.locked && f.refresh) {
+      if (f.locked && f.token) {
         try {
-          f.refresh = safeStorage.decryptString(Buffer.from(f.refresh, 'base64'));
+          f.token = safeStorage.decryptString(Buffer.from(f.token, 'base64'));
         } catch {
-          delete f.refresh; // Copied from another PC: sign in again.
+          delete f.token; // Copied from another PC: sign in again.
         }
       }
       delete f.locked;
       return f;
     },
     save: async (f) => {
-      const locked = !!f.refresh && safeStorage.isEncryptionAvailable();
-      const out = locked ? { ...f, refresh: safeStorage.encryptString(f.refresh!).toString('base64'), locked } : f;
+      const locked = !!f.token && safeStorage.isEncryptionAvailable();
+      const out = locked ? { ...f, token: safeStorage.encryptString(f.token!).toString('base64'), locked } : f;
       const tmp = `${leaderboardFile()}.tmp`;
       await fs.writeFile(tmp, JSON.stringify(out), 'utf8');
       await fs.rename(tmp, leaderboardFile());
@@ -525,7 +525,7 @@ function registerIpc() {
   ipcMain.handle('leaderboard:cancel', () => leaderboard?.cancel());
   ipcMain.handle('leaderboard:rename', (_e, name: unknown) => leaderboard?.rename(String(name ?? '')) ?? null);
   ipcMain.handle('leaderboard:update', (_e, s) => leaderboard?.update(s));
-  ipcMain.handle('leaderboard:board', (_e, from: string | null) => leaderboard?.board(from) ?? { rows: [] });
+  ipcMain.handle('leaderboard:board', (_e, scope: unknown) => leaderboard?.board(scope === 'all' ? 'all' : 'season') ?? { rows: [] });
   ipcMain.handle('leaderboard:sign-out', () => leaderboard?.signOut() ?? null);
   ipcMain.handle('leaderboard:leave', () => leaderboard?.leave() ?? null);
 
