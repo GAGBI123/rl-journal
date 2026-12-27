@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type { AppData, LiveStatus, LocalPlayer, UpdateStatus } from '../shared/model';
+import { EMPTY_MAPS, type MapsState } from '../shared/maps';
+import type { OverlayPrompt } from '../shared/prompt';
 import type { LbStatus } from '../shared/leaderboard';
 import type { TimerState } from '../shared/timer';
 import { createDefaultData, normalizeData } from './lib/journal';
@@ -16,6 +18,7 @@ export type View =
   | { name: 'day'; seasonId: string; dayId: string }
   | { name: 'stats'; seasonId?: string }
   | { name: 'routines' }
+  | { name: 'maps' }
   | { name: 'profile' }
   | { name: 'ranks' }
   | { name: 'friends' }
@@ -44,6 +47,10 @@ interface State {
   timer: TimerState | null;
   /** 1.48: the user closed the in-game overlay for now. */
   overlayClosed: boolean;
+  /** The map loader (kept by the main process). */
+  maps: MapsState;
+  /** What the overlay (and the top bar) shows below the timer: a question, or a map being loaded. */
+  prompt: OverlayPrompt | null;
   /** 1.43: the shared leaderboard's sign-in and sending. */
   leaderboard: LbStatus;
   toasts: Toast[];
@@ -96,6 +103,8 @@ export const useStore = create<State>((set, get) => ({
   update: { state: 'idle' },
   timer: null,
   overlayClosed: false,
+  maps: EMPTY_MAPS,
+  prompt: null,
   leaderboard: { state: 'out' },
   toasts: [],
   rankUp: null,

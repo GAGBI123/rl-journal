@@ -2,8 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { useStore } from '../store';
 import { Field, Modal, NumberInput, Toggle } from './ui';
-import { createSeason, DEFAULT_SEASON_DAYS, findSeason, seasonLabel, closeSeason } from '../lib/journal';
-import { addDays, formatDate, todayISO } from '../lib/dates';
+import {
+  changeSeasonStart,
+  closeSeason,
+  createSeason,
+  DEFAULT_SEASON_DAYS,
+  findSeason,
+  lastUsedDate,
+  planSeasonStart,
+  seasonEndDate,
+  seasonLabel,
+  setSeasonEnd,
+} from '../lib/journal';
+import { addDays, diffDays, formatDate, todayISO } from '../lib/dates';
 import { missingSeasons, seasonCalendar, seasonSpan, validSeasons, type SeasonSpan } from '../../shared/rlSeasons';
 import type { Season } from '../../shared/model';
 
@@ -24,6 +35,8 @@ export function NewSeasonModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [start, setStart] = useState(first?.start ?? today);
   const [days, setDays] = useState(String(first?.days ?? DEFAULT_SEASON_DAYS));
+  // An end date being typed that doesn't make a season (yet): shown as it is until it does.
+  const [endDraft, setEndDraft] = useState<string | null>(null);
   const active = data.seasons.filter((s) => s.status === 'active');
   const [closeOthers, setCloseOthers] = useState(true);
 
@@ -33,6 +46,7 @@ export function NewSeasonModal({ onClose }: { onClose: () => void }) {
     setNumber(String(span.number));
     setStart(span.start);
     setDays(String(span.days));
+    setEndDraft(null);
   };
 
   // Newer season dates from GitHub (only when update checks are allowed). Saved for next time.
@@ -57,8 +71,16 @@ export function NewSeasonModal({ onClose }: { onClose: () => void }) {
   const num = Number(number);
   const dayCount = Math.floor(Number(days));
   const taken = data.seasons.some((s) => s.number === num);
-  const valid = number !== '' && Number.isFinite(num) && num >= 0 && !taken && start && dayCount >= 1 && dayCount <= 400;
+  const valid = number !== '' && Number.isFinite(num) && num >= 0 && !taken && start && dayCount >= 1 && dayCount <= 400 && endDraft === null;
   const end = start && dayCount >= 1 ? addDays(start, dayCount) : '';
+  const setEnd = (v: string) => {
+    const n = start && /^\d{4}-\d{2}-\d{2}$/.test(v) ? diffDays(start, v) + 1 : 0;
+    if (n >= 1 && n <= 400) {
+      setDays(String(n));
+      setEndDraft(null);
+    } else setEndDraft(v);
+    setRl(null);
+  };
   // A season that is already over is added as completed and doesn't close the current one.
   const past = !!end && end <= today;
   const span = rl !== null ? seasonSpan(calendar, rl) : null;
@@ -160,6 +182,7 @@ export function NewSeasonModal({ onClose }: { onClose: () => void }) {
             value={days}
             onChange={(v) => {
               setDays(v);
+              setEndDraft(null);
               setRl(null);
             }}
             big
@@ -167,17 +190,38 @@ export function NewSeasonModal({ onClose }: { onClose: () => void }) {
           />
         </Field>
       </div>
-      <Field label="Start date" help={end ? `Last day: ${fmt(addDays(end, -1))}${past ? ' · already over, so it is added as completed' : ''}` : undefined}>
-        <input
-          className="input"
-          type="date"
-          value={start}
-          onChange={(e) => {
-            setStart(e.target.value);
-            setRl(null);
-          }}
-        />
-      </Field>
+      <div className="grid cols-2">
+        <Field label="Start date (day 1)">
+          <input
+            className="input"
+            type="date"
+            value={start}
+            onChange={(e) => {
+              setStart(e.target.value);
+              setEndDraft(null);
+              setRl(null);
+            }}
+          />
+        </Field>
+        <Field
+          label="End date (last day)"
+          help={
+            endDraft !== null ? (
+              <span className="down">{endDraft && endDraft < start ? 'Before the start date' : 'Pick a date up to 400 days after the start'}</span>
+            ) : past ? (
+              'Already over, so it’s added as completed'
+            ) : undefined
+          }
+        >
+          <input
+            className={`input${endDraft !== null ? ' invalid' : ''}`}
+            type="date"
+            min={start || undefined}
+            value={endDraft ?? (end ? addDays(end, -1) : '')}
+            onChange={(e) => setEnd(e.target.value)}
+          />
+        </Field>
+      </div>
       <Field label="Name (optional)">
         <input className="input" value={name} placeholder="e.g. Road to Champ" onChange={(e) => setName(e.target.value)} />
       </Field>
@@ -198,9 +242,22 @@ export function EditSeasonModal({ season, onClose }: { season: Season; onClose: 
   const mutate = useStore((s) => s.mutate);
   const [number, setNumber] = useState(String(season.number));
   const [name, setName] = useState(season.name ?? '');
+  const [start, setStart] = useState(season.startDate);
+  // The end date follows a new start (an active season keeps its length) until it's set by hand.
+  const [endPicked, setEndPicked] = useState<string | null>(null);
   const num = Number(number);
   const taken = data.seasons.some((s) => s.number === num && s.id !== season.id);
-  const valid = number !== '' && Number.isFinite(num) && !taken;
+  const startOk = /^\d{4}-\d{2}-\d{2}$/.test(start);
+  const moving = startOk && start !== season.startDate;
+  const plan = useMemo(() => (moving ? planSeasonStart(season, start) : null), [moving, season, start]);
+  const oldEnd = seasonEndDate(season) ?? season.startDate;
+  const end = endPicked ?? plan?.end ?? oldEnd;
+  const used = useMemo(() => lastUsedDate(season, plan ?? undefined), [season, plan]);
+  const endOk = /^\d{4}-\d{2}-\d{2}$/.test(end) && startOk && end >= start && diffDays(start, end) < 400;
+  const cuts = endOk && !!used && end < used;
+  const valid = number !== '' && Number.isFinite(num) && !taken && startOk && endOk && !cuts;
+  const length = endOk ? diffDays(start, end) + 1 : 0;
+  const endMoved = endOk && end !== (plan?.end ?? oldEnd);
   const submit = () => {
     if (!valid) return;
     mutate((d) => {
@@ -208,6 +265,8 @@ export function EditSeasonModal({ season, onClose }: { season: Season; onClose: 
       if (!s) return;
       s.number = num;
       s.name = name.trim() || undefined;
+      if (moving) changeSeasonStart(d, s.id, start);
+      if (endPicked !== null) setSeasonEnd(d, s.id, end);
     });
     onClose();
   };
@@ -232,7 +291,74 @@ export function EditSeasonModal({ season, onClose }: { season: Season; onClose: 
       <Field label="Name (optional)">
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
       </Field>
+      <div className="grid cols-2">
+        <Field label="Start date (day 1)">
+          <input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        </Field>
+        <Field
+          label="End date (last day)"
+          help={
+            cuts ? (
+              <span className="down">{shortDate(used!)} has something logged: end on it or later, or clear it first</span>
+            ) : endOk ? (
+              plan ? undefined : `${length} days${endMoved ? ` (now ${season.days.length})` : ''}`
+            ) : end ? (
+              <span className="down">{end < start ? 'Before the start date' : 'Up to 400 days'}</span>
+            ) : undefined
+          }
+        >
+          <input
+            className={`input${!endOk || cuts ? ' invalid' : ''}`}
+            type="date"
+            min={startOk ? start : undefined}
+            value={end}
+            onChange={(e) => setEndPicked(e.target.value)}
+          />
+        </Field>
+      </div>
+      {plan && endOk && <StartPreview season={season} plan={{ ...plan, end }} />}
     </Modal>
+  );
+}
+
+const shortDate = (iso: string) => formatDate(iso, { month: 'short', day: 'numeric' });
+
+/** What saving a new start date will do, in a few lines. */
+function StartPreview({ season, plan }: { season: Season; plan: ReturnType<typeof planSeasonStart> }) {
+  const used = plan.moved.filter((m) => m.day.entries.length || m.day.note?.trim() || m.day.routines?.length);
+  const firstMoved = used[0];
+  const firstKept = plan.renumbered[0];
+  const length = diffDays(plan.start, plan.end) + 1;
+  const dayN = (iso: string) => diffDays(plan.start, iso) + 1;
+  return (
+    <div className="callout info start-preview">
+      <CalendarClock size={16} />
+      <div>
+        <div>
+          Day 1 is {shortDate(plan.start)}. The season has {length} days, until {formatDate(plan.end, { month: 'short', day: 'numeric', year: 'numeric' })}.
+        </div>
+        {firstKept && (
+          <div>
+            Days keep their dates, so {shortDate(firstKept.day.date)} goes from day {firstKept.from} to day {firstKept.to}
+            {plan.renumbered.length > 1 && ` (${plan.renumbered.length} days with something logged)`}.
+          </div>
+        )}
+        {used.length > 0 ? (
+          <div>
+            {used.length === 1 ? `${shortDate(firstMoved.day.date)} is` : `${used.length} days with something logged are`} before the new start, so{' '}
+            {used.length === 1 ? 'it goes' : 'they go'} to the same day number: day {diffDays(season.startDate, firstMoved.day.date) + 1} becomes{' '}
+            {shortDate(firstMoved.to)} (day {dayN(firstMoved.to)}){firstMoved.joins && (firstMoved.joins.entries.length || firstMoved.joins.note) ? ', together with what’s already there' : ''}
+            {used.length > 1 && ', and so on'}.
+          </div>
+        ) : (
+          plan.moved.length > 0 && (
+            <div className="muted">
+              Nothing is logged before {shortDate(plan.start)}, so those days just go.
+            </div>
+          )
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -2,13 +2,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, RotateCcw, X } from 'lucide-react';
 import { isPlainKey, recordKey, shortcutLabel } from '../lib/shortcut';
+import type { Settings } from '../../shared/model';
 
 export function ShortcutInput(props: {
   value: string;
   onChange: (accel: string) => void;
   defaultValue: string;
   /** Other shortcuts in use, so the same keys aren't picked twice. */
-  others?: { value: string; name: string }[];
+  other?: { value: string; name: string } | { value: string; name: string }[];
 }) {
   const [recording, setRecording] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'error' | 'warn' | 'ok'; text: string } | null>(null);
@@ -34,9 +35,9 @@ export function ShortcutInput(props: {
         return;
       }
       const accel = r.accelerator;
-      const taken = props.others?.find((o) => o.value === accel);
-      if (taken) {
-        setMsg({ kind: 'error', text: `${shortcutLabel(accel)} is already the ${taken.name} shortcut.` });
+      const clash = (Array.isArray(props.other) ? props.other : props.other ? [props.other] : []).find((o) => o.value && o.value === accel);
+      if (clash) {
+        setMsg({ kind: 'error', text: `${shortcutLabel(accel)} is already the ${clash.name} shortcut.` });
         return;
       }
       stop();
@@ -119,3 +120,14 @@ export function ShortcutInput(props: {
     </div>
   );
 }
+
+const SHORTCUTS = [
+  ['timerHotkey', 'pause'],
+  ['timerFinishHotkey', 'done'],
+  ['timerSkipHotkey', 'skip'],
+  ['overlayHotkey', 'close overlay'],
+  ['mapHotkey', 'map picker'],
+] as const;
+
+/** Every other shortcut of the app, for `other`. */
+export const otherShortcuts = (s: Settings, mine: (typeof SHORTCUTS)[number][0]) => SHORTCUTS.filter(([key]) => key !== mine).map(([key, name]) => ({ value: s[key], name }));

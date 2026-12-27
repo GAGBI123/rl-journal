@@ -1,16 +1,19 @@
-// Small always-on-top timer overlay shown over Rocket League while a timer runs.
-// Shown only when: the overlay is enabled, a timer exists, Rocket League is running and the
+// Small always-on-top overlay shown over Rocket League: the running timer and, below it, a prompt (a map
+// being loaded, a question like "track this Free Play?").
+// Shown only when: the overlay is enabled, there is something to show, Rocket League is running and the
 // RL Journal NewPath window itself is not the active window. It never takes focus away from the game.
 import { BrowserWindow, screen } from 'electron';
 import { execFile } from 'node:child_process';
 import { clampOverlayScale, type OverlayPosition } from '../shared/model';
+import type { OverlayPrompt } from '../shared/prompt';
 import type { TimerState } from '../shared/timer';
 import { log } from './log';
 
-const WIDTH = 372;
+const WIDTH = 400;
 const HEIGHT = 92;
 /** How long the (then empty) overlay stays up without a timer: a routine's next item follows right away. */
 const LINGER = 3000;
+const PROMPT_HEIGHT = 84;
 
 export interface OverlayHooks {
   preload: string;
@@ -22,6 +25,8 @@ export interface OverlayHooks {
   getTimer: () => TimerState | null;
   /** 1.48: the user closed the overlay, or it's back. */
   onClosed?: (closed: boolean) => void;
+  /** The map picker covers the prompts (it says the same itself). */
+  pickerOpen: () => boolean;
   /** e.g. "Ctrl + Alt + P to pause" */
   hint: () => string;
 }
@@ -52,6 +57,9 @@ export class OverlayManager {
   /** 1.48: closed by the user (x, shortcut or the app). The timer goes on; the next routine items stay hidden too. */
   private closed = false;
   private reopenSoon: NodeJS.Timeout | null = null;
+  private prompt: OverlayPrompt | null = null;
+  private skippable = false;
+  private shape = '';
 
   constructor(private hooks: OverlayHooks) {}
 
@@ -83,11 +91,37 @@ export class OverlayManager {
     return this.rlRunning || this.hooks.gameConnected();
   }
 
+  setPrompt(prompt: OverlayPrompt | null) {
+    this.prompt = prompt;
+    this.update();
+  }
+
+  isSkippable() {
+    return this.skippable;
+  }
+
+  /** Whether the timer's routine item can be skipped (the app works it out from the routine). */
+  setSkippable(on: boolean) {
+    if (this.skippable === on) return;
+    this.skippable = on;
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:skippable', on);
+  }
+
+  getPrompt() {
+    return this.prompt;
+  }
+
+  /** It asks something the user can see there (closed, it asks nothing: the app's top bar still does). */
+  asks() {
+    return !!this.prompt?.accept && !this.closed;
+  }
+
   /** Re-evaluate whether the overlay should be visible. Call on any relevant change. */
   update() {
     const timer = this.hooks.getTimer();
+    const prompt = this.hooks.pickerOpen() ? null : this.prompt;
     // 0% size: nothing to show.
-    const wanted = this.enabled && this.size > 0 && !!timer;
+    const wanted = this.enabled && this.size > 0 && (!!timer || !!prompt);
     if (wanted && !this.poll) {
       void this.checkGame();
       this.poll = setInterval(() => void this.checkGame(), 4000);
@@ -109,12 +143,12 @@ export class OverlayManager {
     const focused = this.hooks.mainWindowFocused();
     const show = wanted && !this.closed && game && !focused;
     // One main.log line per change, to see why the overlay did or didn't show.
-    const state = !wanted ? (!this.enabled ? 'turned off' : this.size <= 0 ? 'size 0%' : 'no timer') : this.closed ? 'closed by the user' : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
+    const state = !wanted ? (!this.enabled ? 'turned off' : this.size <= 0 ? 'size 0%' : 'nothing to show') : this.closed ? 'closed by the user' : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
     if (state !== this.lastState) {
-      if (this.lastState || state !== 'no timer') log('overlay', state);
+      if (this.lastState || state !== 'nothing to show') log('overlay', state);
       this.lastState = state;
     }
-    const linger = !timer && !this.closed && this.enabled && this.size > 0 && game && !focused;
+    const linger = !timer && !prompt && !this.closed && this.enabled && this.size > 0 && game && !focused;
     if (!linger && this.hideSoon) {
       clearTimeout(this.hideSoon);
       this.hideSoon = null;
@@ -122,6 +156,10 @@ export class OverlayManager {
     if (show) {
       const w = this.ensure();
       w.webContents.send('timer:state', timer);
+      w.webContents.send('overlay:prompt', prompt);
+      const shape = `${!!timer}|${!!prompt}`;
+      if (w.isVisible() && shape !== this.shape) this.place();
+      this.shape = shape;
       if (!w.isVisible()) {
         this.place();
         w.showInactive();
@@ -138,6 +176,7 @@ export class OverlayManager {
     }
     if (this.win && !this.win.isDestroyed()) {
       this.win.webContents.send('timer:state', timer);
+      this.win.webContents.send('overlay:prompt', prompt);
       this.win.webContents.send('overlay:hint', this.hooks.hint());
     }
   }
@@ -185,7 +224,9 @@ export class OverlayManager {
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.once('did-finish-load', () => {
       win.webContents.send('timer:state', this.hooks.getTimer());
+      win.webContents.send('overlay:prompt', this.hooks.pickerOpen() ? null : this.prompt);
       win.webContents.send('overlay:hint', this.hooks.hint());
+      win.webContents.send('overlay:skippable', this.skippable);
       this.sendScale();
     });
     win.on('closed', () => {
@@ -200,13 +241,16 @@ export class OverlayManager {
     return Math.round(WIDTH * (this.size / 100));
   }
 
+  /** Only as tall as what it shows (timer, question or both): the window takes the clicks of everything it covers. */
   private height() {
-    return Math.round(HEIGHT * (this.size / 100));
+    const prompt = this.prompt && !this.hooks.pickerOpen() ? PROMPT_HEIGHT : 0;
+    const height = (this.hooks.getTimer() ? HEIGHT : 0) + prompt || HEIGHT;
+    return Math.round(height * (this.size / 100));
   }
 
   /** The overlay page zooms itself to fill the (bigger or smaller) window. */
   private sendScale() {
-    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:scale', (this.size / 100));
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:scale', this.size / 100);
   }
 
   private place() {

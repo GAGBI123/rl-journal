@@ -51,7 +51,7 @@ describe('closing the overlay', () => {
     fake.calls.length = 0;
     told = [];
     timer = { id: '1' };
-    overlay = new OverlayManager({ preload: '', load: () => undefined, mainWindowFocused: () => false, gameConnected: () => true, getTimer: () => timer, hint: () => '', onClosed: (c) => told.push(c) });
+    overlay = new OverlayManager({ preload: '', load: () => undefined, mainWindowFocused: () => false, gameConnected: () => true, pickerOpen: () => false, getTimer: () => timer, hint: () => '', onClosed: (c) => told.push(c) });
     overlay.update();
   });
   afterEach(() => {

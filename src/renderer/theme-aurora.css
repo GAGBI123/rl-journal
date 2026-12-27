@@ -962,3 +962,34 @@
   box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--blue) 80%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--blue) 40%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
+
+/* ------------------------------------------------------------- 1.11: maps */
+
+[data-theme='aurora'] .map-card {
+  background: color-mix(in srgb, var(--panel) 62%, transparent);
+  border-color: var(--glass-border);
+}
+
+[data-theme='aurora'] .map-card:hover {
+  border-color: var(--glass-border-hover);
+}
+
+[data-theme='aurora'] .map-card.loaded {
+  border-color: color-mix(in srgb, var(--good) 55%, transparent);
+}
+
+[data-theme='aurora'] .place-option,
+[data-theme='aurora'] .place-map {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--glass-border);
+}
+
+[data-theme='aurora'] .place-option:hover,
+[data-theme='aurora'] .place-map:hover {
+  border-color: var(--glass-border-hover);
+}
+
+[data-theme='aurora'] .place-option.on,
+[data-theme='aurora'] .place-map.on {
+  border-color: var(--blue);
+}

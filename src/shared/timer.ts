@@ -23,8 +23,16 @@ export interface TimerStart {
   amount?: number;
   /** Set up the timer without starting it (auto-next): it waits, "ready", until the user starts it. */
   paused?: boolean;
+  /** With mode 'up': time already done when the stopwatch starts (Free Play tracked from when it began). */
+  elapsedMs?: number;
+  /** Tracks Free Play: stops and logs by itself when the player leaves it. */
+  follows?: 'freeplay';
   /** Set when the timer runs an item of a routine started on that day. */
   routine?: { dayRoutineId: string; itemId: string };
+  /** Set up by auto-next: the item of the same routine that was just done, to give it 5 more minutes first. */
+  after?: { itemId: string; name: string };
+  /** More time for a routine item that's already done: added to that item. */
+  extra?: boolean;
 }
 
 export interface TimerState extends TimerStart {
@@ -41,14 +49,9 @@ export interface TimerState extends TimerStart {
    * it (or auto-next logs it and moves on).
    */
   endedAt?: number;
-  /** Paused by the app because Rocket League isn't the window in front (1.29): it resumes when the user is back. */
-  autoPaused?: boolean;
-  /** The user resumed it outside the game: leave it running until they've been back in Rocket League. */
-  awayOk?: boolean;
+  /** Paused because Rocket League went out of focus: starts again when it's back (any command clears it). */
+  pausedBy?: 'away';
 }
-
-/** Rocket League's window: in front, open but behind another window, or not running. */
-export type GameFocus = 'front' | 'away' | 'closed';
 
 /** Sent to the app when a timer ends (or is finished early) so it can be logged. */
 export interface TimerCompletion {
@@ -59,7 +62,7 @@ export interface TimerCompletion {
 
 export type TimerAction = 'pause' | 'resume' | 'toggle' | 'finish' | 'cancel' | 'add1' | 'add5' | 'add10';
 /** Where a timer command came from (written to the log, to tell what works in game). */
-export type TimerSource = 'app' | 'overlay' | 'hotkey';
+export type TimerSource = 'app' | 'overlay' | 'hotkey' | 'controller' | 'away';
 
 export function elapsedMs(t: TimerState, now = Date.now()) {
   return Math.max(0, t.accumulatedMs + (t.startedAt !== null ? now - t.startedAt : 0));
@@ -88,6 +91,11 @@ export function displayMs(t: TimerState, now = Date.now()) {
   return isCountUp(t) ? elapsedMs(t, now) : remainingMs(t, now);
 }
 
+/** Starting another timer logs this one first (nothing is lost, so there's nothing to ask). */
+export function logsBeforeNext(t: TimerState) {
+  return isEnded(t) || t.follows === 'freeplay';
+}
+
 export function isRunning(t: TimerState) {
   return t.startedAt !== null;
 }
@@ -95,6 +103,11 @@ export function isRunning(t: TimerState) {
 /** Set up but not started yet (auto-next moved to it). */
 export function isReady(t: TimerState | null | undefined) {
   return !!t?.ready;
+}
+
+/** Started while Rocket League was in the background: nothing counted yet, it starts when you're in the game. */
+export function isWaitingForGame(t: TimerState | null | undefined) {
+  return !!t && t.pausedBy === 'away' && t.startedAt === null && t.accumulatedMs === 0;
 }
 
 /** A countdown that reached 0 and waits for done. */
@@ -109,30 +122,8 @@ export function pauseTimer(t: TimerState, now = Date.now()): TimerState {
 
 export function resumeTimer(t: TimerState, now = Date.now()): TimerState {
   if (t.startedAt !== null) return t;
-  const { ready: _ready, autoPaused, ...rest } = t;
-  // Resumed by hand while it waited for the game: the user wants it to run outside the game.
-  return { ...rest, startedAt: now, ...(autoPaused ? { awayOk: true } : {}) };
-}
-
-/** Paused by the app until the user is back in Rocket League. */
-export function isAutoPaused(t: TimerState | null | undefined) {
-  return !!t?.autoPaused;
-}
-
-/**
- * Pause a running timer while Rocket League is behind another window, and resume it when the game is in
- * front again. One the user paused stays paused, and one they resumed outside the game keeps running.
- * With the game closed nothing changes, so timers can be used without it. Returns the same object if
- * nothing changes.
- */
-export function followGame(t: TimerState, focus: GameFocus | null, now = Date.now()): TimerState {
-  if (isCount(t) || isEnded(t) || isReady(t)) return t;
-  if (focus === 'away' && isRunning(t) && !t.awayOk) return { ...pauseTimer(t, now), autoPaused: true };
-  if (focus === 'front' && (t.autoPaused || t.awayOk)) {
-    const { awayOk: _awayOk, ...rest } = t.autoPaused ? resumeTimer(t, now) : t;
-    return rest;
-  }
-  return t;
+  const { ready: _ready, pausedBy: _pausedBy, ...rest } = t;
+  return { ...rest, startedAt: now };
 }
 
 /** Minutes a countdown logs when it ran to the end (its full length). */
@@ -163,6 +154,9 @@ export type AddTimeAction = keyof typeof ADD_TIME_ACTIONS;
 export function isAddTime(action: unknown): action is AddTimeAction {
   return typeof action === 'string' && Object.prototype.hasOwnProperty.call(ADD_TIME_ACTIONS, action);
 }
+
+/** Minutes "+5" gives the training that was just done, before the routine's next one starts. */
+export const MORE_MINUTES = 5;
 
 /** Most minutes that can be added at once (typed in by the user). */
 export const ADD_TIME_MAX_MINUTES = 600;

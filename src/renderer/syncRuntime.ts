@@ -1,9 +1,10 @@
 // Wires the live game connection and app updates into the store.
 import type { AppNotification, LocalPlayer, MainSettings } from '../shared/model';
-import { fmtCount, fullMinutes, isCount, isEnded, type TimerCompletion, type TimerState } from '../shared/timer';
-import { applyLiveMatch } from './lib/sync';
+import { fmtCount, fullMinutes, isCount, isEnded, type TimerCompletion, type TimerStart, type TimerState } from '../shared/timer';
+import { applyLiveMatch, notify } from './lib/sync';
 import {
   activityById,
+  addRoutineTime,
   addToDay,
   completeRoutineItem,
   dayNumber,
@@ -16,6 +17,7 @@ import {
   routineItemState,
   routineItemStates,
   seasonLabel,
+  skipRoutineItem,
 } from './lib/journal';
 import { leaderboardOn } from '../shared/leaderboard';
 import { leaderboardSummary } from './lib/leaderboard';
@@ -23,11 +25,13 @@ import { recognize, recognizeMatch } from './lib/recognize';
 import { currentDate } from './lib/journal';
 import { shortcutLabel } from './lib/shortcut';
 import type { AppData } from '../shared/model';
-import { startRoutineItemTimer, type RoutineItemRef } from './lib/routineTimer';
+import { moreOfPrevious, skippableTimer, skipRoutineItemNow, startRoutineItemTimer, type RoutineItemRef } from './lib/routineTimer';
 import { fmtMinutes } from './lib/format';
 import { todayISO } from './lib/dates';
 import { playChime } from './lib/sound';
 import { flushSave, useStore } from './store';
+import { startMaps } from './mapsRuntime';
+import { startPad } from './lib/padRuntime';
 
 function announce(n: AppNotification | undefined) {
   if (!n) return;
@@ -69,6 +73,27 @@ export function startSyncRuntime() {
     }
   });
   window.rlj.onLivePlayers((p) => useStore.setState({ livePlayers: p }));
+  // The install set up before the app remembered it: keep it, so its Stats API stays on after game updates.
+  window.rlj.onStatsApiFound(({ installDir, webPort }) => {
+    useStore.getState().mutate((d) => {
+      if (!d.settings.rlInstallDir) d.settings.rlInstallDir = installDir;
+      if (webPort) d.settings.liveGamePort = webPort;
+    });
+  });
+  // A Rocket League update turned the Stats API off and the main process turned it back on.
+  window.rlj.onStatsApiReenabled(({ rlRunning }) => {
+    let note: AppNotification | undefined;
+    useStore.getState().mutate((d) => {
+      note = notify(d, {
+        kind: rlRunning ? 'error' : 'info',
+        title: rlRunning ? 'Restart Rocket League to log games' : 'Stats API turned back on',
+        body: rlRunning
+          ? "A Rocket League update turned off the game's Stats API, so games weren't logged. RL Journal NewPath turned it back on: restart Rocket League and your games are logged again."
+          : "A Rocket League update turned off the game's Stats API. RL Journal NewPath turned it back on, so your next games are logged.",
+      });
+    });
+    announce(note);
+  });
   window.rlj.onLiveMatch((m) => {
     let note: AppNotification | undefined;
     let logged: string | undefined;
@@ -96,7 +121,20 @@ export function startSyncRuntime() {
       timerHotkey: s.timerHotkey,
       timerFinishHotkey: s.timerFinishHotkey,
       overlayHotkey: s.overlayHotkey,
-      timerAutoPause: s.timerAutoPause,
+      timerSkipHotkey: s.timerSkipHotkey,
+      timerPauseAway: s.timerPauseAway,
+      statsApiDir: s.liveGameEnabled ? s.rlInstallDir ?? '' : '',
+      statsApiFind: s.liveGameEnabled && !s.rlInstallDir,
+      statsApiUsed: !!s.lastLocalPlayer,
+      maps: {
+        dir: s.mapsDir,
+        installDir: s.mapsInstallDir || s.rlInstallDir || '',
+        hotkey: s.mapHotkey,
+        restoreOnExit: s.mapRestoreOnExit,
+        sort: s.mapSort,
+        favorites: s.mapFavorites,
+        images: s.mapImages,
+      },
     };
     const key = JSON.stringify([s.liveGameEnabled, s.liveGamePort, main]);
     if (key === lastKey) return;
@@ -109,6 +147,7 @@ export function startSyncRuntime() {
   window.rlj.liveReady().then((st) => useStore.setState({ liveStatus: st }));
 
   startUpdates();
+  startMaps();
   startLeaderboard();
 }
 
@@ -153,6 +192,9 @@ export function logTimer(c: TimerCompletion) {
   let nextLabel = '';
   let routineDone = '';
   let alreadyDone = false;
+  /** Minutes the routine item still needs: stopped before its time was up, so it isn't done yet. */
+  let toGo = 0;
+  let after: TimerStart['after'];
   const count = isCount(c.timer);
   // A countdown that ran to 0 already played the sound when it ended.
   const ended = isEnded(c.timer);
@@ -175,17 +217,26 @@ export function logTimer(c: TimerCompletion) {
     // item is already done (e.g. logged meanwhile outside the routine), a timer's time is logged as a
     // plain entry instead. Never both.
     const by = t.mode === 'up' ? 'stopwatch' : count ? 'routine' : 'timer';
-    const completed = !!dr && !!item && completeRoutineItem(day, dr.id, item.id, count ? undefined : c.minutes, t.note, by);
-    if (!completed) {
+    let completed = false;
+    if (!count && c.minutes <= 0) {
+      // Stopped right after it started: nothing to log, the routine goes on without it for now.
+      if (dr && item && !t.extra) skipRoutineItem(day, dr.id, item.id);
+    } else if (t.extra && dr && item) completed = addRoutineTime(day, dr.id, item.id, c.minutes, t.note, by);
+    else completed = !!dr && !!item && completeRoutineItem(day, dr.id, item.id, count ? undefined : c.minutes, t.note, by);
+    if (!completed && (count || c.minutes > 0)) {
       // A count whose item was ticked off meanwhile (or removed) has nothing more to log.
       if (count) alreadyDone = true;
       else addToDay(day, { activityId: t.activityId, measure: 'time', minutes: c.minutes, note: t.note }, d.settings.splitAccounts, { by });
     }
     if (dr && item) {
+      const st = routineItemState(day, item.id);
+      toGo = st.remaining;
       const n = nextRoutineItem(day, dr);
       if (!n) {
         if (completed) routineDone = dr.name;
-      } else if (dr.autoNext) {
+      } else if (dr.autoNext && n.id !== item.id) {
+        // (The last one left, stopped early, isn't set up again by itself.)
+        if (st.done && !count) after = { itemId: item.id, name: t.activityName };
         // Auto-next moves on to the next item and sets it up, not started: the user starts it when
         // they begin. An amount goes on the overlay with a done button.
         const name = activityById(d, n.activityId)?.name ?? 'next item';
@@ -207,24 +258,29 @@ export function logTimer(c: TimerCompletion) {
     ? alreadyDone
       ? `${c.timer.activityName} was already ticked off`
       : `Done: ${fmtCount(c.timer.amount)} ${c.timer.activityName} logged`
-    : `${what}: ${fmtMinutes(c.minutes)} ${c.timer.activityName} logged`;
+    : c.minutes > 0
+      ? `${what}: ${fmtMinutes(c.minutes)} ${c.timer.activityName} logged`
+      : `${c.timer.activityName}: less than a minute, nothing logged`;
   if (!tgt) {
     toast({ kind: 'error', title: 'Timer finished but not logged', body: 'Its day or activity no longer exists, and no active season covers that date.' });
     return;
   }
+  const left = toGo > 0 && !count ? `${fmtMinutes(Math.max(1, toGo))} to go, so it isn’t done yet${next ? ' and comes back at the end' : ''}. ` : '';
   const body = routineDone
     ? `Routine “${routineDone}” complete. Added to ${where}.`
     : next
-      ? `Next up: ${nextLabel}.`
+      ? `${left}Next up: ${nextLabel}.`
+      : left
+        ? `${left}Continue it from the day.`
       : alreadyDone
         ? 'Nothing more was logged.'
         : `Added to ${where}.`;
-  toast({ kind: 'success', title, body, view: { name: 'day', seasonId: tgt.seasonId, dayId: tgt.dayId } });
+  toast({ kind: left || c.minutes <= 0 ? (count ? 'success' : 'info') : 'success', title, body, view: { name: 'day', seasonId: tgt.seasonId, dayId: tgt.dayId } });
   if (data.settings.timerSound && !ended) playChime();
   // Logging a finished timer by pressing done needs no notification (it came when the time ran out).
   if (data.settings.systemNotifications && (!ended || advancing)) window.rlj.notify({ title, body, timer: true });
   const nextRef = next as RoutineItemRef | null;
-  if (nextRef) void startRoutineItemTimer(nextRef, false, true);
+  if (nextRef) void startRoutineItemTimer(nextRef, false, true, { after });
 }
 
 /** Finished timers that auto-next logs right away (so they get the usual notification). */
@@ -277,6 +333,28 @@ function startTimers() {
   window.rlj.onOverlayClosed((overlayClosed) => useStore.setState({ overlayClosed }));
   window.rlj.onTimerComplete((c) => logTimer(c));
   watchCountTimer();
+  watchSkippable();
+  startPad();
+  // Skip pressed on the overlay.
+  window.rlj.onRoutineSkip(() => {
+    const ref = skippableTimer(useStore.getState().timer);
+    if (ref) void skipRoutineItemNow(ref);
+  });
+  // "+5" pressed while the next training of a routine waits.
+  window.rlj.onRoutineMore(() => void moreOfPrevious());
+}
+
+/** Tells the overlay whether the running routine item can be skipped (something else in the routine is still to do). */
+function watchSkippable() {
+  let last: boolean | null = null;
+  const check = () => {
+    const on = !!skippableTimer(useStore.getState().timer);
+    if (on === last) return;
+    last = on;
+    window.rlj.setOverlaySkippable(on);
+  };
+  check();
+  return useStore.subscribe(check);
 }
 
 /**

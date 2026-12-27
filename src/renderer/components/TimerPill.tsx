@@ -1,10 +1,41 @@
 // Running timer in the top bar: always visible while a timer exists, with pause / stop / cancel.
 import { useEffect, useRef, useState } from 'react';
-import { Check, Eye, EyeOff, ListChecks, Pause, Play, Plus, Square, Timer, Watch, X } from 'lucide-react';
+import { Check, Eye, EyeOff, ListChecks, Pause, Play, Plus, SkipForward, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store';
-import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isAutoPaused, isCount, isCountUp, isEnded, isReady, isRunning, parseAddMinutes, type TimerState } from '../../shared/timer';
+import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, MORE_MINUTES, parseAddMinutes, type TimerState } from '../../shared/timer';
 import { fmtMinutes } from '../lib/format';
 import { confirmDialog } from './ui';
+import { moreOfPrevious, skippableTimer, skipRoutineItemNow } from '../lib/routineTimer';
+
+/** While the next training of a routine waits: 5 more minutes of the one that was just done. */
+function MoreButton({ timer, onDone }: { timer: TimerState; onDone?: () => void }) {
+  if (!timer.after) return null;
+  return (
+    <button
+      className="btn small"
+      title={`Train ${timer.after.name} for ${MORE_MINUTES} more minutes first; ${timer.activityName} waits`}
+      onClick={async () => (await moreOfPrevious()) && onDone?.()}
+    >
+      <Plus size={14} /> {MORE_MINUTES} min {timer.after.name}
+    </button>
+  );
+}
+
+/** Skip the routine item this timer is for (when something else in the routine is still to do). */
+function SkipButton({ timer, onDone }: { timer: TimerState; onDone?: () => void }) {
+  useStore((s) => s.data); // follows the routine
+  const ref = skippableTimer(timer);
+  if (!ref) return null;
+  return (
+    <button
+      className="btn small ghost"
+      title="Skip it for now: the routine goes on, and comes back to it at the end"
+      onClick={async () => (await skipRoutineItemNow(ref)) && onDone?.()}
+    >
+      <SkipForward size={14} /> Skip
+    </button>
+  );
+}
 
 export function useTick(active: boolean) {
   const [, setN] = useState(0);
@@ -153,7 +184,7 @@ export function TimerPill() {
             </div>
           )}
           <div className="small muted" style={{ marginTop: 6 }}>
-            {up ? 'Stopwatch, counting up' : `${fmtMinutes(timer.durationMs / 60000)} timer`} · {ended ? 'done, press Done to log it' : ready ? 'not started yet' : running ? 'running' : isAutoPaused(timer) ? 'paused until you’re back in Rocket League' : 'paused'} · logs to{' '}
+            {up ? 'Stopwatch, counting up' : `${fmtMinutes(timer.durationMs / 60000)} timer`} · {ended ? 'done, press Done to log it' : ready ? 'not started yet' : running ? 'running' : isWaitingForGame(timer) ? 'starts when you’re in Rocket League' : timer.pausedBy === 'away' ? 'paused until you’re back in Rocket League' : 'paused'} · logs to{' '}
             <button
               className="crumb-btn"
               onClick={() => {
@@ -239,9 +270,11 @@ function CountButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
       <button className="btn small primary" onClick={async () => (await actions.finish()) && onDone?.()}>
         <Check size={14} /> Done: {fmtCount(timer.amount)}
       </button>
+      <MoreButton timer={timer} onDone={onDone} />
       <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
         <X size={14} /> Take off the overlay
       </button>
+      <SkipButton timer={timer} onDone={onDone} />
     </div>
   );
 }
@@ -270,9 +303,11 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
         <button className="btn small primary" onClick={actions.toggle}>
           <Play size={14} /> Start
         </button>
+        <MoreButton timer={timer} onDone={onDone} />
         <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
           <X size={14} /> Cancel
         </button>
+        <SkipButton timer={timer} onDone={onDone} />
       </div>
     );
   }
@@ -284,14 +319,20 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
       <button
         className={`btn small ${up ? 'primary' : ''}`}
         onClick={async () => (await actions.finish()) && onDone?.()}
-        title={doneSoFar ? undefined : 'Less than a minute so far'}
+        title={!doneSoFar ? 'Less than a minute so far' : timer.routine && !timer.extra && !up ? 'Logs the time so far. The rest stays to do: the routine comes back to it at the end' : undefined}
       >
         <Check size={14} /> {up ? 'Stop & log' : 'Finish now'}
         {doneSoFar ? ` (${fmtMinutes(doneSoFar)})` : ''}
       </button>
+      {!up && (
+        <button className="btn small ghost" onClick={() => window.rlj.timerControl('add5')} title="Give this training 5 more minutes">
+          <Plus size={14} /> 5 min
+        </button>
+      )}
       <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
         <X size={14} /> Cancel
       </button>
+      <SkipButton timer={timer} onDone={onDone} />
     </div>
   );
 }
@@ -322,7 +363,11 @@ export function RunningTimerCard() {
                 ? 'Time’s up: press Done to log it'
                 : ready
                   ? `Ready: press Start when you begin`
-                  : `${up ? 'Stopwatch' : 'Timer'} ${running ? 'running' : isAutoPaused(timer) ? 'paused until you’re back in Rocket League (press Resume to run it anyway)' : 'paused'}`}
+                  : isWaitingForGame(timer)
+                    ? `${up ? 'Stopwatch' : 'Timer'} starts when you’re in Rocket League (press Resume to start it now)`
+                  : !running && timer.pausedBy === 'away'
+                    ? `${up ? 'Stopwatch' : 'Timer'} paused while you’re out of Rocket League: it goes on when you’re back`
+                    : `${up ? 'Stopwatch' : 'Timer'} ${running ? 'running' : 'paused'}`}
             {elsewhere && (
               <>
                 {' · '}

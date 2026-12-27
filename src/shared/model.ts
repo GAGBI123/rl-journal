@@ -1,5 +1,7 @@
 // Core data model shared by the main and renderer processes.
 
+import type { MapsConfig, MapSort } from './maps';
+
 export type Measure = 'time' | 'amount';
 export type Platform = 'epic' | 'steam' | 'psn' | 'xbl' | 'switch' | 'other';
 
@@ -20,6 +22,9 @@ export interface Section {
   order: number;
 }
 
+/** What a training is done in: Free Play, or a map from the maps folder (found by its path, else its file name). */
+export type TrainingPlace = { kind: 'freeplay' } | { kind: 'map'; path: string; file: string; name: string };
+
 export interface Activity {
   id: string;
   sectionId: string;
@@ -34,6 +39,8 @@ export interface Activity {
   /** Position inside its section (lower = first). */
   order: number;
   createdAt: string;
+  /** 1.11: where this training is done (optional): opened, or prepared, when it starts. */
+  place?: TrainingPlace;
 }
 
 export interface Entry {
@@ -130,6 +137,11 @@ export interface DayRoutineItem extends RoutineItem {
    * user unticks an item that work logged outside the routine covered).
    */
   separate?: boolean;
+  /**
+   * Skipped (1.11.2): the routine went on without it and comes back to it once everything else is done.
+   * A rising number, so items skipped again come back after the others, in order.
+   */
+  skips?: number;
 }
 
 /** A routine started on a day. Items are copied so later edits to the routine don't change past days. */
@@ -304,10 +316,39 @@ export interface Settings {
   timerFinishHotkey: string;
   /** Global shortcut that closes the overlay and brings it back (1.48; '' = off). */
   overlayHotkey: string;
-  /** Pause the timer while Rocket League isn't the window in front, and resume it after (1.29, Windows). */
-  timerAutoPause: boolean;
+  /** Global shortcut that skips the routine item the timer is for ('' = off). */
+  timerSkipHotkey: string;
+  /** Controller shortcuts: buttons held together (standard gamepad layout), [] = off. */
+  padPause: number[];
+  padFinish: number[];
+  padSkip: number[];
+  /** The controller the shortcuts were recorded with (for the button names while none is connected). */
+  padStyle?: 'playstation' | 'xbox' | 'other';
+  /** Pause a running timer while Rocket League isn't the window in front; go on when it's back. */
+  timerPauseAway: boolean;
   /** Play a short sound when a timer finishes. */
   timerSound: boolean;
+  /** After a minute in Free Play without a timer, offer to track it with a stopwatch. */
+  freeplayOffer: boolean;
+  /** The activity Free Play is tracked as (missing or deleted: "Freeplay" in the training section). */
+  freeplayActivityId?: string;
+  /** What happens when a training with a map starts: its map is loaded, you're asked first, or nothing. */
+  trainingMaps: 'load' | 'ask' | 'off';
+  /** The workshop maps folder ('' = the map loader isn't set up). */
+  mapsDir: string;
+  /** The Rocket League install maps are loaded into, when it isn't rlInstallDir (picked on the Maps page). */
+  mapsInstallDir?: string;
+  /** Global shortcut of the in-game map picker ('' = off). */
+  mapHotkey: string;
+  /** Put the original Underpass back when the app quits. */
+  mapRestoreOnExit: boolean;
+  mapSort: MapSort;
+  /** Paths of favorite maps. */
+  mapFavorites: string[];
+  /** The user's own pictures for maps, by map path. */
+  mapImages: Record<string, string>;
+  /** The separate RL Map Loader app's settings were looked for (they're taken over once). */
+  mapsImported?: boolean;
   /** Day page: the tracked matches card is open (remembered when the user opens or closes it). */
   dayMatchesOpen: boolean;
   /** Day page: the Training box shows minutes only (96 min), not hours and minutes (1.31.1, off by
@@ -334,6 +375,11 @@ export interface Settings {
   lastLocalPlayer?: LocalPlayer;
   /** App version that last opened this file (used for the "updated" message). */
   lastRunVersion?: string;
+  /**
+   * The Rocket League install folder (picked by the user or found), remembered so the Stats API can
+   * be turned back on after a game update resets it.
+   */
+  rlInstallDir?: string;
   /** Rocket League season dates downloaded from the project's GitHub (newer than the ones built in). */
   rlSeasons?: RlSeasonInfo[];
   /** The app's look: 'aurora' (1.7, default) or 'classic' (the original look). */
@@ -395,7 +441,15 @@ export interface MainSettings {
   timerHotkey: string;
   timerFinishHotkey: string;
   overlayHotkey?: string;
-  timerAutoPause?: boolean;
+  timerSkipHotkey: string;
+  timerPauseAway: boolean;
+  /** The install whose Stats API is kept on after game updates ('' = none: auto-logging off or no folder known). */
+  statsApiDir?: string;
+  /** Auto-logging is on but no install is remembered yet: look for one that was set up before. */
+  statsApiFind?: boolean;
+  /** The game was connected before (it reported who plays), so its Stats API had been turned on. */
+  statsApiUsed?: boolean;
+  maps: MapsConfig;
 }
 
 export interface AppData {
@@ -507,10 +561,12 @@ export interface LiveMatchResult {
 export type LiveStatus =
   | { state: 'disabled' }
   | { state: 'waiting'; detail?: string }
-  | { state: 'connected'; inMatch: boolean; playlistId?: number; player?: LocalPlayer };
+  | { state: 'connected'; inMatch: boolean; playlistId?: number; arena?: string; player?: LocalPlayer };
 
 export interface StatsApiSetupResult {
   ok: boolean;
+  /** The install folder that was used. */
+  installDir?: string;
   path?: string;
   message: string;
   needsRestart?: boolean;

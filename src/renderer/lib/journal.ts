@@ -1,4 +1,5 @@
 // Pure operations on the journal data (no React). Mutating helpers take a draft copy.
+import { cleanCombo } from '../../shared/pad';
 import {
   DATA_VERSION,
   clampOverlayScale,
@@ -24,7 +25,9 @@ import {
   type Section,
   type SessionSource,
   type Settings,
+  type TrainingPlace,
 } from '../../shared/model';
+import type { MapSort } from '../../shared/maps';
 import { DEFAULT_GAME_MODES, HONOR_DUEL_KEY, keyForLegacyName, playlistInfo, PRACTICE_MODE_NAMES, PRIVATE_KEYS } from '../../shared/playlists';
 import { addDays, diffDays, todayISO } from './dates';
 import { fmtMinutes, fmtNum, uid } from './format';
@@ -51,8 +54,20 @@ export const DEFAULT_SETTINGS: Settings = {
   timerHotkey: 'Control+Alt+P',
   timerFinishHotkey: 'Control+Alt+O',
   overlayHotkey: 'Control+Alt+H',
-  timerAutoPause: true,
+  timerSkipHotkey: '',
+  padPause: [],
+  padFinish: [],
+  padSkip: [],
+  timerPauseAway: true,
   timerSound: true,
+  freeplayOffer: true,
+  trainingMaps: 'load',
+  mapsDir: '',
+  mapHotkey: 'F3',
+  mapRestoreOnExit: true,
+  mapSort: 'name',
+  mapFavorites: [],
+  mapImages: {},
   dayMatchesOpen: true,
   dayMinutesOnly: false,
   dayMatchesSort: 'recent',
@@ -70,6 +85,7 @@ const V170_RELEASED = '2026-11-26T00:20:00.000Z';
 const THEMES = new Set(['aurora', 'classic']);
 const MATCH_SORTS = new Set<MatchSort>(['recent', 'oldest', 'mode', 'account', 'result', 'points']);
 const ENTRY_SORTS = new Set<EntrySort>(['logged', 'mode', 'account', 'games', 'wins']);
+const MAP_SORTS = new Set<MapSort>(['name', 'recent', 'size']);
 const COLOR_KEYS = new Set(['accent', 'accent2', 'background', 'surface', 'text', 'win', 'loss']);
 
 /** Settings keys from older versions that no longer exist. */
@@ -195,6 +211,15 @@ export function normalizeData(raw: any): AppData {
   if (!ENTRY_SORTS.has(data.settings.dayGamesSort)) data.settings.dayGamesSort = DEFAULT_SETTINGS.dayGamesSort;
   if (data.settings.rankStyle !== 'rl') delete data.settings.rankStyle;
   if (data.settings.timeFormat !== 'hours') data.settings.timeFormat = 'days';
+  if (typeof data.settings.timerSkipHotkey !== 'string') data.settings.timerSkipHotkey = '';
+  data.settings.padPause = cleanCombo(data.settings.padPause);
+  data.settings.padFinish = cleanCombo(data.settings.padFinish);
+  data.settings.padSkip = cleanCombo(data.settings.padSkip);
+  // The friend's app (same data folder) has its own switch for the pause while out of the game.
+  if ((raw.settings as any)?.timerAutoPause === false) data.settings.timerPauseAway = false;
+  delete (data.settings as any).timerAutoPause;
+  if (data.settings.timerPauseAway !== false) data.settings.timerPauseAway = true;
+  normalizeMapSettings(data.settings);
   // 1.13: the overlay size is a %; 1.12's Small … Extra large become the same size in %.
   const oldSize = raw.settings?.overlaySize;
   if (typeof raw.settings?.overlayScale !== 'number' && typeof oldSize === 'string' && Object.prototype.hasOwnProperty.call(OVERLAY_SIZE_PCT, oldSize))
@@ -267,6 +292,9 @@ export function normalizeData(raw: any): AppData {
   for (const a of data.activities) {
     a.createdAt = a.createdAt ?? new Date().toISOString();
     delete (a as any).defaultUnit;
+    const place = validPlace(a.place);
+    if (place) a.place = place;
+    else delete a.place;
   }
   for (const m of data.matches) {
     if (m && typeof m === 'object' && (typeof m.note !== 'string' || !m.note.trim())) delete m.note;
@@ -283,6 +311,29 @@ export function normalizeData(raw: any): AppData {
   ensureActivityOrder(data);
   markMergedEntries(data);
   return data;
+}
+
+/** 1.11: settings of the map loader. */
+function normalizeMapSettings(s: Settings) {
+  if (typeof s.mapsDir !== 'string') s.mapsDir = '';
+  if (s.mapsInstallDir !== undefined && typeof s.mapsInstallDir !== 'string') delete s.mapsInstallDir;
+  if (typeof s.mapHotkey !== 'string') s.mapHotkey = DEFAULT_SETTINGS.mapHotkey;
+  if (!MAP_SORTS.has(s.mapSort)) s.mapSort = DEFAULT_SETTINGS.mapSort;
+  if (s.trainingMaps !== 'ask' && s.trainingMaps !== 'off') s.trainingMaps = 'load';
+  s.freeplayOffer = s.freeplayOffer !== false;
+  s.mapRestoreOnExit = s.mapRestoreOnExit !== false;
+  s.mapFavorites = Array.isArray(s.mapFavorites) ? s.mapFavorites.filter((f) => typeof f === 'string') : [];
+  const images = s.mapImages && typeof s.mapImages === 'object' && !Array.isArray(s.mapImages) ? s.mapImages : {};
+  s.mapImages = Object.fromEntries(Object.entries(images).filter(([, v]) => typeof v === 'string'));
+}
+
+/** What a training is done in, if it's a valid one. */
+export function validPlace(p: unknown): TrainingPlace | undefined {
+  if (!p || typeof p !== 'object') return undefined;
+  const { kind, path, file, name } = p as Record<string, unknown>;
+  if (kind === 'freeplay') return { kind };
+  if (kind !== 'map' || typeof file !== 'string' || !file) return undefined;
+  return { kind, file, path: typeof path === 'string' ? path : '', name: typeof name === 'string' && name ? name : file };
 }
 
 /**
@@ -504,6 +555,115 @@ export function closeSeason(data: AppData, seasonId: string, today = todayISO())
   const before = season.days.length;
   season.days = season.days.filter((d) => d.date <= today || dayHasContent(d));
   return before - season.days.length;
+}
+
+// ---------------------------------------------------------------- changing a season's start date
+
+const dayUsed = (d: Day) => dayHasContent(d) || !!d.routines?.length;
+
+export interface StartPlan {
+  start: string;
+  /** The season's new last day. */
+  end: string;
+  /** Days before the new start: what's on them goes to the same day number (`to`), joining what's there. */
+  moved: { day: Day; to: string; joins?: Day }[];
+  /** Days with something on them that keep their date but get a new day number. */
+  renumbered: { day: Day; from: number; to: number }[];
+}
+
+/**
+ * What a new start date does. A day whose date is still in the season keeps it (it happened then), so
+ * only its day number changes. A day before the new start has no place any more, so what's on it goes
+ * to the day with the number it had (old day 1 → the new day 1). An active season keeps its length;
+ * a completed one keeps its last day. Days with something on them are never cut off at the end.
+ */
+export function planSeasonStart(season: Season, start: string): StartPlan {
+  const days = [...season.days].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const oldStart = season.startDate;
+  const oldEnd = days[days.length - 1]?.date ?? oldStart;
+  let end = season.status === 'closed' && oldEnd >= start ? oldEnd : addDays(start, Math.max(1, days.length) - 1);
+  const byDate = new Map(days.filter((d) => d.date >= start).map((d) => [d.date, d]));
+  const moved: StartPlan['moved'] = [];
+  for (const day of days) {
+    if (day.date >= start) {
+      if (dayUsed(day) && day.date > end) end = day.date;
+      continue;
+    }
+    const to = addDays(start, diffDays(oldStart, day.date));
+    moved.push({ day, to, joins: byDate.get(to) });
+    if (dayUsed(day) && to > end) end = to;
+  }
+  const renumbered = days
+    .filter((d) => d.date >= start && dayUsed(d))
+    .map((day) => ({ day, from: diffDays(oldStart, day.date) + 1, to: diffDays(start, day.date) + 1 }))
+    .filter((r) => r.from !== r.to);
+  return { start, end, moved, renumbered };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Change a season's start date (see planSeasonStart). Returns false when there's nothing to change. */
+export function changeSeasonStart(data: AppData, seasonId: string, start: string): boolean {
+  const season = findSeason(data, seasonId);
+  if (!season || !ISO_DATE.test(start) || start === season.startDate) return false;
+  const plan = planSeasonStart(season, start);
+  const slots = new Map(season.days.filter((d) => d.date >= start && d.date <= plan.end).map((d) => [d.date, d]));
+  for (const { day, to } of plan.moved) {
+    const there = slots.get(to);
+    if (!there) {
+      // Nothing there yet: the day itself moves (with its id, so its games and routines stay linked).
+      day.date = to;
+      slots.set(to, day);
+      for (const m of data.matches) if (m.dayId === day.id) m.date = to;
+    } else if (dayUsed(day)) {
+      joinDay(data, season, day, there);
+    }
+  }
+  const days: Day[] = [];
+  for (let d = start; d <= plan.end; d = addDays(d, 1)) days.push(slots.get(d) ?? { id: uid(), date: d, entries: [] });
+  season.days = days;
+  season.startDate = start;
+  return true;
+}
+
+/** The season's last date with something on it; with a plan, where that ends up after the new start date. */
+export function lastUsedDate(season: Season, plan?: StartPlan): string | undefined {
+  let last: string | undefined;
+  const see = (date: string) => {
+    if (!last || date > last) last = date;
+  };
+  for (const d of season.days) if (dayUsed(d) && (!plan || d.date >= plan.start)) see(d.date);
+  if (plan) for (const m of plan.moved) if (dayUsed(m.day)) see(m.to);
+  return last;
+}
+
+/**
+ * Make `end` the season's last day: days are added, or removed from the end. Never before its start,
+ * and never cutting off a day with something on it (returns false then).
+ */
+export function setSeasonEnd(data: AppData, seasonId: string, end: string): boolean {
+  const season = findSeason(data, seasonId);
+  if (!season || !ISO_DATE.test(end) || end < season.startDate) return false;
+  const used = lastUsedDate(season);
+  if (used && end < used) return false;
+  sortDays(season);
+  const current = seasonEndDate(season) ?? addDays(season.startDate, -1);
+  if (end === current) return false;
+  if (end < current) season.days = season.days.filter((d) => d.date <= end);
+  else addDaysToSeason(season, diffDays(current, end));
+  return true;
+}
+
+/** Everything on one day goes to another day of the season: entries (with their games), routines and the note. */
+function joinDay(data: AppData, season: Season, from: Day, to: Day) {
+  if (from.routines?.length) {
+    to.routines = [...(to.routines ?? []), ...from.routines];
+    from.routines = [];
+  }
+  const note = [to.note, from.note].map((n) => n?.trim()).filter(Boolean).join('\n\n');
+  if (note) to.note = note;
+  if (from.hideRecord) to.hideRecord = true;
+  for (const e of [...from.entries]) moveEntry(data, { seasonId: season.id, dayId: from.id }, e.id, { seasonId: season.id, dayId: to.id });
 }
 
 export function seasonLabel(season: Season): string {
@@ -1552,9 +1712,44 @@ export function findDayRoutine(day: Day, dayRoutineId: string) {
 }
 
 /** The first item that isn't done yet. */
+/** The item a routine is on: the first one not done yet; skipped items come after the others, in order. */
 export function nextRoutineItem(day: Day, dr: DayRoutine) {
   const states = routineItemStates(day);
-  return dr.items.find((i) => !states.get(i.id)?.done);
+  let next: DayRoutineItem | undefined;
+  for (const i of dr.items) if (!states.get(i.id)?.done && (!next || (i.skips ?? 0) < (next.skips ?? 0))) next = i;
+  return next;
+}
+
+/** An item can be skipped while it isn't done and something else in its routine still is to do. */
+export function canSkipRoutineItem(day: Day, dr: DayRoutine, itemId: string) {
+  const states = routineItemStates(day);
+  const open = dr.items.filter((i) => !states.get(i.id)?.done);
+  return open.some((i) => i.id === itemId) && open.length > 1;
+}
+
+/** The routine comes back to this item once everything else in it is done. */
+function putLast(day: Day, dr: DayRoutine, item: DayRoutineItem) {
+  const states = routineItemStates(day);
+  item.skips = Math.max(0, ...dr.items.filter((i) => !states.get(i.id)?.done).map((i) => i.skips ?? 0)) + 1;
+}
+
+/**
+ * Skip an item: it stays to do and the routine moves on; it comes back once everything else is done
+ * (several skipped items in the order they were skipped). `trained` = minutes its timer already ran:
+ * logged for the item, so only the rest is left when it comes back. Returns the item the routine is on now.
+ */
+export function skipRoutineItem(day: Day, dayRoutineId: string, itemId: string, trained = 0, by: SessionSource = 'timer', note?: string) {
+  const dr = findDayRoutine(day, dayRoutineId);
+  const item = dr?.items.find((i) => i.id === itemId);
+  if (!dr || !item || !canSkipRoutineItem(day, dr, itemId)) return undefined;
+  putLast(day, dr, item);
+  const minutes = round2(Math.max(0, trained));
+  if (minutes > 0 && itemMeasure(item) === 'time') {
+    logRoutineTime(day, item, minutes, note, by);
+    // A stopwatch item counts as done with any time on it: this one stays to do until its stopwatch is stopped.
+    if (itemKind(item) === 'stopwatch') item.separate = true;
+  }
+  return nextRoutineItem(day, dr);
 }
 
 export function routineProgress(day: Day, dr: DayRoutine) {
@@ -1578,22 +1773,44 @@ export function routineProgress(day: Day, dr: DayRoutine) {
  * Tick off a routine item and add it to the day. `value` (minutes, or a count for 'amount' items)
  * defaults to what's still missing, so work already on the day is never added again; a timer
  * passes what was actually done, a stopwatch item ticked by hand adds nothing.
+ * A training with less time than it asks for isn't done: its time is logged, the rest stays to do and
+ * the routine comes back to it at the end (like a skipped one).
  * Returns false if it was already done.
  */
 export function completeRoutineItem(day: Day, dayRoutineId: string, itemId: string, value?: number, note?: string, by: SessionSource = 'routine') {
-  const item = findDayRoutine(day, dayRoutineId)?.items.find((i) => i.id === itemId);
-  if (!item) return false;
+  const dr = findDayRoutine(day, dayRoutineId);
+  const item = dr?.items.find((i) => i.id === itemId);
+  if (!dr || !item) return false;
   const st = routineItemState(day, itemId);
   if (st.done) return false;
   const v = round2(Math.max(0, value ?? st.remaining));
+  if (itemKind(item) === 'time' && v < st.remaining) {
+    if (canSkipRoutineItem(day, dr, itemId)) putLast(day, dr, item);
+    if (v > 0) logRoutineTime(day, item, v, note, by);
+    return true;
+  }
   item.done = true;
+  delete item.skips;
   if (itemMeasure(item) === 'amount') {
     item.loggedAmount = v;
     if (v > 0) addToDay(day, { activityId: item.activityId, measure: 'amount', amount: v, note: note ?? item.note }, true, { by, routineItemId: item.id });
   } else {
-    item.loggedMinutes = v;
-    if (v > 0) addToDay(day, { activityId: item.activityId, measure: 'time', minutes: v, note: note ?? item.note }, true, { by, routineItemId: item.id });
+    logRoutineTime(day, item, v, note, by);
   }
+  return true;
+}
+
+/** Time trained for a routine item: on the day, and counted as the item's own. */
+function logRoutineTime(day: Day, item: DayRoutineItem, minutes: number, note: string | undefined, by: SessionSource) {
+  item.loggedMinutes = round2((item.loggedMinutes ?? 0) + minutes);
+  if (minutes > 0) addToDay(day, { activityId: item.activityId, measure: 'time', minutes, note: note ?? item.note }, true, { by, routineItemId: item.id });
+}
+
+/** More time for a training of a routine that's already done ("+5 min" before the next one). False = not in it (any more). */
+export function addRoutineTime(day: Day, dayRoutineId: string, itemId: string, minutes: number, note?: string, by: SessionSource = 'timer') {
+  const item = findDayRoutine(day, dayRoutineId)?.items.find((i) => i.id === itemId);
+  if (!item || itemMeasure(item) !== 'time') return false;
+  logRoutineTime(day, item, round2(Math.max(0, minutes)), note, by);
   return true;
 }
 

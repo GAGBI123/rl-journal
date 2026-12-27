@@ -24,8 +24,10 @@ import { compareEntry } from '../lib/compare';
 import { fmtMinutes, fmtNum } from '../lib/format';
 import type { Day, Entry, Measure, Season } from '../../shared/model';
 import { shortcutLabel } from '../lib/shortcut';
-import { isCount, isEnded } from '../../shared/timer';
+import { isCount, isEnded, logsBeforeNext } from '../../shared/timer';
 import { replaceTimerQuestion, timerNoun } from './TimerPill';
+import { PlaceLine } from './TrainingPlace';
+import { prepareTraining } from '../mapsRuntime';
 
 let lastSectionId: string | null = null;
 
@@ -238,7 +240,7 @@ export function EntryForm(props: { season: Season; day: Day; editing?: Entry; on
     if (!section || measure !== 'time' || !hasActivity) return;
     if (mode === 'down' && !valid) return;
     // A finished timer waiting for done is logged first when a new one starts: nothing to ask then.
-    if (activeTimer && !isEnded(activeTimer)) {
+    if (activeTimer && !logsBeforeNext(activeTimer)) {
       const ok = await confirmDialog({ ...replaceTimerQuestion(activeTimer), confirmLabel: 'Start new timer' });
       if (!ok) return;
     }
@@ -264,6 +266,7 @@ export function EntryForm(props: { season: Season; day: Day; editing?: Entry; on
       note: note.trim() || undefined,
       mode,
     });
+    prepareTraining(act.id);
     setCreating(false);
     setNewName('');
     setActivityId(act.id);
@@ -361,6 +364,7 @@ export function EntryForm(props: { season: Season; day: Day; editing?: Entry; on
             <FolderPlus size={14} /> Section
           </button>
         </div>
+        {!editing && !creating && activityId && <PlaceLine activityId={activityId} />}
         {newSection !== null && (
           <div className="stack" style={{ gap: 6 }}>
             <div className="row">
@@ -543,6 +547,8 @@ export function EntryForm(props: { season: Season; day: Day; editing?: Entry; on
         <div className="tiny muted">
           {isEnded(activeTimer)
             ? `The ${activeTimer.activityName} timer finished. Starting a new one logs it first.`
+            : logsBeforeNext(activeTimer)
+            ? `${activeTimer.activityName} is being tracked. Starting a timer logs it first.`
             : isCount(activeTimer)
             ? `${activeTimer.activityName} is on the overlay. Starting a timer takes it off.`
             : `A ${timerNoun(activeTimer)} is running for ${activeTimer.activityName}. Starting a new one replaces it.`}

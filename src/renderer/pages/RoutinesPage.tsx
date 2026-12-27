@@ -22,6 +22,7 @@ import {
 } from '../lib/journal';
 import { uid } from '../lib/format';
 import { afterRoutineAdded } from '../lib/routineTimer';
+import { PlaceChip } from '../components/TrainingPlace';
 import type { Routine, RoutineItem, RoutineItemKind } from '../../shared/model';
 
 const NEW = '__new__';
@@ -137,6 +138,7 @@ export function RoutinesPage() {
                         {a?.name ?? 'Deleted activity'}
                         {i.note && <span className="muted"> · {i.note}</span>}
                       </span>
+                      {a?.place && <PlaceChip activity={a} />}
                       <b className={itemKind(i) === 'stopwatch' ? 'muted' : undefined}>{fmtItemPlan(i)}</b>
                     </div>
                   );
