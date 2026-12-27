@@ -32,6 +32,7 @@ vi.mock('electron', () => ({
       fake.calls.push('hide');
     }
     destroy() {}
+    moveTop() {}
   },
 }));
 vi.mock('node:child_process', async (real) => ({
