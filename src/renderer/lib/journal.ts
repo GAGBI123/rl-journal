@@ -50,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   overlayScale: 100,
   timerHotkey: 'Control+Alt+P',
   timerFinishHotkey: 'Control+Alt+O',
+  overlayHotkey: 'Control+Alt+H',
   timerAutoPause: true,
   timerSound: true,
   dayMatchesOpen: true,

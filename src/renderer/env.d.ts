@@ -51,6 +51,9 @@ declare global {
       onOverlayHint(cb: (hint: string) => void): () => void;
       onOverlayScale(cb: (scale: number) => void): () => void;
       overlayPress(action: TimerAction): Promise<TimerState | null>;
+      /** Close the overlay (true) or bring it back (false); returns whether it's closed now. */
+      overlayClose(closed?: boolean): Promise<boolean>;
+      onOverlayClosed(cb: (closed: boolean) => void): () => void;
       hotkeyCheck(accel: string): Promise<'ok' | 'taken' | 'invalid'>;
       hotkeySuspend(on: boolean): Promise<void>;
       fetchSeasons(): Promise<RlSeasonInfo[] | null>;

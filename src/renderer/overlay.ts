@@ -83,15 +83,16 @@ function render() {
 
 // React on press, not click: while the game has focus it can swallow the mouse release. Every event
 // that can carry the press is handled; the main process ignores the repeats (one press = one action).
-function bind(id: string, action: 'toggle' | 'finish') {
+function bind(id: string, act: () => unknown) {
   const press = (e: Event) => {
     e.preventDefault();
-    void window.rlj.overlayPress(action);
+    void act();
   };
   for (const ev of ['pointerdown', 'mousedown', 'click'] as const) $(id).addEventListener(ev, press);
 }
-bind('toggle', 'toggle');
-bind('done', 'finish');
+bind('toggle', () => window.rlj.overlayPress('toggle'));
+bind('done', () => window.rlj.overlayPress('finish'));
+bind('close', () => window.rlj.overlayClose(true));
 
 // Flash the button when a press arrives (also from the shortcut), so it's clear it was received.
 window.rlj.onOverlayFlash((action) => {

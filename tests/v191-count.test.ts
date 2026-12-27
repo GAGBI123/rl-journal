@@ -187,6 +187,8 @@ describe('amount items through the overlay', () => {
         notify: () => undefined,
         timerGet: async () => null,
         onTimerState: () => () => undefined,
+        overlayClose: async () => false,
+        onOverlayClosed: () => () => undefined,
         onTimerComplete: () => () => undefined,
       },
     };

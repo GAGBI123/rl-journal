@@ -1,6 +1,6 @@
 // Running timer in the top bar: always visible while a timer exists, with pause / stop / cancel.
 import { useEffect, useRef, useState } from 'react';
-import { Check, ListChecks, Pause, Play, Plus, Square, Timer, Watch, X } from 'lucide-react';
+import { Check, Eye, EyeOff, ListChecks, Pause, Play, Plus, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store';
 import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isAutoPaused, isCount, isCountUp, isEnded, isReady, isRunning, parseAddMinutes, type TimerState } from '../../shared/timer';
 import { fmtMinutes } from '../lib/format';
@@ -165,6 +165,7 @@ export function TimerPill() {
             </button>
           </div>
           <TimerButtons timer={timer} onDone={() => setOpen(false)} />
+          <OverlaySwitch />
         </div>
       )}
     </div>
@@ -205,9 +206,22 @@ function CountPill(props: { timer: TimerState; open: boolean; setOpen: (v: boole
             </button>
           </div>
           <TimerButtons timer={timer} onDone={() => setOpen(false)} />
+          <OverlaySwitch />
         </div>
       )}
     </div>
+  );
+}
+
+/** 1.48: close the in-game overlay for now (the timer keeps going), or bring it back. */
+export function OverlaySwitch() {
+  const closed = useStore((s) => s.overlayClosed);
+  const on = useStore((s) => s.data.settings.timerOverlay && s.data.settings.overlayScale > 0);
+  if (!on) return null;
+  return (
+    <button className="btn small ghost" style={{ marginTop: 8 }} onClick={() => void window.rlj.overlayClose(!closed)}>
+      {closed ? <Eye size={14} /> : <EyeOff size={14} />} {closed ? 'Show the overlay in game' : 'Close the overlay in game'}
+    </button>
   );
 }
 

@@ -42,6 +42,8 @@ interface State {
   livePlayers: LocalPlayer[];
   update: UpdateStatus;
   timer: TimerState | null;
+  /** 1.48: the user closed the in-game overlay for now. */
+  overlayClosed: boolean;
   /** 1.43: the shared leaderboard's sign-in and sending. */
   leaderboard: LbStatus;
   toasts: Toast[];
@@ -93,6 +95,7 @@ export const useStore = create<State>((set, get) => ({
   livePlayers: [],
   update: { state: 'idle' },
   timer: null,
+  overlayClosed: false,
   leaderboard: { state: 'out' },
   toasts: [],
   rankUp: null,

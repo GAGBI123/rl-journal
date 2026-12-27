@@ -95,6 +95,7 @@ export function startSyncRuntime() {
       overlayScale: s.overlayScale,
       timerHotkey: s.timerHotkey,
       timerFinishHotkey: s.timerFinishHotkey,
+      overlayHotkey: s.overlayHotkey,
       timerAutoPause: s.timerAutoPause,
     };
     const key = JSON.stringify([s.liveGameEnabled, s.liveGamePort, main]);
@@ -272,6 +273,8 @@ function onTimerState(t: TimerState | null) {
 function startTimers() {
   window.rlj.timerGet().then(onTimerState);
   window.rlj.onTimerState(onTimerState);
+  void window.rlj.overlayClose().then((overlayClosed) => useStore.setState({ overlayClosed }));
+  window.rlj.onOverlayClosed((overlayClosed) => useStore.setState({ overlayClosed }));
   window.rlj.onTimerComplete((c) => logTimer(c));
   watchCountTimer();
 }

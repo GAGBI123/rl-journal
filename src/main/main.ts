@@ -102,8 +102,12 @@ const live = new LiveGameClient({
 // game captures the mouse and clicks can't reach the overlay) without blocking the keys otherwise.
 let timerHotkey = 'Control+Alt+P';
 let finishHotkey = 'Control+Alt+O';
+/** 1.48: closes the overlay and brings it back ('' = off, or the overlay is turned off). */
+let overlayHotkey = 'Control+Alt+H';
 let registeredHotkey = '';
 let registeredFinish = '';
+let registeredOverlay = '';
+let overlayKeyAt = 0;
 /** True while the user records a new shortcut in Settings (so the old one doesn't swallow the keys). */
 let hotkeysSuspended = false;
 function registerKey(want: string, current: string, action: () => void): string {
@@ -127,12 +131,19 @@ function syncHotkey() {
   registeredHotkey = registerKey(pausable ? timerHotkey : '', registeredHotkey, () => timerCommand('toggle', 'hotkey'));
   const fin = active && (finishHotkey !== timerHotkey || !pausable) ? finishHotkey : '';
   registeredFinish = registerKey(fin, registeredFinish, () => timerCommand('finish', 'hotkey'));
+  const close = active && overlayHotkey !== timerHotkey && overlayHotkey !== finishHotkey ? overlayHotkey : '';
+  registeredOverlay = registerKey(close, registeredOverlay, () => {
+    // Keys held down repeat: one press closes or opens it once.
+    const now = Date.now();
+    if (now - overlayKeyAt > 400) overlay.setClosed(!overlay.isClosed());
+    overlayKeyAt = now;
+  });
 }
 
 /** Can this shortcut be used? Tries it for a moment (another app may already own it). */
 function checkHotkey(accel: string): 'ok' | 'taken' | 'invalid' {
   if (!accel) return 'ok';
-  if (accel === registeredHotkey || accel === registeredFinish) return 'ok';
+  if (accel === registeredHotkey || accel === registeredFinish || accel === registeredOverlay) return 'ok';
   try {
     if (!globalShortcut.register(accel, () => undefined)) return 'taken';
     globalShortcut.unregister(accel);
@@ -194,6 +205,7 @@ const overlay = new OverlayManager({
   mainWindowFocused: () => !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused(),
   gameConnected: () => live.getStatus().state === 'connected',
   getTimer: () => timer.get(),
+  onClosed: (closed) => send('overlay:closed', closed),
   hint: () =>
     [registeredHotkey && `${keyLabel(registeredHotkey)}: ${isReady(timer.get()) ? 'start' : isEnded(timer.get()) ? '+5 min' : 'pause'}`, registeredFinish && `${keyLabel(registeredFinish)}: done`].filter(Boolean).join(' · '),
 });
@@ -462,6 +474,8 @@ function registerIpc() {
     updater.configure(s.autoUpdate !== false, s.updateChecks !== false);
     timerHotkey = typeof s.timerHotkey === 'string' ? s.timerHotkey : 'Control+Alt+P';
     finishHotkey = typeof s.timerFinishHotkey === 'string' ? s.timerFinishHotkey : 'Control+Alt+O';
+    const overlayOn = s.timerOverlay !== false && (s.overlayScale ?? 100) > 0;
+    overlayHotkey = !overlayOn ? '' : typeof s.overlayHotkey === 'string' ? s.overlayHotkey : 'Control+Alt+H';
     syncHotkey();
     autoPause = s.timerAutoPause !== false;
     syncFocusWatch();
@@ -517,6 +531,11 @@ function registerIpc() {
   ipcMain.handle('timer:control', (_e, action: TimerAction) => timerCommand(action, 'app'));
   ipcMain.handle('timer:add', (_e, minutes: unknown) => timer.addMinutes(minutes, 'app'));
   ipcMain.handle('overlay:press', (_e, action: TimerAction) => timerCommand(action, 'overlay'));
+  // Close the overlay or bring it back; without a choice it only tells whether it's closed.
+  ipcMain.handle('overlay:close', (_e, closed?: unknown) => {
+    if (typeof closed === 'boolean') overlay.setClosed(closed);
+    return overlay.isClosed();
+  });
   ipcMain.handle('hotkey:check', (_e, accel: string) => checkHotkey(typeof accel === 'string' ? accel : ''));
   ipcMain.handle('hotkey:suspend', (_e, on: boolean) => {
     hotkeysSuspended = !!on;

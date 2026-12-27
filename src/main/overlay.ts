@@ -20,6 +20,8 @@ export interface OverlayHooks {
   /** True when the Stats API connection reports the game (cheap, no polling needed). */
   gameConnected: () => boolean;
   getTimer: () => TimerState | null;
+  /** 1.48: the user closed the overlay, or it's back. */
+  onClosed?: (closed: boolean) => void;
   /** e.g. "Ctrl + Alt + P to pause" */
   hint: () => string;
 }
@@ -47,6 +49,9 @@ export class OverlayManager {
   private poll: NodeJS.Timeout | null = null;
   private lastState = '';
   private hideSoon: NodeJS.Timeout | null = null;
+  /** 1.48: closed by the user (x, shortcut or the app). The timer goes on; the next routine items stay hidden too. */
+  private closed = false;
+  private reopenSoon: NodeJS.Timeout | null = null;
 
   constructor(private hooks: OverlayHooks) {}
 
@@ -59,6 +64,18 @@ export class OverlayManager {
     this.size = size;
     if (resized && size > 0) this.sendScale();
     if (moved && size > 0 && this.win && !this.win.isDestroyed()) this.place();
+    this.update();
+  }
+
+  isClosed() {
+    return this.closed;
+  }
+
+  /** Close the overlay (the timer keeps going) or bring it back. */
+  setClosed(closed: boolean) {
+    if (closed === this.closed || (closed && !this.hooks.getTimer())) return;
+    this.closed = closed;
+    this.hooks.onClosed?.(closed);
     this.update();
   }
 
@@ -78,16 +95,26 @@ export class OverlayManager {
       clearInterval(this.poll);
       this.poll = null;
     }
+    // Closed counts until there has been no timer for a moment, so not only for this item of a routine.
+    if (timer && this.reopenSoon) {
+      clearTimeout(this.reopenSoon);
+      this.reopenSoon = null;
+    } else if (!timer && this.closed) {
+      this.reopenSoon ??= setTimeout(() => {
+        this.reopenSoon = null;
+        this.setClosed(false);
+      }, LINGER);
+    }
     const game = this.gameRunning();
     const focused = this.hooks.mainWindowFocused();
-    const show = wanted && game && !focused;
+    const show = wanted && !this.closed && game && !focused;
     // One main.log line per change, to see why the overlay did or didn't show.
-    const state = !wanted ? (!this.enabled ? 'turned off' : this.size <= 0 ? 'size 0%' : 'no timer') : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
+    const state = !wanted ? (!this.enabled ? 'turned off' : this.size <= 0 ? 'size 0%' : 'no timer') : this.closed ? 'closed by the user' : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
     if (state !== this.lastState) {
       if (this.lastState || state !== 'no timer') log('overlay', state);
       this.lastState = state;
     }
-    const linger = !timer && this.enabled && this.size > 0 && game && !focused;
+    const linger = !timer && !this.closed && this.enabled && this.size > 0 && game && !focused;
     if (!linger && this.hideSoon) {
       clearTimeout(this.hideSoon);
       this.hideSoon = null;
@@ -202,6 +229,8 @@ export class OverlayManager {
     this.poll = null;
     if (this.hideSoon) clearTimeout(this.hideSoon);
     this.hideSoon = null;
+    if (this.reopenSoon) clearTimeout(this.reopenSoon);
+    this.reopenSoon = null;
     if (this.win && !this.win.isDestroyed()) this.win.destroy();
     this.win = null;
   }

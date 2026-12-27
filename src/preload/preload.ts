@@ -42,6 +42,7 @@ const api = {
   timerControl: (action: string) => ipcRenderer.invoke('timer:control', action),
   timerAdd: (minutes: number) => ipcRenderer.invoke('timer:add', minutes),
   overlayPress: (action: string) => ipcRenderer.invoke('overlay:press', action),
+  overlayClose: (closed?: boolean) => ipcRenderer.invoke('overlay:close', closed) as Promise<boolean>,
   hotkeyCheck: (accel: string) => ipcRenderer.invoke('hotkey:check', accel) as Promise<'ok' | 'taken' | 'invalid'>,
   hotkeySuspend: (on: boolean) => ipcRenderer.invoke('hotkey:suspend', on),
   fetchSeasons: () => ipcRenderer.invoke('seasons:fetch'),
@@ -65,6 +66,7 @@ const api = {
   onTimerComplete: on('timer:complete'),
   onOverlayHint: on('overlay:hint'),
   onOverlayScale: on('overlay:scale'),
+  onOverlayClosed: on('overlay:closed'),
 };
 
 contextBridge.exposeInMainWorld('rlj', api);

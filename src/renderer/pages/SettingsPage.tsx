@@ -894,7 +894,7 @@ export function SettingsPage() {
                   value={settings.timerHotkey}
                   defaultValue={DEFAULT_SETTINGS.timerHotkey}
                   onChange={(v) => set('timerHotkey', v)}
-                  other={{ value: settings.timerFinishHotkey, name: 'done' }}
+                  others={[{ value: settings.timerFinishHotkey, name: 'done' }, { value: settings.overlayHotkey, name: 'close overlay' }]}
                 />
               </div>
               <div className="row between" style={{ padding: '10px 0', alignItems: 'flex-start' }}>
@@ -906,9 +906,23 @@ export function SettingsPage() {
                   value={settings.timerFinishHotkey}
                   defaultValue={DEFAULT_SETTINGS.timerFinishHotkey}
                   onChange={(v) => set('timerFinishHotkey', v)}
-                  other={{ value: settings.timerHotkey, name: 'pause' }}
+                  others={[{ value: settings.timerHotkey, name: 'pause' }, { value: settings.overlayHotkey, name: 'close overlay' }]}
                 />
               </div>
+              {settings.timerOverlay && (
+                <div className="row between" style={{ padding: '10px 0', alignItems: 'flex-start' }}>
+                  <div style={{ paddingRight: 16 }}>
+                    <div style={{ fontWeight: 500 }}>Close overlay shortcut</div>
+                    <div className="muted small">Closes the timer on top of the game, like its ✕. The timer keeps going. Press it again to bring the overlay back.</div>
+                  </div>
+                  <ShortcutInput
+                    value={settings.overlayHotkey}
+                    defaultValue={DEFAULT_SETTINGS.overlayHotkey}
+                    onChange={(v) => set('overlayHotkey', v)}
+                    others={[{ value: settings.timerHotkey, name: 'pause' }, { value: settings.timerFinishHotkey, name: 'done' }]}
+                  />
+                </div>
+              )}
               <Toggle title="Play a sound when a timer ends" on={settings.timerSound} onChange={(v) => set('timerSound', v)} />
             </div>
           </>
