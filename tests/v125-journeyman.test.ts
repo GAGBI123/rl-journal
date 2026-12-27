@@ -136,10 +136,10 @@ describe('Journeyman', () => {
     expect(holdText(rankDef(5))).toBe('Drops to Enthusiast if your 3-day average falls under 35 min a day. Safe for the first 2 days after you reach it.');
   });
 
-  it('has its own emblem: a compass medal (diamond coloured since 1.26)', () => {
+  it('has its own emblem: a compass medal (purple since 1.46)', () => {
     const out = renderToStaticMarkup(createElement(RankEmblem, { level: 5, size: 64 }));
     expect(out).toContain('aria-label="Journeyman"');
-    expect(out).toContain('#b9f2ff');
+    expect(out).toContain('#b57bff');
     expect(out).toContain('clipPath');
     expect(out).not.toMatch(/NaN|undefined|Infinity/);
   });

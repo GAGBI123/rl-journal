@@ -2,7 +2,7 @@
 // - Journeyman can be lost: one rank down when the 3-day average falls under 35 min a day (safe for 3 days).
 // - Possessed, Ascended and Kami! are secret: their rules work as before, but the app never says what they
 //   are ("If you want to enter the domain of the gods, you should figure out how to do so yourself!").
-// - The Journeyman emblem is diamond coloured, with a cut diamond on top.
+// - The Journeyman emblem is purple since 1.46 (it was diamond coloured), with a cut diamond on top.
 // 1.28: Warrior needs 8 ranked games a day on average (was 5) and Possessed 12 (was 10).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
@@ -170,11 +170,11 @@ describe('Possessed, Ascended and Kami! are secret', () => {
 });
 
 describe('the Journeyman emblem', () => {
-  it('is diamond coloured, with a cut diamond on top', () => {
+  it('is purple, with a cut diamond on top', () => {
     const out = renderToStaticMarkup(createElement(RankEmblem, { level: 5, size: 64 }));
-    expect(rankDef(5).colors[0]).toBe('#b9f2ff');
-    expect(out).toContain('#b9f2ff');
-    expect(out).toContain('M28.6 3.6 L30.4 1.2');
+    expect(rankDef(5).colors[0]).toBe('#b57bff');
+    expect(out).toContain('#b57bff');
+    expect(out).toContain('M27.6 5.4 L30 2.2');
     expect(out).not.toContain('#5ee0a0');
     expect(out).not.toMatch(/NaN|undefined|Infinity/);
   });

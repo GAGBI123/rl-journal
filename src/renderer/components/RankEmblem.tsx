@@ -105,7 +105,22 @@ function ticks(x: number, y: number, r1: number, r2: number, count: number) {
   }
   return d;
 }
-const JM_TICKS = ticks(32, 29, 22.6, 24.6, 16);
+const JM_TICKS = ticks(32, 32, 18.4, 20.3, 24);
+
+/** 1.46 (Journeyman): four compass points round (32, 32), `r` long and `w` half as wide: [left halves, right halves]. */
+function compassPoints(r: number, w: number, turn: number) {
+  let left = '';
+  let right = '';
+  for (let i = 0; i < 4; i++) {
+    const a = ((turn + i * 90) * Math.PI) / 180;
+    const p = (u: number, v: number) => `${(32 + v * Math.sin(a) + u * Math.cos(a)).toFixed(2)} ${(32 - v * Math.cos(a) + u * Math.sin(a)).toFixed(2)}`;
+    left += `M${p(0, r)} L${p(-w, 17)} L${p(0, 17)} Z `;
+    right += `M${p(0, r)} L${p(w, 17)} L${p(0, 17)} Z `;
+  }
+  return [left, right];
+}
+const JM_POINTS = compassPoints(31.5, 7, 0);
+const JM_POINTS_SMALL = compassPoints(27.5, 6, 45);
 const RAYS_SHORT = rays(8, 22.5, 26, 1.1);
 
 // 1.19: Possessed, traced over the owner's picture in a 780 × 780 box (scaled down to fit the emblem).
@@ -279,63 +294,51 @@ const ART: Art[] = [
       </g>
     </>
   ),
-  // 5 · Journeyman (1.25): a compass medal on a ribbon: a guiding star over mountains and a winding road,
-  // for the journey. 1.26 (owner's wish): diamond coloured (icy white and blue, a rainbow sheen on the ring)
-  // with a cut diamond on top.
+  // 5 · Journeyman (1.25, redrawn in 1.46): a purple compass (owner's pick, so it doesn't look like the blue ranks):
+  // a guiding star over mountains and a winding road, compass points, a cut diamond on top and a banner with stars.
   (id, c) => (
     <>
       <defs>
-        {grad(`${id}sky`, '#173f66', '#071a30')}
-        {grad(`${id}mtn`, '#f4fdff', '#8fd3f0')}
-        {grad(`${id}hill`, '#4f9fd0', '#1a4a75')}
-        {grad(`${id}road`, '#ffffff', '#c9ecff')}
-        {grad(`${id}rib`, '#a8e8ff', '#2b6c9f')}
-        {grad(`${id}gold`, '#ffffff', '#a6e9ff')}
+        {grad(`${id}rim`, '#bd86ff', c[1])}
+        {grad(`${id}ban`, '#d3adff', '#6322c7')}
+        {grad(`${id}sky`, '#4c1f9c', '#160637')}
+        {grad(`${id}mtn`, '#ffffff', '#c49bff')}
+        {grad(`${id}hill`, '#8a4be8', '#38107c')}
+        {grad(`${id}gem`, '#f6ecff', '#a25cff')}
+        <radialGradient id={`${id}glow`}>
+          <stop offset="0" stopColor={c[2]} stopOpacity="0.95" />
+          <stop offset="1" stopColor={c[2]} stopOpacity="0" />
+        </radialGradient>
         <clipPath id={`${id}disc`}>
-          <circle cx="32" cy="29" r="20" />
+          <circle cx="32" cy="32" r="16.6" />
         </clipPath>
-        <filter id={`${id}blur`} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="1.3" />
-        </filter>
       </defs>
-      <path
-        d="M19.5 43 L13.5 58.5 L18.6 56 L21.2 61.5 L27.5 46.5 Z M44.5 43 L50.5 58.5 L45.4 56 L42.8 61.5 L36.5 46.5 Z"
-        fill={`url(#${id}rib)`}
-        stroke={c[1]}
-        strokeWidth="0.8"
-        strokeLinejoin="round"
-      />
-      <circle cx="32" cy="29" r="25.6" fill={`url(#${id}f)`} stroke={c[2]} strokeWidth="1.4" />
-      <path d={JM_TICKS} stroke={c[2]} strokeOpacity="0.75" strokeWidth="1.1" strokeLinecap="round" />
-      <path d="M9.2 23 A23.6 23.6 0 0 1 54.8 23 C42 18.6 22 18.6 9.2 23 Z" fill="#fff" opacity="0.16" />
-      <path d="M14.6 44.6 A23.6 23.6 0 0 0 24 51.4" fill="none" stroke="#f3c8ff" strokeOpacity="0.55" strokeWidth="1.3" strokeLinecap="round" />
-      <path d="M52.6 18.2 A23.6 23.6 0 0 1 55 25" fill="none" stroke="#c8fff0" strokeOpacity="0.6" strokeWidth="1.3" strokeLinecap="round" />
-      <circle cx="32" cy="29" r="20" fill={`url(#${id}sky)`} stroke={c[1]} strokeWidth="1" />
-      <g clipPath={`url(#${id}disc)`}>
-        <circle cx="19" cy="18" r="0.7" fill="#fff" opacity="0.8" />
-        <circle cx="45.5" cy="16.5" r="0.6" fill="#fff" opacity="0.7" />
-        <circle cx="41" cy="23" r="0.5" fill="#fff" opacity="0.6" />
-        <circle cx="23.5" cy="24.5" r="0.45" fill="#fff" opacity="0.55" />
-        <path d="M8 44 L20.5 30.5 L25.5 35.5 L33 25.5 L40.5 34 L44.5 30 L57 44 Z" fill={`url(#${id}mtn)`} />
-        <path
-          d="M33 25.5 L30 29.6 L31.7 29 L33 30.8 L34.5 29.1 L36 29.8 Z M20.5 30.5 L18.6 32.6 L20 32.2 L21 33.5 L22 32.4 L22.8 32.9 Z M44.5 30 L43 31.7 L44.2 31.4 L45 32.4 L45.8 31.5 L46.4 31.9 Z"
-          fill="#ffffff"
-        />
-        <path d="M8 44 Q20 36.2 32 39.6 Q44 36.2 57 44 L57 52 L8 52 Z" fill={`url(#${id}hill)`} />
-        <path
-          d="M27 48 C29.5 44.5 34.8 43.6 33.5 40.4 C32.8 38.6 31.9 37.9 32.6 36.2 L33.2 36.2 C33 37.9 34 38.6 34.9 40.4 C36.8 44 33 45.2 37.5 48 Z"
-          fill={`url(#${id}road)`}
-        />
+      <g stroke="#2b0a63" strokeWidth="0.5" strokeLinejoin="round">
+        <path d={JM_POINTS_SMALL[0]} fill="#d3adff" />
+        <path d={JM_POINTS_SMALL[1]} fill="#6322c7" />
+        <path d={JM_POINTS[0]} fill={c[2]} />
+        <path d={JM_POINTS[1]} fill="#bd86ff" />
       </g>
-      <circle className="rk-pulse" cx="32" cy="16.8" r="4.6" fill="#e8fbff" opacity="0.6" filter={`url(#${id}blur)`} />
-      <path d={star(32, 16.8, 6.4, 1.5, 4)} fill={`url(#${id}gold)`} stroke="#3f86b8" strokeWidth="0.5" strokeLinejoin="round" />
-      <path d={star(32, 16.8, 3.4, 0.9, 4)} transform="rotate(45 32 16.8)" fill="#fff" opacity="0.85" />
-      <path d="M28.6 3.6 L30.4 1.2 H33.6 L35.4 3.6 L32 7.6 Z" fill={`url(#${id}gold)`} stroke="#3f86b8" strokeWidth="0.5" strokeLinejoin="round" />
-      <path d="M28.6 3.6 H35.4 M30.4 1.2 L31.2 3.6 L32 7.6 L32.8 3.6 L33.6 1.2" fill="none" stroke="#3f86b8" strokeWidth="0.35" strokeLinejoin="round" />
-      <path d="M15 45.5 Q32 51.5 49 45.5 L47.8 51.5 Q32 57 16.2 51.5 Z" fill={`url(#${id}rib)`} stroke={c[2]} strokeWidth="1" strokeLinejoin="round" />
-      <path d="M18 48.8 Q32 53.8 46 48.8" fill="none" stroke={c[2]} strokeOpacity="0.45" strokeWidth="0.6" strokeDasharray="1.2 1.2" />
-      <path d={sparkle(51, 12, 2.2)} fill="#fff" opacity="0.85" />
-      <path d={sparkle(12.5, 40, 1.6)} fill="#fff" opacity="0.7" />
+      <circle cx="32" cy="32" r="22" fill={`url(#${id}rim)`} stroke={c[2]} strokeWidth="1.3" />
+      <path d={JM_TICKS} stroke={c[2]} strokeOpacity="0.8" strokeWidth="0.9" strokeLinecap="round" />
+      <path d="M12.2 26 A20.7 20.7 0 0 1 51.8 26 C42 20 22 20 12.2 26 Z" fill="#fff" opacity="0.18" />
+      <circle cx="32" cy="32" r="16.6" fill={`url(#${id}sky)`} stroke="#2b0a63" strokeWidth="1.1" />
+      <g clipPath={`url(#${id}disc)`}>
+        <circle cx="21.5" cy="25" r="0.6" fill="#fff" opacity="0.8" />
+        <circle cx="43" cy="26" r="0.6" fill="#fff" opacity="0.8" />
+        <circle cx="39" cy="19.5" r="0.45" fill="#fff" opacity="0.7" />
+        <path d="M12 46 L22 33.5 L26.5 38 L33 29.5 L39.5 37 L43 33.5 L53 46 Z" fill={`url(#${id}mtn)`} />
+        <path d="M33 29.5 L33 34 L35.5 37 L34.5 40 L42 46 L53 46 L43 33.5 L39.5 37 Z M22 33.5 L22.6 37 L25 40 L26.5 38 Z" fill={c[1]} opacity="0.42" />
+        <path d="M12 45 Q22 38.5 32 41.4 Q43 38.5 52 45 V52 H12 Z" fill={`url(#${id}hill)`} />
+        <path d="M26.5 50 C28.5 46.6 35 45.6 33.6 42.8 C33 41.6 32 41.2 32.4 39.9 H33 C33 41.2 34.2 41.6 35.2 42.8 C37.4 45.8 34.4 47 38.5 50 Z" fill="#fff" />
+      </g>
+      <circle className="rk-pulse" cx="32" cy="24.2" r="7.5" fill={`url(#${id}glow)`} opacity="0.75" />
+      <path d={star(32, 24.2, 7.4, 1.7, 4)} fill="#fff" stroke="#2b0a63" strokeWidth="0.35" strokeLinejoin="round" />
+      <path d="M13.5 48.2 Q32 55.6 50.5 48.2 L48.6 55 Q32 61.4 15.4 55 Z" fill={`url(#${id}ban)`} stroke={c[2]} strokeWidth="1" strokeLinejoin="round" />
+      <path d={star(32, 55, 3.1, 1.3, 5)} fill="#fff" />
+      <path d={star(23.8, 53.6, 1.9, 0.8, 5) + star(40.2, 53.6, 1.9, 0.8, 5)} fill="#fff" opacity="0.85" />
+      <path d="M27.6 5.4 L30 2.2 H34 L36.4 5.4 L32 10.6 Z" fill={`url(#${id}gem)`} stroke="#2b0a63" strokeWidth="0.6" strokeLinejoin="round" />
+      <path d="M27.6 5.4 H36.4 M30 2.2 L31 5.4 L32 10.6 L33 5.4 L34 2.2" fill="none" stroke="#2b0a63" strokeWidth="0.35" strokeLinejoin="round" />
     </>
   ),
   // 6 · Passionate (1.20, like the owner's picture): flame-coloured wings of six feathers round a ring
