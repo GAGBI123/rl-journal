@@ -221,7 +221,7 @@ export function logTimer(c: TimerCompletion) {
   toast({ kind: 'success', title, body, view: { name: 'day', seasonId: tgt.seasonId, dayId: tgt.dayId } });
   if (data.settings.timerSound && !ended) playChime();
   // Logging a finished timer by pressing done needs no notification (it came when the time ran out).
-  if (data.settings.systemNotifications && (!ended || advancing)) window.rlj.notify({ title, body });
+  if (data.settings.systemNotifications && (!ended || advancing)) window.rlj.notify({ title, body, timer: true });
   const nextRef = next as RoutineItemRef | null;
   if (nextRef) void startRoutineItemTimer(nextRef, false, true);
 }
@@ -261,7 +261,7 @@ export function timerEnded(t: TimerState) {
   const title = `Time’s up: ${fmtMinutes(fullMinutes(t))} ${t.activityName}`;
   const body = `Press ✓ on the overlay${key ? ` (or ${shortcutLabel(key)})` : ''} or Done in the app to log it.`;
   toast({ kind: 'success', title, body, view: { name: 'day', seasonId: t.seasonId, dayId: t.dayId } });
-  if (fresh && data.settings.systemNotifications) window.rlj.notify({ title, body });
+  if (fresh && data.settings.systemNotifications) window.rlj.notify({ title, body, timer: true });
 }
 
 function onTimerState(t: TimerState | null) {

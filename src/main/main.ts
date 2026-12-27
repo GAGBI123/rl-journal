@@ -12,7 +12,7 @@ import type { LiveMatchResult, MainSettings } from '../shared/model';
 import { isAddTime, isCount, isEnded, isReady, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
 import { OverlayManager } from './overlay';
-import { GameFocusWatcher } from './gameFocus';
+import { GameFocusWatcher, inGame } from './gameFocus';
 import { browserSignIn, Leaderboard, type LbFile } from './leaderboard';
 import { LEADERBOARD, leaderboardOn } from '../shared/leaderboard';
 import { playlistInfo } from '../shared/playlists';
@@ -154,8 +154,10 @@ function timerCommand(action: TimerAction, source: TimerSource) {
 }
 const keyLabel = (k: string) => k.replace('Control', 'Ctrl').split('+').join(' + ');
 
+let timerChangedAt = 0;
 const timer = new TimerService({
   onState: (t) => {
+    timerChangedAt = Date.now();
     send('timer:state', t);
     syncHotkey();
     syncFocusWatch();
@@ -170,10 +172,16 @@ const timer = new TimerService({
 // Pause the timer while Rocket League isn't the window in front (Settings → Timer & overlay). Off until the
 // app window has sent the settings.
 let autoPause = false;
-const gameFocus = new GameFocusWatcher((f) => timer.setFocus(f));
+const gameFocus = new GameFocusWatcher((f, by) => {
+  // Something took the user out of the game just as a timer ended or started: note what, to be able to fix it.
+  if (f === 'away' && Date.now() - timerChangedAt < 5000) log('left Rocket League right after a timer change, now in front:', by ?? 'unknown');
+  timer.setFocus(f);
+});
 function syncFocusWatch() {
   const t = timer.get();
-  gameFocus.set(autoPause && !quitting && !!t && !isCount(t));
+  // In a routine it keeps watching from one item to the next, amounts too, so nothing new starts during a game.
+  const on = autoPause && !quitting;
+  gameFocus.set(on && !!t, on);
 }
 
 const overlay = new OverlayManager({
@@ -439,8 +447,10 @@ function registerIpc() {
     if (typeof file === 'string' && /StatsAPI\.ini$/i.test(file)) shell.showItemInFolder(file);
   });
 
-  ipcMain.handle('notify', (_e, n: { title: string; body: string }) => {
+  ipcMain.handle('notify', (_e, n: { title: string; body: string; timer?: boolean }) => {
     if (!Notification.isSupported()) return;
+    // 1.45.3: no Windows pop-up about a timer over the game; the sound and the overlay already tell.
+    if (n.timer && inGame(gameFocus.current, overlay.gameRunning())) return;
     const icon = iconPath();
     const notification = new Notification({ title: n.title, body: n.body, icon });
     notification.on('click', showWindow);

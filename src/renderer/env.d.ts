@@ -31,7 +31,7 @@ declare global {
       statsApiSetup(dir?: string): Promise<StatsApiSetupResult & { webPort?: number }>;
       statsApiChooseDir(): Promise<string | null>;
       statsApiReveal(file: string): Promise<void>;
-      notify(n: { title: string; body: string }): Promise<void>;
+      notify(n: { title: string; body: string; timer?: boolean }): Promise<void>;
       applySettings(s: MainSettings): Promise<void>;
       version(): Promise<string>;
       appInfo(): Promise<{ version: string; platform: string }>;

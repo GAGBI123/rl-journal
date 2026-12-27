@@ -9,6 +9,8 @@ import { log } from './log';
 
 const WIDTH = 372;
 const HEIGHT = 92;
+/** How long the (then empty) overlay stays up without a timer: a routine's next item follows right away. */
+const LINGER = 3000;
 
 export interface OverlayHooks {
   preload: string;
@@ -44,6 +46,7 @@ export class OverlayManager {
   private rlRunning = false;
   private poll: NodeJS.Timeout | null = null;
   private lastState = '';
+  private hideSoon: NodeJS.Timeout | null = null;
 
   constructor(private hooks: OverlayHooks) {}
 
@@ -59,6 +62,10 @@ export class OverlayManager {
     this.update();
   }
 
+  gameRunning() {
+    return this.rlRunning || this.hooks.gameConnected();
+  }
+
   /** Re-evaluate whether the overlay should be visible. Call on any relevant change. */
   update() {
     const timer = this.hooks.getTimer();
@@ -71,7 +78,7 @@ export class OverlayManager {
       clearInterval(this.poll);
       this.poll = null;
     }
-    const game = this.rlRunning || this.hooks.gameConnected();
+    const game = this.gameRunning();
     const focused = this.hooks.mainWindowFocused();
     const show = wanted && game && !focused;
     // One main.log line per change, to see why the overlay did or didn't show.
@@ -79,6 +86,11 @@ export class OverlayManager {
     if (state !== this.lastState) {
       if (this.lastState || state !== 'no timer') log('overlay', state);
       this.lastState = state;
+    }
+    const linger = !timer && this.enabled && this.size > 0 && game && !focused;
+    if (!linger && this.hideSoon) {
+      clearTimeout(this.hideSoon);
+      this.hideSoon = null;
     }
     if (show) {
       const w = this.ensure();
@@ -88,6 +100,12 @@ export class OverlayManager {
         w.showInactive();
         w.setAlwaysOnTop(true, 'screen-saver');
       }
+    } else if (linger && this.win?.isVisible()) {
+      // 1.45.3: hiding and showing a window over the game between two routine items could take the user out of it.
+      this.hideSoon ??= setTimeout(() => {
+        this.hideSoon = null;
+        if (this.win && !this.win.isDestroyed()) this.win.hide();
+      }, LINGER);
     } else if (this.win?.isVisible()) {
       this.win.hide();
     }
@@ -182,6 +200,8 @@ export class OverlayManager {
   destroy() {
     if (this.poll) clearInterval(this.poll);
     this.poll = null;
+    if (this.hideSoon) clearTimeout(this.hideSoon);
+    this.hideSoon = null;
     if (this.win && !this.win.isDestroyed()) this.win.destroy();
     this.win = null;
   }

@@ -18,25 +18,55 @@ export function focusScript(appPid: number, game = 'RocketLeague') {
       '$n++; $p = [uint32]0; $h = [Rlj.Fg]::GetForegroundWindow()',
       // No active window: normal for a moment while switching; longer means the PC is locked.
       '; if ($h -eq [IntPtr]::Zero) { $none++ } else { $none = 0; [void][Rlj.Fg]::GetWindowThreadProcessId($h, [ref]$p) }',
-      "; if ($none -eq 0 -or $none -ge 4) { $s = if ($ids.Count -eq 0) { 'closed' } elseif ($ids -contains [int]$p) { 'front' } else { 'away' }",
+      "; if ($none -eq 0 -or $none -ge 4) { $s = if ($ids.Count -eq 0) { 'closed' } elseif ($ids -contains [int]$p) { 'front' } else { 'away ' + (Get-Process -Id $p).Name }",
       '; if ($s -ne $last) { $last = $s; [Console]::Out.WriteLine($s); [Console]::Out.Flush() } }',
       '; Start-Sleep -Milliseconds 500 }',
     ].join(' '),
   ].join('; ');
 }
 
+/** A line of the loop: where the game's window is and, when it isn't in front, the program that is. */
+export function parseFocus(line: string): { focus: GameFocus; by?: string } | null {
+  const [, focus, by] = /^(front|away|closed)(?: (.*))?$/.exec(line.trim()) ?? [];
+  return focus ? { focus: focus as GameFocus, ...(by ? { by } : {}) } : null;
+}
+
+/** Is the user playing right now? Without the watcher (null): whenever the game runs. */
+export const inGame = (focus: GameFocus | null, gameRunning: boolean) => (focus === null ? gameRunning : focus === 'front');
+
+/** How long the watcher keeps going without a timer: a routine's next timer follows right away. */
+const LINGER = 15_000;
+
 export class GameFocusWatcher {
+  current: GameFocus | null = null;
+  private lingering: NodeJS.Timeout | null = null;
   private child: ChildProcess | null = null;
   private wanted = false;
   private retry: NodeJS.Timeout | null = null;
   private failures = 0;
 
   /** null = not known (not watching). */
-  constructor(private onFocus: (f: GameFocus | null) => void) {}
+  constructor(private onFocus: (f: GameFocus | null, by?: string) => void) {}
 
-  /** Start or stop watching. Safe to call on every change. */
-  set(wanted: boolean) {
-    if (process.platform !== 'win32' || wanted === this.wanted) return;
+  private tell(f: GameFocus | null, by?: string) {
+    if (f === this.current) return;
+    this.current = f;
+    this.onFocus(f, by);
+  }
+
+  /**
+   * Start or stop watching. Safe to call on every change. `soon`: stop only if it isn't wanted again in a moment
+   * (1.45.3: starting a new watcher in the middle of a game could take the user out of it).
+   */
+  set(wanted: boolean, soon = false) {
+    if (process.platform !== 'win32') return;
+    if (!wanted && soon) {
+      if (this.wanted) this.lingering ??= setTimeout(() => this.set(false), LINGER);
+      return;
+    }
+    if (this.lingering) clearTimeout(this.lingering);
+    this.lingering = null;
+    if (wanted === this.wanted) return;
     this.wanted = wanted;
     if (wanted) {
       this.failures = 0;
@@ -62,18 +92,17 @@ export class GameFocusWatcher {
       const lines = (buf + String(d)).split(/\r?\n/);
       buf = lines.pop() ?? '';
       for (const l of lines) {
-        const f = l.trim();
-        if (f === 'front' || f === 'away' || f === 'closed') {
-          log('Rocket League window', f);
-          this.onFocus(f);
-        }
+        const f = parseFocus(l);
+        if (!f) continue;
+        if (f.focus !== this.current) log('Rocket League window', f.focus);
+        this.tell(f.focus, f.by);
       }
     });
     const gone = (why: unknown) => {
       if (this.child !== child) return;
       this.child = null;
       log('game focus watcher stopped', String(why));
-      this.onFocus(null);
+      this.tell(null);
       // Try again a few times; without it the timer simply doesn't pause by itself.
       if (this.wanted && ++this.failures <= 3) this.retry = setTimeout(() => this.start(), 10_000);
     };
@@ -87,6 +116,6 @@ export class GameFocusWatcher {
     const child = this.child;
     this.child = null;
     child?.kill();
-    this.onFocus(null);
+    this.tell(null);
   }
 }
